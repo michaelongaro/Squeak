@@ -24,13 +24,14 @@ function PlayerCustomizationSheet() {
   const [renderedView, setRenderedView] = useState<
     "avatar" | "front" | "back"
   >();
+  const isCardView = renderedView === "front" || renderedView === "back";
 
   function getRenderedViewHeight() {
     switch (renderedView) {
       case "avatar":
         return "400px";
       case "front":
-        return "315px";
+        return "365px";
       case "back":
         return "550px";
       default:
@@ -66,7 +67,7 @@ function PlayerCustomizationSheet() {
               height: getRenderedViewHeight(),
               transition: "height 0.3s ease-in-out",
             }}
-            className="baseVertFlex w-full"
+            className={`baseVertFlex w-full ${isCardView ? "max-h-[calc(100dvh-2rem)]" : ""}`}
           >
             {/* main three buttons */}
             <AnimatePresence mode="popLayout" initial={false}>
@@ -124,7 +125,7 @@ function PlayerCustomizationSheet() {
                   transition={{
                     duration: 0.3,
                   }}
-                  className={"baseVertFlex relative h-full w-full bg-zinc-200"}
+                  className={`baseVertFlex relative h-full min-h-0 w-full bg-zinc-200 ${isCardView ? "!justify-start pt-8" : ""}`}
                 >
                   <Button
                     variant={"text"}
@@ -134,7 +135,7 @@ function PlayerCustomizationSheet() {
                     <IoIosArrowForward size={"1rem"} className="rotate-180" />
                     Back
                   </Button>
-                  <p className="text-lg font-semibold underline underline-offset-2">
+                  <p className="shrink-0 text-lg font-semibold underline underline-offset-2">
                     {renderedView === "avatar"
                       ? "Avatar"
                       : renderedView === "front"

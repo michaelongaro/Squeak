@@ -36,6 +36,7 @@ import { Button } from "~/components/ui/button";
 import { useRouter } from "next/router";
 import { avatarPaths } from "~/utils/avatarPaths";
 import { oklchToDeckHueRotations } from "~/utils/oklchToDeckHueRotations";
+import { cardBackVariants } from "~/utils/playerMetadataDefaults";
 import TutorialDialog from "~/components/dialogs/TutorialDialog";
 import type { IRoomConfig } from "~/types/room";
 
@@ -289,12 +290,6 @@ function CreateRoom() {
       Math.floor(Math.random() * oklchToDeckArray.length)
     ] as [string, number];
 
-    const cardBackVariants = [
-      "Standard",
-      "Waves",
-      "Geometric",
-      "Kaleidoscope",
-    ] as const;
     const randomCardBackVariant =
       cardBackVariants[Math.floor(Math.random() * cardBackVariants.length)];
 
