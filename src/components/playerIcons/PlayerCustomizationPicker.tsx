@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRoomContext } from "../../context/RoomContext";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { socket } from "~/lib/socket";
@@ -15,6 +15,43 @@ import PlayerIcon from "./PlayerIcon";
 import { updateLocalStoragePlayerMetadata } from "~/utils/updateLocalStoragePlayerMetadata";
 import StaticCard from "~/components/Play/StaticCard";
 import { HiOutlineExternalLink } from "react-icons/hi";
+import {
+  cardBackVariants,
+  cardFrontVariants,
+} from "~/utils/playerMetadataDefaults";
+
+function CardStyleOption({
+  label,
+  selected,
+  onSelect,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={selected ? undefined : onSelect}
+      className="baseVertFlex group min-w-0 gap-2 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-darkGreen"
+    >
+      <span
+        aria-hidden="true"
+        className={`block rounded-[0.2rem] outline outline-[3px] outline-offset-2 transition-transform group-active:scale-95 ${
+          selected
+            ? "outline-darkGreen"
+            : "outline-transparent group-hover:outline-green-600"
+        }`}
+      >
+        {children}
+      </span>
+      <span className="text-center text-xs leading-tight">{label}</span>
+    </button>
+  );
+}
 
 interface IPlayerCustomizationPicker {
   type: "avatar" | "back" | "front";
@@ -50,9 +87,12 @@ function PlayerCustomizationPicker({
   const playerMetadata = localPlayerMetadata ?? storePlayerMetadata;
   const setPlayerMetadata = setLocalPlayerMetadata ?? storeSetPlayerMetadata;
   const connectedToRoom = localPlayerMetadata ? false : storeConnectedToRoom;
+  const cardPickerViewport = forSheet
+    ? "max-w-full"
+    : "max-h-[calc(var(--radix-popover-content-available-height)-1rem)] max-w-[calc(100vw-2rem)]";
 
   const [hoveredTooltip, setHoveredTooltip] = useState<{
-    type: "avatar" | "front" | "back" | "pattern";
+    type: "avatar" | "back";
     index: number;
   } | null>(null);
 
@@ -106,9 +146,8 @@ function PlayerCustomizationPicker({
   }, [playerMetadata, userID]);
 
   function isTooltipOptionAvailable(
-    type: "avatar" | "front" | "back",
+    type: "avatar" | "back",
     index: number,
-    deckVariantValue?: string,
   ): boolean {
     if (type === "avatar") {
       return (
@@ -117,8 +156,6 @@ function PlayerCustomizationPicker({
           (metadata) => metadata.avatarPath !== avatarPaths[index],
         )
       );
-    } else if (type === "front") {
-      return deckVariant !== deckVariantValue;
     }
 
     return (
@@ -129,14 +166,9 @@ function PlayerCustomizationPicker({
     );
   }
 
-  function calculateOutline(
-    type: "avatar" | "front" | "back",
-    index: number,
-    deckVariantValue?: string,
-  ): string {
+  function calculateOutline(type: "avatar" | "back", index: number): string {
     if (
       (type === "avatar" && userAvatarIndex === index) ||
-      (type === "front" && deckVariant === deckVariantValue) ||
       (type === "back" && userDeckIndex === index)
     ) {
       return "4px solid hsl(120deg 100% 18%)";
@@ -293,101 +325,45 @@ function PlayerCustomizationPicker({
   }
 
   function renderCardFrontTooltip() {
-    const cardFrontVariants = ["Simple", "Standard", "Antique"];
-
     return (
-      <div className="baseVertFlex h-[14rem] w-[22rem] gap-2 text-black">
-        <div
-          className={`h-[10rem] w-[22rem] grid-cols-3 grid-rows-1 ${forSheet ? "mt-2 bg-zinc-200" : ""} grid place-items-center rounded-md p-4 transition-all`}
-        >
-          {cardFrontVariants.map((variant, index) => (
-            <div key={variant} className="baseVertFlex gap-3.5">
-              <div
-                style={{
-                  outline: calculateOutline("front", index, variant),
-                  cursor: deckVariant !== variant ? "pointer" : "auto",
-                  pointerEvents: deckVariant !== variant ? "auto" : "none",
-                }}
-                className="relative shrink-0 rounded-[1px] outline-offset-4 transition-all"
-                onPointerEnter={(e) => {
-                  if (canHover && e.pointerType === "mouse") {
-                    setHoveredTooltip({ type: "front", index });
-                    setScaledDownElementIndex(index);
-                  }
-                }}
-                onPointerLeave={(e) => {
-                  if (canHover && e.pointerType === "mouse") {
-                    setHoveredTooltip(null);
-                  }
+      <div
+        className={`min-h-0 w-[22rem] overflow-y-auto overscroll-contain p-3 text-black ${cardPickerViewport}`}
+      >
+        <div className="grid grid-cols-3 place-items-center gap-y-5">
+          {cardFrontVariants.map((variant) => (
+            <CardStyleOption
+              key={variant}
+              label={variant === "Antique" ? "Antique*" : variant}
+              selected={deckVariant === variant}
+              onSelect={() => {
+                updateLocalStoragePlayerMetadata({
+                  avatarPath: playerMetadata[userID]?.avatarPath || "",
+                  color: playerMetadata[userID]?.color || "",
+                  deckVariant: variant,
+                  cardBackVariant:
+                    playerMetadata[userID]?.cardBackVariant || "Standard",
+                  deckHueRotation: playerMetadata[userID]?.deckHueRotation || 0,
+                });
 
-                  setScaledDownElementIndex(-1);
-                }}
-                onPointerCancel={(e) => {
-                  if (canHover && e.pointerType === "mouse") {
-                    setHoveredTooltip(null);
-                  }
-
-                  setScaledDownElementIndex(-1);
-                }}
-                onPointerDown={() => {
-                  setScaledDownElementIndex(index);
-                }}
-                onPointerUp={() => {
-                  setScaledDownElementIndex(-1);
-                }}
-                onLostPointerCapture={() => {
-                  setScaledDownElementIndex(-1);
-                }}
-                onClick={() => {
-                  updateLocalStoragePlayerMetadata({
-                    avatarPath: playerMetadata[userID]?.avatarPath || "",
-                    color: playerMetadata[userID]?.color || "",
-                    deckVariant: variant,
-                    cardBackVariant:
-                      playerMetadata[userID]?.cardBackVariant || "Standard",
-                    deckHueRotation:
-                      playerMetadata[userID]?.deckHueRotation || 0,
-                  });
-
-                  setDeckVariant(variant);
-
-                  if (setLocalPlayerSettings === undefined) return;
-
-                  setLocalPlayerSettings((localPlayerSettings) => {
-                    return {
-                      ...localPlayerSettings,
-                      deckVariant: variant,
-                    };
-                  });
-
-                  setHoveredTooltip(null);
-                  setScaledDownElementIndex(-1);
-                }}
-              >
-                <div
-                  className={`transition-transform ${
-                    scaledDownElementIndex === index ? "scale-95" : ""
-                  }`}
-                >
-                  <StaticCard
-                    suit={"C"}
-                    value={"8"}
-                    deckVariant={variant}
-                    showCardBack={false}
-                    width={64}
-                    height={87}
-                  />
-                </div>
-              </div>
-              <span>
-                {variant}
-                {variant === "Antique" && <span className="ml-0.5">*</span>}
-              </span>
-            </div>
+                setDeckVariant(variant);
+                setLocalPlayerSettings?.((localPlayerSettings) => ({
+                  ...localPlayerSettings,
+                  deckVariant: variant,
+                }));
+              }}
+            >
+              <StaticCard
+                suit="C"
+                value="8"
+                deckVariant={variant}
+                width={64}
+                height={87}
+              />
+            </CardStyleOption>
           ))}
         </div>
 
-        <div className="baseFlex gap-1.5 text-sm">
+        <div className="baseFlex mt-4 gap-1.5 text-sm">
           * Made by
           <a
             href="https://jackiestudenski.portfolio.site/"
@@ -404,85 +380,23 @@ function PlayerCustomizationPicker({
   }
 
   function renderDeckTooltip() {
-    const cardBackVariants = [
-      "Standard",
-      "Waves",
-      "Geometric",
-      "Kaleidoscope",
-    ] as const;
     const selectedCardBackVariant =
       playerMetadata[userID]?.cardBackVariant || "Standard";
 
-    function isPatternOptionAvailable(variant: string) {
-      return selectedCardBackVariant !== variant;
-    }
-
-    function getPatternOutline(variant: string, index: number) {
-      if (selectedCardBackVariant === variant) {
-        return "4px solid hsl(120deg 100% 18%)";
-      }
-
-      if (
-        canHover &&
-        hoveredTooltip &&
-        hoveredTooltip.type === "pattern" &&
-        hoveredTooltip.index === index
-      ) {
-        return "4px solid hsl(120deg 100% 40%)";
-      }
-
-      return "4px solid transparent";
-    }
-
     return (
       <div
-        className={`baseVertFlex h-[30rem] w-[22rem] !justify-start gap-4 overflow-y-auto md:h-[25.5rem] md:w-[25rem] md:overflow-y-hidden ${forSheet ? "bg-zinc-200" : ""} rounded-md p-4 transition-all`}
+        className={`min-h-0 w-[22rem] space-y-4 overflow-y-auto overscroll-contain p-3 sm:w-[25rem] ${cardPickerViewport}`}
       >
         <div className="baseFlex w-full !justify-start text-sm font-medium text-darkGreen">
           Pattern
         </div>
-        <div className="grid w-full grid-cols-3 grid-rows-1 place-items-center gap-4 md:grid-cols-4 tablet:gap-5">
-          {cardBackVariants.map((variant, index) => (
-            <div
+        <div className="grid grid-cols-3 place-items-center gap-y-4 sm:grid-cols-4">
+          {cardBackVariants.map((variant) => (
+            <CardStyleOption
               key={variant}
-              style={{
-                outline: getPatternOutline(variant, index),
-                cursor: isPatternOptionAvailable(variant) ? "pointer" : "auto",
-                pointerEvents: isPatternOptionAvailable(variant)
-                  ? "auto"
-                  : "none",
-              }}
-              className="relative shrink-0 rounded-[1px] outline-offset-2 transition-all"
-              onPointerEnter={(e) => {
-                if (canHover && e.pointerType === "mouse") {
-                  setHoveredTooltip({ type: "pattern", index });
-                  setScaledDownElementIndex(index + 100);
-                }
-              }}
-              onPointerLeave={(e) => {
-                if (canHover && e.pointerType === "mouse") {
-                  setHoveredTooltip(null);
-                }
-
-                setScaledDownElementIndex(-1);
-              }}
-              onPointerCancel={(e) => {
-                if (canHover && e.pointerType === "mouse") {
-                  setHoveredTooltip(null);
-                }
-
-                setScaledDownElementIndex(-1);
-              }}
-              onPointerDown={(e) => {
-                setScaledDownElementIndex(index + 100);
-              }}
-              onPointerUp={() => {
-                setScaledDownElementIndex(-1);
-              }}
-              onLostPointerCapture={() => {
-                setScaledDownElementIndex(-1);
-              }}
-              onClick={() => {
+              label={variant}
+              selected={selectedCardBackVariant === variant}
+              onSelect={() => {
                 // if user is connected to room
                 if (connectedToRoom) {
                   socket.emit("updatePlayerMetadata", {
@@ -513,35 +427,26 @@ function PlayerCustomizationPicker({
                     } as IRoomPlayer,
                   });
                 }
-
-                setHoveredTooltip(null);
-                setScaledDownElementIndex(-1);
               }}
             >
-              <div
-                className={`transition-transform ${
-                  scaledDownElementIndex === index + 100 ? "scale-95" : ""
-                }`}
-              >
-                <StaticCard
-                  suit={"C"}
-                  value={"8"}
-                  deckVariant={deckVariant}
-                  cardBackVariant={variant}
-                  hueRotation={playerMetadata[userID]?.deckHueRotation || 0}
-                  showCardBack={true}
-                  width={64}
-                  height={87}
-                />
-              </div>
-            </div>
+              <StaticCard
+                suit="C"
+                value="8"
+                deckVariant={deckVariant}
+                cardBackVariant={variant}
+                hueRotation={playerMetadata[userID]?.deckHueRotation || 0}
+                showCardBack
+                width={64}
+                height={87}
+              />
+            </CardStyleOption>
           ))}
         </div>
 
         <div className="baseFlex w-full !justify-start text-sm font-medium text-darkGreen">
           Color
         </div>
-        <div className="grid w-full grid-cols-3 grid-rows-3 place-items-center gap-4 md:grid-cols-4 md:grid-rows-2 tablet:gap-5">
+        <div className="grid grid-cols-3 place-items-center gap-y-4 sm:grid-cols-4">
           {Object.keys(oklchToDeckHueRotations).map((color, index) => (
             <div
               key={`${color}-${index}`}

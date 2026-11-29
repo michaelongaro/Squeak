@@ -845,6 +845,7 @@ function MainSheet({
     useState<IRoomPlayersMetadata>({} as IRoomPlayersMetadata);
   const [localPlayerSettings, setLocalPlayerSettings] =
     useState<ILocalPlayerSettings>({} as ILocalPlayerSettings);
+  const isCardView = renderedView === "front" || renderedView === "back";
 
   function getSheetHeight() {
     switch (renderedView) {
@@ -859,7 +860,7 @@ function MainSheet({
       case "avatar":
         return "400px";
       case "front":
-        return "315px";
+        return "365px";
       case "back":
         return "570px";
       default:
@@ -873,7 +874,7 @@ function MainSheet({
         height: getSheetHeight(),
         transition: "height 0.3s ease-in-out",
       }}
-      className="baseVertFlex w-full"
+      className={`baseVertFlex w-full ${isCardView ? "max-h-[calc(100dvh-2rem)]" : ""}`}
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {renderedView === undefined && (
@@ -1018,7 +1019,7 @@ function MainSheet({
             transition={{
               duration: 0.3,
             }}
-            className={"baseVertFlex relative h-full w-full bg-zinc-200"}
+            className={`baseVertFlex relative h-full min-h-0 w-full bg-zinc-200 ${isCardView ? "!justify-start pt-8" : ""}`}
           >
             <div className="absolute left-0 top-0 z-10 h-8 w-full bg-zinc-200">
               <Button
@@ -1031,7 +1032,7 @@ function MainSheet({
               </Button>
             </div>
 
-            <p className="text-lg font-semibold underline underline-offset-2">
+            <p className="shrink-0 text-lg font-semibold underline underline-offset-2">
               {renderedView === "avatar"
                 ? "Avatar"
                 : renderedView === "front"
