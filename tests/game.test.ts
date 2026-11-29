@@ -27,6 +27,11 @@ import generateDeckAndSqueakCards, {
   createAndFormatDeck,
 } from "../src/utils/generateDeckAndSqueakCards";
 import { calculateCardsPlayedDuringRound } from "../src/utils/calculateCardsPlayedDuringRound";
+import {
+  applyAnimatedGameUpdate,
+  applyBoardCellUpdate,
+  sequenceGameUpdate,
+} from "../src/utils/animatedGameUpdate";
 
 const ace = { value: "A", suit: "H" };
 const two = { value: "2", suit: "C" };
@@ -382,6 +387,93 @@ void test("king cleanup and automatic squeak refills still work within the round
   assert.deepEqual(f.player.squeakHand[0], [two]);
   t.mock.timers.tick(200);
   assert.equal(f.board[0]![0], null);
+  assert.deepEqual(f.events.at(-1), {
+    event: "boardPileCleared",
+    payload: { currentRound: 1, row: 0, col: 0 },
+  });
+});
+
+void test("a remote play leaves cards in flight until their own animations finish", () => {
+  const { gameData, player } = fixture();
+  const current = gameData.TEST!;
+  player.deck = [two];
+  player.squeakHand[1] = [three];
+  current.players.remote = { ...player, hand: [ace] };
+
+  const server = structuredClone(current);
+  server.players.player!.deck = [];
+  server.players.player!.hand = [two];
+  const draw = sequenceGameUpdate({
+    playerID: "player",
+    gameData: structuredClone(server),
+  });
+
+  server.players.remote!.hand = [];
+  server.board[0]![0] = ace;
+  const play = sequenceGameUpdate({ playerID: "remote", gameData: server });
+  const afterPlay = applyAnimatedGameUpdate(current, play, {
+    piles: ["hand"],
+    boardEndLocation: { row: 0, col: 0 },
+  });
+  assert.strictEqual(afterPlay.players.player, player);
+  assert.strictEqual(afterPlay.board[1], current.board[1]);
+  assert.deepEqual(afterPlay.players.remote!.hand, []);
+  assert.deepEqual(afterPlay.board[0]![0], ace);
+
+  const afterDraw = applyAnimatedGameUpdate(afterPlay, draw, {
+    piles: ["deck", "hand"],
+  });
+  assert.deepEqual(afterDraw.players.player!.hand, [two]);
+  assert.deepEqual(afterDraw.players.player!.deck, []);
+  assert.strictEqual(afterDraw.players.player!.squeakHand, player.squeakHand);
+  assert.strictEqual(afterDraw.players.remote, afterPlay.players.remote);
+  assert.strictEqual(afterDraw.board, afterPlay.board);
+});
+
+void test("a delayed move cannot undo a newer clear or refill", () => {
+  const { gameData, player } = fixture();
+  const current = gameData.TEST!;
+  const king = { value: "K", suit: "H" };
+  player.squeakHand[0] = [king];
+  player.squeakDeck = [two];
+
+  const server = structuredClone(current);
+  server.players.player!.squeakHand[0] = [];
+  server.board[0]![0] = king;
+  const play = sequenceGameUpdate({
+    playerID: "player",
+    gameData: structuredClone(server),
+  });
+
+  server.players.player!.squeakHand[0] = [two];
+  server.players.player!.squeakDeck = [];
+  const refill = sequenceGameUpdate({ playerID: "player", gameData: server });
+  const afterRefill = applyAnimatedGameUpdate(current, refill, {
+    piles: ["squeakDeck"],
+    squeakStacks: [0],
+  });
+  assert.strictEqual(afterRefill.board, current.board);
+  assert.strictEqual(
+    afterRefill.players.player!.squeakHand[1],
+    player.squeakHand[1],
+  );
+
+  const location = { row: 0, col: 0 };
+  const clear = sequenceGameUpdate(location);
+  const afterClear = applyBoardCellUpdate(
+    afterRefill,
+    1,
+    clear.sequence,
+    location,
+    null,
+  );
+  assert.strictEqual(
+    applyAnimatedGameUpdate(afterClear, play, {
+      squeakStacks: [0],
+      boardEndLocation: location,
+    }),
+    afterClear,
+  );
 });
 
 void test("delayed game work is ignored after deletion, replacement, or reset", (t) => {

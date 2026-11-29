@@ -13,6 +13,8 @@ import useCardDropDenied from "../../hooks/useCardDropDenied";
 import { adjustCoordinatesByRotation } from "../../utils/adjustCoordinatesByRotation";
 import useInitialCardDrawForSqueakStack from "~/hooks/useInitialCardDrawForSqueakStack";
 import { getCardAssetPath } from "~/utils/getCardAssetPath";
+import { getCardBackStyle } from "~/utils/getCardBackStyle";
+import useCardDragTilt from "~/hooks/useCardDragTilt";
 
 function getTransitionStyles(
   inMovingSqueakStack: boolean,
@@ -132,6 +134,9 @@ function Card({
 
   const cardRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const { tiltRef, startTilt, updateTilt, endTilt } = useCardDragTilt();
+  const canTilt =
+    ownerID === userID && (origin === "hand" || origin === "squeakHand");
 
   const inMovingSqueakStack = (() => {
     if (
@@ -200,11 +205,12 @@ function Card({
     }: IMoveCard) => {
       if (!cardRef.current || !imageRef.current) return;
 
+      const playContainer = cardRef.current.closest("#playContainer");
       let start: number | undefined;
       let done = false;
 
       function animationEndHandler() {
-        if (!cardRef.current || !imageRef.current) return;
+        if (playContainer && !playContainer.isConnected) return;
 
         const squeakStackContainerIndex =
           origin === "squeakHand" && squeakStackLocation?.[0] !== undefined
@@ -221,7 +227,7 @@ function Card({
             squeakStackContainerID,
           );
 
-          if (squeakStackContainer) {
+          if (cardRef.current && squeakStackContainer) {
             // loop through all of the cards including/below the one being moved
             for (
               let i = squeakStackLocation![1];
@@ -232,12 +238,9 @@ function Card({
                 i
               ] as HTMLDivElement;
 
-              // then the first child of cardContainer is the "cardRef" equivalent,
-              // and the first child of the "cardRef" is the "imageRef" equivalent,
-              // so we access these elements and apply the same styles as we do in the
-              // moveCard function
-              const card = cardContainer.children[0] as HTMLDivElement;
-              const image = card.children[0] as HTMLImageElement;
+              const card = cardContainer.firstElementChild as HTMLDivElement;
+              const image = card.querySelector("img");
+              if (!image) continue;
 
               card.style.transition = "none";
               card.style.pointerEvents = "auto";
@@ -246,7 +249,7 @@ function Card({
               image.style.willChange = "auto";
             }
           }
-        } else {
+        } else if (cardRef.current && imageRef.current) {
           cardRef.current.style.transition = "none";
           cardRef.current.style.pointerEvents = "auto";
           cardRef.current.style.willChange = "auto";
@@ -359,12 +362,9 @@ function Card({
               i
             ] as HTMLDivElement;
 
-            // then the first child of cardContainer is the "cardRef" equivalent,
-            // and the first child of the "cardRef" is the "imageRef" equivalent,
-            // so we access these elements and apply the same styles as we do in the
-            // moveCard function
-            const card = cardContainer.children[0] as HTMLDivElement;
-            const image = card.children[0] as HTMLImageElement;
+            const card = cardContainer.firstElementChild as HTMLDivElement;
+            const image = card.querySelector("img");
+            if (!image) continue;
 
             card.style.willChange = "transform";
 
@@ -553,22 +553,21 @@ function Card({
   useCardDrawFromDeck({
     value,
     suit,
-    ownerID,
-    rotation,
+    ownerID: origin === "deck" ? ownerID : undefined,
     moveCard,
   });
 
   useCardDrawFromSqueakDeck({
     value,
     suit,
-    ownerID,
+    ownerID: origin === "squeakDeck" ? ownerID : undefined,
     moveCard,
   });
 
   useInitialCardDrawForSqueakStack({
     value,
     suit,
-    ownerID,
+    ownerID: origin === "deck" ? ownerID : undefined,
     moveCard,
   });
 
@@ -576,7 +575,7 @@ function Card({
     value,
     suit,
     userID,
-    ownerID,
+    ownerID: origin === "hand" || origin === "squeakHand" ? ownerID : undefined,
     rotation,
     moveCard,
   });
@@ -783,6 +782,7 @@ function Card({
     (clientX: number, clientY: number) => {
       if (!draggable) return;
       setIsDragging(true);
+      startTilt(clientX, clientY);
       setDragStart({
         x: clientX - cardOffsetPosition.x,
         y: clientY - cardOffsetPosition.y,
@@ -809,6 +809,7 @@ function Card({
       ownerID,
       setHeldSqueakStackLocation,
       squeakStackLocation,
+      startTilt,
     ],
   );
 
@@ -817,16 +818,23 @@ function Card({
       if (!isDragging) return;
       const newX = clientX - dragStart.x;
       const newY = clientY - dragStart.y;
-      setCardOffsetPosition({ x: newX, y: newY });
       dragHandler(newX, newY);
+      updateTilt(clientX, clientY);
     },
-    [dragStart, dragHandler, isDragging],
+    [dragStart, dragHandler, isDragging, updateTilt],
   );
 
   const handleDragEnd = useCallback(() => {
     setIsDragging(false);
+    endTilt();
     dropHandler();
-  }, [dropHandler]);
+  }, [dropHandler, endTilt]);
+
+  const handleDragCancel = useCallback(() => {
+    setIsDragging(false);
+    endTilt();
+    moveCard({ newPosition: { x: 0, y: 0 }, flip: false, rotate: false });
+  }, [endTilt, moveCard]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -868,6 +876,7 @@ function Card({
       window.addEventListener("mouseup", handleDragEnd);
       window.addEventListener("touchmove", handleTouchMove);
       window.addEventListener("touchend", handleDragEnd);
+      window.addEventListener("touchcancel", handleDragCancel);
     }
 
     return () => {
@@ -875,8 +884,62 @@ function Card({
       window.removeEventListener("mouseup", handleDragEnd);
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("touchend", handleDragEnd);
+      window.removeEventListener("touchcancel", handleDragCancel);
     };
-  }, [isDragging, handleMouseMove, handleDragEnd, handleTouchMove]);
+  }, [
+    isDragging,
+    handleMouseMove,
+    handleDragEnd,
+    handleDragCancel,
+    handleTouchMove,
+  ]);
+
+  const image = (
+    <img
+      ref={imageRef}
+      fetchPriority="high"
+      style={{
+        width: width,
+        height: height,
+        ...(showCardBack && !forceShowCardFront
+          ? getCardBackStyle(cardBackVariant, hueRotation)
+          : { filter: "none" }),
+        transform:
+          userID === ownerID &&
+          origin !== "deck" &&
+          origin !== "squeakDeck" &&
+          (isDragging ||
+            inMovingSqueakStack ||
+            cardOffsetPosition.x !== 0 ||
+            cardOffsetPosition.y !== 0)
+            ? "scale(1.05)"
+            : "scale(1)",
+        transition: "transform 375ms ease-out",
+      }}
+      className="cardDimensions pointer-events-none relative left-0 top-0 select-none rounded-[0.2rem]"
+      src={
+        showCardBack && !forceShowCardFront
+          ? getCardAssetPath({
+              suit: suit ?? "C",
+              value: value ?? "A",
+              deckVariant,
+              showCardBack: true,
+              cardBackVariant,
+            }).src
+          : getCardAssetPath({
+              suit: suit ?? "C",
+              value: value ?? "A",
+              deckVariant,
+            }).src
+      }
+      alt={
+        showCardBack && !forceShowCardFront
+          ? "Back of card"
+          : `${value}${suit} card`
+      }
+      draggable="false"
+    />
+  );
 
   return (
     <div
@@ -919,51 +982,16 @@ function Card({
       onMouseDown={handleMouseDown}
       onTouchStart={handleTouchStart}
     >
-      <img
-        ref={imageRef}
-        fetchPriority="high"
-        style={{
-          width: width,
-          height: height,
-          filter:
-            showCardBack && !forceShowCardFront
-              ? `hue-rotate(${hueRotation}deg)`
-              : "none",
-          transform:
-            userID === ownerID &&
-            origin !== "deck" &&
-            origin !== "squeakDeck" &&
-            (isDragging ||
-              inMovingSqueakStack ||
-              cardOffsetPosition.x !== 0 ||
-              cardOffsetPosition.y !== 0)
-              ? "scale(1.05)"
-              : "scale(1)",
-          transition: "transform 375ms ease-out",
-        }}
-        className="cardDimensions pointer-events-none relative left-0 top-0 select-none rounded-[0.2rem]"
-        src={
-          showCardBack && !forceShowCardFront
-            ? getCardAssetPath({
-                suit: suit ?? "C",
-                value: value ?? "A",
-                deckVariant,
-                showCardBack: true,
-                cardBackVariant,
-              }).src
-            : getCardAssetPath({
-                suit: suit ?? "C",
-                value: value ?? "A",
-                deckVariant,
-              }).src
-        }
-        alt={
-          showCardBack && !forceShowCardFront
-            ? "Back of card"
-            : `${value}${suit} card`
-        }
-        draggable="false"
-      />
+      {canTilt ? (
+        <div
+          ref={tiltRef}
+          className={`pointer-events-none transition-transform ease-out ${isDragging ? "duration-75" : "duration-150"}`}
+        >
+          {image}
+        </div>
+      ) : (
+        image
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { scheduleRoundTask } from "./scheduleRoundTask";
+import { scheduleBoardPileClear } from "./scheduleBoardPileClear";
 import cardPlacementIsValid from "../../../utils/cardPlacementIsValid";
 
 import { type Server } from "socket.io";
@@ -81,16 +81,7 @@ export function handToBoard({
     });
 
     if (card.value === "K") {
-      scheduleRoundTask(
-        gameData,
-        roomCode,
-        () => {
-          gameData[roomCode]!.board[row]![col] = null;
-
-          io.in(roomCode).emit("syncClientWithServer", gameData[roomCode]);
-        },
-        700,
-      );
+      scheduleBoardPileClear(io, gameData, roomCode, boardEndLocation);
     }
 
     return true;

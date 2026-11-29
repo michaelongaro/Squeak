@@ -1,54 +1,55 @@
-import { useState, useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useRoomContext } from "../context/RoomContext";
 import { type IDrawFromDeck } from "~/types/socket";
 import { useUserIDContext } from "~/context/UserIDContext";
+import {
+  applyAnimatedGameUpdate,
+  sequenceGameUpdate,
+  type GameUpdate,
+} from "../utils/animatedGameUpdate";
 
 function useResetDeckFromCardDraw() {
   const userID = useUserIDContext();
   const { setOtherPlayerIDsDrawingFromDeck, setGameData } = useRoomContext();
 
-  const [dataFromBackend, setDataFromBackend] = useState<IDrawFromDeck | null>(
-    null,
-  );
+  const animateReset = useEffectEvent((update: GameUpdate<IDrawFromDeck>) => {
+    const { playerID } = update.data;
 
-  useEffect(() => {
-    socket.on("resetDeckFromCardDraw", setDataFromBackend);
-
-    return () => {
-      socket.off("resetDeckFromCardDraw", setDataFromBackend);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (dataFromBackend !== null) {
-      setDataFromBackend(null);
-
-      const { playerID, gameData } = dataFromBackend;
-
-      // maybe do this below:
-      if (playerID !== userID) {
-        setOtherPlayerIDsDrawingFromDeck((prev) => [...prev, playerID]);
-
-        setTimeout(() => {
-          setOtherPlayerIDsDrawingFromDeck((currentIDs) =>
-            currentIDs.filter((id) => id !== playerID),
-          );
-        }, 75);
-      }
-
-      const playersHandContainer = document.getElementById(`${playerID}hand`);
-
-      if (!playersHandContainer) return;
-
-      playersHandContainer.classList.add("handResetAnimating");
+    // maybe do this below:
+    if (playerID !== userID) {
+      setOtherPlayerIDsDrawingFromDeck((prev) => [...prev, playerID]);
 
       setTimeout(() => {
-        setGameData(gameData);
-        playersHandContainer.classList.remove("handResetAnimating");
-      }, 150);
+        setOtherPlayerIDsDrawingFromDeck((currentIDs) =>
+          currentIDs.filter((id) => id !== playerID),
+        );
+      }, 75);
     }
-  }, [dataFromBackend, setGameData, setOtherPlayerIDsDrawingFromDeck, userID]);
+
+    const playersHandContainer = document.getElementById(`${playerID}hand`);
+
+    if (!playersHandContainer) return;
+
+    playersHandContainer.classList.add("handResetAnimating");
+
+    setTimeout(() => {
+      setGameData((current) =>
+        applyAnimatedGameUpdate(current, update, { piles: ["deck", "hand"] }),
+      );
+      playersHandContainer.classList.remove("handResetAnimating");
+    }, 150);
+  });
+
+  useEffect(() => {
+    const handleReset = (data: IDrawFromDeck) =>
+      animateReset(sequenceGameUpdate(data));
+    socket.on("resetDeckFromCardDraw", handleReset);
+
+    return () => {
+      socket.off("resetDeckFromCardDraw", handleReset);
+    };
+  }, []);
 }
 
 export default useResetDeckFromCardDraw;

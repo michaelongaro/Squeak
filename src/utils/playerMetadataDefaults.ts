@@ -1,14 +1,7 @@
 import { avatarPaths } from "~/utils/avatarPaths";
 import { oklchToDeckHueRotations } from "~/utils/oklchToDeckHueRotations";
 
-export const cardFrontVariants = [
-  "Simple",
-  "Standard",
-  "Antique",
-  "Jumbo",
-  "Midnight",
-  "Deco",
-] as const;
+export const cardFrontVariants = ["Simple", "Standard", "Antique"] as const;
 export const cardBackVariants = [
   "Standard",
   "Waves",

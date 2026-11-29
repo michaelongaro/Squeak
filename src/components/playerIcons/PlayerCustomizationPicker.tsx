@@ -382,15 +382,17 @@ function PlayerCustomizationPicker({
   function renderDeckTooltip() {
     const selectedCardBackVariant =
       playerMetadata[userID]?.cardBackVariant || "Standard";
+    const backGrid =
+      "grid grid-cols-[repeat(3,4rem)] place-items-center justify-around gap-y-4 sm:grid-cols-[repeat(4,4rem)]";
+    const backGridLabel =
+      "col-span-full w-full text-sm font-medium text-darkGreen";
 
     return (
       <div
         className={`min-h-0 w-[22rem] space-y-4 overflow-y-auto overscroll-contain p-3 sm:w-[25rem] ${cardPickerViewport}`}
       >
-        <div className="baseFlex w-full !justify-start text-sm font-medium text-darkGreen">
-          Pattern
-        </div>
-        <div className="grid grid-cols-3 place-items-center gap-y-4 sm:grid-cols-4">
+        <div className={backGrid}>
+          <div className={backGridLabel}>Pattern</div>
           {cardBackVariants.map((variant) => (
             <CardStyleOption
               key={variant}
@@ -443,10 +445,8 @@ function PlayerCustomizationPicker({
           ))}
         </div>
 
-        <div className="baseFlex w-full !justify-start text-sm font-medium text-darkGreen">
-          Color
-        </div>
-        <div className="grid grid-cols-3 place-items-center gap-y-4 sm:grid-cols-4">
+        <div className={backGrid}>
+          <div className={backGridLabel}>Color</div>
           {Object.keys(oklchToDeckHueRotations).map((color, index) => (
             <div
               key={`${color}-${index}`}

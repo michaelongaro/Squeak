@@ -113,6 +113,12 @@ export interface IDrawFromSqueakDeck {
   gameData: IGameMetadata;
 }
 
+export interface IBoardPileCleared {
+  currentRound: number;
+  row: number;
+  col: number;
+}
+
 export interface IDrawFromDeck {
   cardBeingAnimated: ICard | null;
   cardsInInitialPile: number;

@@ -14,7 +14,7 @@ import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
 import OtherPlayerIcons from "~/components/Play/OtherPlayerIcons";
 import classes from "~/components/Play/Play.module.css";
-import useSyncClientWithServer from "../../hooks/useSyncClientWithServer";
+import useBoardPileClear from "../../hooks/useBoardPileClear";
 import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
 import { type Room } from "~/generated/browser";
 import { useRouter } from "next/router";
@@ -104,7 +104,7 @@ function Play() {
   useResetDeckFromCardDraw();
   useRotatePlayerDecks();
   useScoreboardData();
-  useSyncClientWithServer();
+  useBoardPileClear();
 
   const dynamicallyHandleInitializationFlow = useCallback(() => {
     // player was a part of the room already, rejoining.
