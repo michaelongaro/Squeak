@@ -34,18 +34,11 @@ interface IMiscRoomMetadata {
   boardTimestamps: number[][];
   preventOtherPlayersFromSqueaking: boolean;
   botIntervals: NodeJS.Timeout[];
-  blacklistedSqueakCards: {
-    [playerID: string]: IBlacklistedSqueakCards;
-  };
   scoreboardMetadata: IScoreboardMetadata | null;
   currentVotes: ("agree" | "disagree")[];
   voterIDs?: string[];
   voteType: "rotateDecks" | "endRound" | null;
   roundStarted?: boolean;
-}
-
-interface IBlacklistedSqueakCards {
-  [stringifiedCard: string]: string;
 }
 
 export interface IGameData {

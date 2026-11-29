@@ -182,13 +182,6 @@ export function startGameHandler(
               roomCode,
               () => {
                 if (miscRoomDataObj.preventOtherPlayersFromSqueaking) return;
-                // TODO: could probably move this directly to happen when bot joins a room in joinHandler.ts
-                if (
-                  miscRoomDataObj.blacklistedSqueakCards[playerID] === undefined
-                ) {
-                  miscRoomDataObj.blacklistedSqueakCards[playerID] = {};
-                }
-
                 botInterval = setInterval(
                   () =>
                     botMoveHandler(

@@ -97,12 +97,6 @@ export function generateAndEmitScoreboard({
 
   miscRoomDataObj.botIntervals = [];
 
-  for (const playerID of Object.keys(players)) {
-    if (players[playerID]?.botDifficulty) {
-      miscRoomDataObj.blacklistedSqueakCards[playerID] = {};
-    }
-  }
-
   const playerRoundDetails = {} as IPlayerRoundDetailsMetadata;
   const playerScoresForThisRound: [string, number][] = [];
   const playerRanksForThisRound = {} as IPlayerRankings;

@@ -40,7 +40,6 @@ export function createRoomHandler(
         boardTimestamps,
         preventOtherPlayersFromSqueaking: false,
         botIntervals: [],
-        blacklistedSqueakCards: {},
         scoreboardMetadata: null,
         currentVotes: [],
         voteType: null,

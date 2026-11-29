@@ -46,6 +46,8 @@ const { socketState, removeRoomState } =
 const { recordAnalytics } = await import("../src/server/analytics");
 const { startGameHandler } =
   await import("../src/server/socket/handlers/startGameHandler");
+const { botMoveHandler } =
+  await import("../src/server/socket/handlers/botMoveHandler");
 const { createRoomHandler } =
   await import("../src/server/socket/handlers/createRoomHandler");
 const { default: pageViewHandler } =
@@ -102,7 +104,6 @@ function fixture() {
       ),
       preventOtherPlayersFromSqueaking: false,
       botIntervals: [],
-      blacklistedSqueakCards: {},
       scoreboardMetadata: null,
       currentVotes: [],
       voteType: null,
@@ -131,6 +132,60 @@ function fixture() {
   }
   return { roomData, gameData, miscRoomData, io, events, socket };
 }
+
+void test("an Expert bot follows a planned setup through to a Squeak refill", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const { io, roomData, gameData, miscRoomData, events } = fixture();
+  roomData.TEST!.players.b!.botDifficulty = "Expert";
+  const game = gameData.TEST!;
+  const bot = game.players.b!;
+  const ace = { value: "A", suit: "H" };
+  const two = { value: "2", suit: "H" };
+  const refill = { value: "3", suit: "D" };
+  bot.hand = [ace, { value: "7", suit: "D" }];
+  bot.squeakHand = [[two], [{ value: "8", suit: "C" }], [], []];
+  bot.squeakDeck = [{ value: "9", suit: "C" }, refill];
+
+  const move = () =>
+    botMoveHandler(io, "TEST", gameData, roomData, miscRoomData, "b");
+  move();
+  assert.deepEqual(bot.hand, [ace]);
+  t.mock.timers.tick(3000);
+  move();
+  assert.deepEqual(game.board[0]![0], ace);
+  t.mock.timers.tick(3000);
+  move();
+  assert.deepEqual(game.board[0]![0], two);
+  t.mock.timers.tick(500);
+  assert.deepEqual(bot.squeakHand[0], [refill]);
+  assert.equal(bot.squeakDeck.length, 1);
+  assert.deepEqual(events, [
+    "cardDropApproved",
+    "cardDropApproved",
+    "cardDropApproved",
+    "cardDrawnFromSqueakDeck",
+  ]);
+});
+
+void test("a bot waiting on a board pile leaves the card in hand if the pile changes", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const { io, roomData, gameData, miscRoomData, events } = fixture();
+  roomData.TEST!.players.b!.botDifficulty = "Hard";
+  const game = gameData.TEST!;
+  const bot = game.players.b!;
+  const two = { value: "2", suit: "H" };
+  bot.hand = [two];
+  bot.squeakDeck = [{ value: "3", suit: "D" }];
+  game.board[0]![0] = { value: "A", suit: "H" };
+  miscRoomData.TEST!.boardTimestamps[0]![0] = Date.now();
+
+  botMoveHandler(io, "TEST", gameData, roomData, miscRoomData, "b");
+  assert.deepEqual(events, []);
+  game.board[0]![0] = { ...two };
+  t.mock.timers.tick(2500);
+  assert.deepEqual(bot.hand, [two]);
+  assert.deepEqual(events, []);
+});
 
 void test("each player can vote only once and old vote timers cannot clear a later vote", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

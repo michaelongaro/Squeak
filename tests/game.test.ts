@@ -15,6 +15,7 @@ import { squeakToSqueak } from "../src/server/socket/helpers/squeakToSqueak";
 import { drawFromSqueakDeck } from "../src/server/socket/helpers/drawFromSqueakDeck";
 import { drawInitialSqueakStackCardFromDeck } from "../src/server/socket/helpers/drawInitialSqueakStackCardFromDeck";
 import { scheduleRoundTask } from "../src/server/socket/helpers/scheduleRoundTask";
+import { chooseBotMove } from "../src/server/socket/helpers/chooseBotMove";
 import {
   drawFromDeck,
   drawFromDeckHandler,
@@ -55,7 +56,6 @@ function fixture() {
       ),
       preventOtherPlayersFromSqueaking: false,
       botIntervals: [],
-      blacklistedSqueakCards: {},
       scoreboardMetadata: null,
       currentVotes: [],
       voteType: null,
@@ -110,6 +110,68 @@ void test("squeak stacks descend in alternating colors and allow empty targets",
   assert.equal(cardPlacementIsValid(two, "A", "H", false), true);
   assert.equal(cardPlacementIsValid(three, "2", "D", false), false);
   assert.equal(cardPlacementIsValid(null, "K", "S", false), true);
+});
+
+void test("Medium chooses a scoring refill over the first available pile transfer", () => {
+  const { player } = fixture();
+  const five = { value: "5", suit: "C" };
+  player.squeakDeck = [two, three];
+  player.squeakHand = [[five], [{ value: "6", suit: "H" }], [ace], []];
+
+  assert.deepEqual(chooseBotMove(player, [[null]], "Easy")?.card, five);
+  assert.deepEqual(chooseBotMove(player, [[null]], "Medium")?.card, ace);
+});
+
+void test("Hard moves a blocker to uncover a scoring Squeak card", () => {
+  const { player } = fixture();
+  const blocker = { value: "4", suit: "H" };
+  player.squeakDeck = [two, three];
+  player.squeakHand = [
+    [{ value: "5", suit: "C" }, blocker],
+    [{ value: "5", suit: "S" }],
+    [{ value: "9", suit: "D" }],
+    [],
+  ];
+  const board = [[{ value: "4", suit: "C" }]];
+  const before = structuredClone({ player, board });
+
+  assert.equal(chooseBotMove(player, board, "Medium"), undefined);
+  const move = chooseBotMove(player, board, "Hard");
+  assert.deepEqual(move?.card, blocker);
+  assert.deepEqual(move?.target, { kind: "stack", stack: 1 });
+  assert.deepEqual({ player, board }, before);
+});
+
+void test("Expert saves the last board opening for a hand play that unlocks a refill", () => {
+  const { player } = fixture();
+  const clubAce = { value: "A", suit: "C" };
+  const handBlocker = { value: "7", suit: "D" };
+  player.squeakDeck = [two, three];
+  player.squeakHand = [
+    [{ value: "2", suit: "H" }],
+    [{ value: "8", suit: "C" }],
+    [{ value: "J", suit: "S" }],
+    [{ value: "2", suit: "D" }, clubAce],
+  ];
+  player.hand = [ace, handBlocker];
+
+  assert.deepEqual(chooseBotMove(player, [[null]], "Hard")?.card, clubAce);
+  const move = chooseBotMove(player, [[null]], "Expert");
+  assert.deepEqual(move?.card, handBlocker);
+  assert.deepEqual(move?.target, { kind: "stack", stack: 1 });
+});
+
+void test("Expert draws instead of shuffling a blocked card between piles", () => {
+  const { player } = fixture();
+  player.deck = [ace];
+  player.squeakDeck = [two, three];
+  player.squeakHand = [
+    [{ value: "5", suit: "C" }, { value: "4", suit: "H" }],
+    [{ value: "5", suit: "S" }],
+    [],
+    [],
+  ];
+  assert.equal(chooseBotMove(player, [[null]], "Expert"), undefined);
 });
 
 void test("malformed card values and suits are never legal, including empty piles", () => {
