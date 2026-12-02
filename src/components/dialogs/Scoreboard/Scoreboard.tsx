@@ -7,7 +7,10 @@ import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
 import confetti from "canvas-confetti";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useRoomStoreFields } from "../../../context/RoomContext";
+import {
+  useGetRoomState,
+  useRoomStoreFields,
+} from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
@@ -36,6 +39,8 @@ const ranking: IRanking = {
   8: "8th",
 };
 
+const desktopConfettiAngles = { left: 65, right: 115 };
+
 function formatPlace(rank: number) {
   const ordinal = ranking[rank];
   return ordinal ? `${ordinal} Place` : "-";
@@ -54,6 +59,7 @@ interface IPlayerColorVariants {
 
 function Scoreboard() {
   const userID = useUserIDContext();
+  const getRoomState = useGetRoomState();
   const reducedMotion = useReducedMotion();
 
   const {
@@ -171,60 +177,44 @@ function Scoreboard() {
           confettiPopBufferSource.start(0, 0.35);
         }
 
-        const leftConfettiCannonOffsets =
-          leftConfettiCannonRef.current?.getBoundingClientRect() ?? {
-            x: 0,
-            y: 0,
-          };
-        const rightConfettiCannonOffsets =
-          rightConfettiCannonRef.current?.getBoundingClientRect() ?? {
-            x: 0,
-            y: 0,
-          };
+        const mobile = getRoomState().viewportLabel.includes("mobile");
+        const cannons = [
+          {
+            image: leftConfettiCannonRef.current,
+            angle: mobile ? 45 : desktopConfettiAngles.left,
+            drift: 0.25,
+          },
+          {
+            image: rightConfettiCannonRef.current,
+            angle: mobile ? 135 : desktopConfettiAngles.right,
+            drift: -0.25,
+          },
+        ];
 
-        confetti(
-          Object.assign(
-            {},
-            {
-              origin: {
-                x: leftConfettiCannonOffsets.x / window.innerWidth,
-                y: leftConfettiCannonOffsets.y / window.innerHeight,
-              },
-            },
-            {
-              spread: viewportLabel.includes("mobile") ? 45 : 50,
-              startVelocity: viewportLabel.includes("mobile") ? 40 : 50,
-              angle: 45,
-              drift: 0.25,
-              zIndex: 500,
-            },
-            {
-              particleCount: viewportLabel.includes("mobile") ? 100 : 200,
-            },
-          ),
-        );
+        for (const { image, angle, drift } of cannons) {
+          if (!image) continue;
 
-        confetti(
-          Object.assign(
-            {},
-            {
-              origin: {
-                x: rightConfettiCannonOffsets.x / window.innerWidth,
-                y: rightConfettiCannonOffsets.y / window.innerHeight,
-              },
-            },
-            {
-              spread: viewportLabel.includes("mobile") ? 45 : 50,
-              startVelocity: viewportLabel.includes("mobile") ? 40 : 50,
-              angle: 135,
-              drift: -0.25,
-              zIndex: 500,
-            },
-            {
-              particleCount: viewportLabel.includes("mobile") ? 100 : 200,
-            },
-          ),
-        );
+          const bounds = image.getBoundingClientRect();
+          let { x, y } = bounds;
+          if (!mobile) {
+            // The SVG tip sits 40% of the image height from its center.
+            const radians = (angle * Math.PI) / 180;
+            const tipDistance = image.offsetHeight * 0.4;
+            x += bounds.width / 2 + tipDistance * Math.cos(radians);
+            y += bounds.height / 2 - tipDistance * Math.sin(radians);
+          }
+
+          void confetti({
+            origin: { x: x / window.innerWidth, y: y / window.innerHeight },
+            angle,
+            drift,
+            spread: mobile ? 45 : 34,
+            startVelocity: mobile ? 40 : 30,
+            particleCount: mobile ? 100 : 64,
+            scalar: mobile ? 1 : 0.8,
+            zIndex: 500,
+          });
+        }
       }, 800); // waiting for the motion.divs to be rendered with +150ms of delay
     }, 6500);
 
@@ -238,7 +228,7 @@ function Scoreboard() {
     audioContext,
     masterVolumeGainNode,
     confettiPopBuffer,
-    viewportLabel,
+    getRoomState,
     scoreboardMetadata,
     userID,
   ]);
@@ -996,17 +986,15 @@ function Scoreboard() {
             animate={{ opacity: 1, width: "auto", scale: 1 }}
             exit={{ opacity: 0, width: 0, scale: 0 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="baseFlex absolute left-3 top-5 z-[500]"
+            className="baseFlex pointer-events-none absolute inset-y-0 left-2 z-[500]"
           >
             <Image
               ref={leftConfettiCannonRef}
               style={{
                 filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                transform: confettiPopperShrink
-                  ? "scale(0.75) rotate(225deg)"
-                  : "scale(1) rotate(225deg)",
+                transform: `rotate(${90 - desktopConfettiAngles.left}deg) scale(${confettiPopperShrink ? 0.75 : 1})`,
               }}
-              className="size-7 transition-all"
+              className="size-6 transition-transform"
               src={confettiPopper}
               alt={"left celebratory confetti cannon"}
             />
@@ -1025,7 +1013,7 @@ function Scoreboard() {
             scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
           ]?.color ?? "oklch(64.02% 0.171 15.38)"
         }
-        size={"3rem"}
+        size={"2.25rem"}
       />
       <div
         style={{
@@ -1053,17 +1041,15 @@ function Scoreboard() {
             animate={{ opacity: 1, width: "auto", scale: 1 }}
             exit={{ opacity: 0, width: 0, scale: 0 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="baseFlex absolute right-3 top-5 z-[500]"
+            className="baseFlex pointer-events-none absolute inset-y-0 right-2 z-[500]"
           >
             <Image
               ref={rightConfettiCannonRef}
               style={{
                 filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                transform: confettiPopperShrink
-                  ? "scale(0.75) rotate(135deg)"
-                  : "scale(1) rotate(135deg)",
+                transform: `rotate(${90 - desktopConfettiAngles.right}deg) scale(${confettiPopperShrink ? 0.75 : 1})`,
               }}
-              className="size-7 transition-all"
+              className="size-6 transition-transform"
               src={confettiPopper}
               alt={"right celebratory confetti cannon"}
             />
@@ -1182,17 +1168,15 @@ function Scoreboard() {
                     duration: useSplitScoreboard ? 0.15 : 0.75,
                     layout: rankTransition,
                   }}
-                  className="baseVertFlex h-full w-full min-w-0 max-w-md shadow-md"
+                  style={{
+                    backgroundColor:
+                      playerColorVariants[player.playerID]?.baseColor ??
+                      "white",
+                  }}
+                  className="baseVertFlex h-full w-full min-w-0 max-w-md rounded-md shadow-md"
                 >
                   {/* avatar + username */}
-                  <div
-                    style={{
-                      backgroundColor:
-                        playerColorVariants[player.playerID]?.baseColor ??
-                        "white",
-                    }}
-                    className="baseVertFlex w-full gap-2 rounded-t-md pb-2 pt-3 font-semibold"
-                  >
+                  <div className="baseVertFlex w-full gap-2 pb-1 pt-3 font-semibold">
                     <PlayerIcon
                       avatarPath={
                         playerMetadata[player.playerID]?.avatarPath ??
@@ -1225,7 +1209,7 @@ function Scoreboard() {
                         playerColorVariants[player.playerID]?.textColor ??
                         "black",
                     }}
-                    className="baseVertFlex relative z-[1] h-full w-full overflow-hidden"
+                    className="relative z-[1] flex h-full w-full flex-col overflow-hidden"
                   >
                     <div
                       style={{
@@ -1305,14 +1289,11 @@ function Scoreboard() {
                   {/* ranking */}
                   <div
                     style={{
-                      backgroundColor:
-                        playerColorVariants[player.playerID]?.baseColor ??
-                        "white",
                       color:
                         playerColorVariants[player.playerID]?.textColor ??
                         "black",
                     }}
-                    className="grid w-full grid-cols-1 items-center justify-items-center gap-2 rounded-b-md p-2"
+                    className="grid w-full grid-cols-1 items-center justify-items-center gap-2 p-2"
                   >
                     <AnimatePresence mode={"wait"}>
                       {showNewRankings && (

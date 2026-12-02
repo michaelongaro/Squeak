@@ -57,17 +57,28 @@ before(async () => {
         name: "test-environment",
         setup(builder) {
           builder.onResolve(
-            { filter: /^(@clerk\/nextjs|~\/utils\/api)$/ },
+            { filter: /^(@clerk\/nextjs|next\/image|~\/utils\/api)$/ },
             ({ path }) => ({ path, namespace: "test-services" }),
           );
           builder.onLoad(
             { filter: /.*/, namespace: "test-services" },
-            ({ path }) => ({
-              contents:
-                path === "@clerk/nextjs"
-                  ? "export const useAuth = () => ({isLoaded: true, isSignedIn: false, userId: null});"
-                  : "export const api = {users: {getUserByID: {useQuery: () => ({})}}};",
-            }),
+            ({ path }) => {
+              if (path === "next/image") {
+                return {
+                  contents: `import { createElement } from "react";
+                    export default function Image({ src, ...props }) {
+                      return createElement("img", { ...props, src: src.src ?? src });
+                    }`,
+                  resolveDir: process.cwd(),
+                };
+              }
+              return {
+                contents:
+                  path === "@clerk/nextjs"
+                    ? "export const useAuth = () => ({isLoaded: true, isSignedIn: false, userId: null});"
+                    : "export const api = {users: {getUserByID: {useQuery: () => ({})}}};",
+              };
+            },
           );
           builder.onResolve(
             { filter: /\.(webp|png|svg)$/ },
@@ -982,6 +993,18 @@ for (const [device, viewport] of [
           const detail = dialog.getByRole("group", {
             name: "guest1 score breakdown",
           });
+          const [avatarHeader, scoreRows] = await Promise.all([
+            detail
+              .getByText("guest1", { exact: true })
+              .locator("..")
+              .boundingBox(),
+            detail.getByText("Cards played").locator("..").boundingBox(),
+          ]);
+          assert.ok(avatarHeader && scoreRows);
+          assert.ok(
+            Math.abs(avatarHeader.y + avatarHeader.height - scoreRows.y) < 1,
+            "The score rows should start directly below the avatar header",
+          );
           const playerHeader = await scores
             .getByText("Player", { exact: true })
             .boundingBox();
@@ -998,10 +1021,22 @@ for (const [device, viewport] of [
             "oklch(0.55 0.13 250)",
           );
           const winner = dialog.getByText(/guest1 won the round/);
-          const banner = await winner.locator("..").elementHandle();
+          const banner = winner.locator("..");
           await page.waitForFunction(
             (element) => getComputedStyle(element).opacity === "1",
-            banner,
+            await banner.elementHandle(),
+          );
+          const winnerAvatar = banner.getByRole("img", { name: "Player Icon" });
+          assert.equal(
+            await winnerAvatar.evaluate((image) => image.clientWidth),
+            36,
+          );
+          await page.locator("canvas").waitFor();
+          assert.equal(
+            await banner
+              .getByRole("img", { name: /celebratory confetti cannon/ })
+              .count(),
+            2,
           );
           const [title, round] = await Promise.all([
             dialog.getByText("Scoreboard", { exact: true }).boundingBox(),
@@ -1015,7 +1050,7 @@ for (const [device, viewport] of [
           );
           const [modalBox, bannerBox, detailBox] = await Promise.all([
             dialog.boundingBox(),
-            winner.locator("..").boundingBox(),
+            banner.boundingBox(),
             detail.boundingBox(),
           ]);
           assert.ok(modalBox && bannerBox && detailBox);
