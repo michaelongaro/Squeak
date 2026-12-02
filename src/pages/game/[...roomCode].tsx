@@ -12,7 +12,7 @@ import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomContext } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
-import OffscreenPlayerMoves from "~/components/Play/OffscreenPlayerMoves";
+import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayerIcons from "~/components/Play/OtherPlayerIcons";
 import classes from "~/components/Play/Play.module.css";
 import useSharedBoardUpdates from "../../hooks/useSharedBoardUpdates";
@@ -347,12 +347,7 @@ function Play() {
         </>
       )}
 
-      {offscreenPlayerIDs.length > 0 && (
-        <OffscreenPlayerMoves
-          key={gameData.currentRound}
-          playerIDs={offscreenPlayerIDs}
-        />
-      )}
+      <BoardPlays offscreenPlayerIDs={offscreenPlayerIDs} />
 
       <AnimatePresence mode={"wait"}>
         {voteType !== null && viewportLabel === "mobileLarge" && (

@@ -17,7 +17,6 @@ interface IUseCardDrawFromDeck {
   moveCard: ({
     newPosition,
     flip,
-    rotate,
     callbackFunction,
   }: IMoveCard) => void;
 }
@@ -91,7 +90,6 @@ function useCardDrawFromDeck({
           (adjustedCardsInTargetPile - adjustedCardsInInitialPile) *
           dynamicMultiplier,
         flip: true,
-        rotate: false,
         callbackFunction: () => {
           if (ownerID === userID) {
             setCurrentPlayerIsDrawingFromDeck(false);

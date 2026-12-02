@@ -2,6 +2,7 @@ import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { socket } from "~/lib/socket";
 import type { IGameCardUpdate, IGameMetadata } from "~/types/socket";
 import {
+  animatedBoardPackets,
   applyAnimatedGameUpdate,
   cardUpdateEvents,
   sequenceCardPacket,
@@ -21,6 +22,7 @@ export default function useCardUpdateFallback(
         // A card may be unmounted, offscreen, or unable to finish an animation.
         const timer = setTimeout(() => {
           pending.delete(timer);
+          if (animatedBoardPackets.has(data)) return;
           setGameData((current) => applyAnimatedGameUpdate(current, update));
         }, animationGraceMs);
         pending.add(timer);

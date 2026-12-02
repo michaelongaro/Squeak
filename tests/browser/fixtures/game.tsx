@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Board from "~/components/Play/Board";
-import OffscreenPlayerMoves from "~/components/Play/OffscreenPlayerMoves";
+import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
@@ -9,6 +9,7 @@ import { Dialog } from "~/components/ui/dialog";
 import classes from "~/components/Play/Play.module.css";
 import { RoomProvider, useRoomContext } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
+import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
 import { socket } from "~/lib/socket";
@@ -39,8 +40,10 @@ function GameFixture() {
     scoreboardMetadata,
     setScoreboardMetadata,
     viewportLabel,
+    otherPlayerCardMoveBuffer,
   } = useRoomContext();
   const [mounted, setMounted] = useState(false);
+  useInitializeAudioContext();
   useResetDeckFromCardDraw();
   useSharedBoardUpdates();
 
@@ -124,6 +127,7 @@ function GameFixture() {
     <div className="baseVertFlex relative h-dvh w-screen desktop:block">
       <main
         id="playContainer"
+        data-remote-sound-ready={Boolean(otherPlayerCardMoveBuffer)}
         className={`${classes.fullBoardGrid} ${boardLayout} relative`}
       >
         {viewportLabel === "desktop" ? (
@@ -139,8 +143,8 @@ function GameFixture() {
         )}
         <PlayerCardContainer cardContainerClass={classes.currentPlayerCards} />
       </main>
-      <OffscreenPlayerMoves
-        playerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
+      <BoardPlays
+        offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
       />
     </div>
   );

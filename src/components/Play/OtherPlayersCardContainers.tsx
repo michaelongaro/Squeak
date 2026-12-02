@@ -119,6 +119,7 @@ function OtherPlayersCardContainers({
           >
             <div
               id={`${playerID}container`}
+              data-seat-rotation={rotationOrder[idx]}
               style={{
                 opacity: gameData.playerIDsThatLeftMidgame.includes(playerID)
                   ? 0.25
@@ -348,6 +349,7 @@ function OtherPlayersCardContainers({
         >
           <div
             id={`${playerID}container`}
+            data-seat-rotation={rotationOrder[idx]}
             style={{
               opacity: gameData.playerIDsThatLeftMidgame.includes(playerID)
                 ? 0.25

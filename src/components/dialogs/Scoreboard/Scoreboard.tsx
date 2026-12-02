@@ -1,17 +1,18 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { socket } from "~/lib/socket";
-import AnimatedCardContainer from "./AnimatedCardContainer";
+import AnimatedCardContainer, {
+  cardSlideDurationMs,
+} from "./AnimatedCardContainer";
 import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
 import confetti from "canvas-confetti";
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useRoomContext } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
 import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
 import { useUserIDContext } from "../../../context/UserIDContext";
-import { type IPlayerRoundDetails } from "~/types/socket";
 import { Button } from "~/components/ui/button";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
@@ -53,6 +54,7 @@ interface IPlayerColorVariants {
 
 function Scoreboard() {
   const userID = useUserIDContext();
+  const reducedMotion = useReducedMotion();
 
   const {
     audioContext,
@@ -70,6 +72,10 @@ function Scoreboard() {
   const [initalizedTimers, setInitalizedTimers] = useState(false);
 
   const [showNewRankings, setShowNewRankings] = useState<boolean>(false);
+  const [rankingDelayElapsed, setRankingDelayElapsed] = useState(false);
+  const [finishedCardSlides, setFinishedCardSlides] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [showWinningPlayerMessage, setShowWinningPlayerMessage] =
     useState<boolean>(false);
   const [showHostActionButton, setShowHostActionButton] =
@@ -83,12 +89,7 @@ function Scoreboard() {
   const [showConfettiPoppers, setShowConfettiPoppers] =
     useState<boolean>(false);
 
-  const [sortedPlayerRoundDetails, setSortedPlayerRoundDetails] = useState<
-    IPlayerRoundDetails[]
-  >([]);
-
   const [selectedPlayerID, setSelectedPlayerID] = useState<string>(userID);
-  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const [hostActionButtonText, setHostActionButtonText] = useState<string>("");
   const [hoveringOnHostActionButton, setHoveringOnHostActionButton] =
@@ -127,25 +128,11 @@ function Scoreboard() {
 
     setTimeout(() => {
       setAnimateTotalValue(true);
-    }, 4000);
+    }, cardSlideDurationMs);
 
     setTimeout(() => {
-      // Temporarily set transitioning state for crossfade effect
-      setIsTransitioning(true);
-
-      const playerRoundDetailsArray = Object.values(
-        scoreboardMetadata.playerRoundDetails,
-      );
-
-      playerRoundDetailsArray.sort((a, b) => b.newScore - a.newScore);
-
-      // Delay showing the new rankings to allow fading out first
-      setTimeout(() => {
-        setSortedPlayerRoundDetails(playerRoundDetailsArray);
-        setShowNewRankings(true);
-        setIsTransitioning(false);
-      }, 350); // cross fade duration
-    }, 4000);
+      setRankingDelayElapsed(true);
+    }, cardSlideDurationMs + 350);
 
     setTimeout(() => {
       setShowWinningPlayerMessage(true);
@@ -312,28 +299,6 @@ function Scoreboard() {
     };
   }, [roomConfig.code, setPlayerIDWhoSqueaked, userID]);
 
-  useEffect(() => {
-    // set with sorted playerIDs by their oldScore
-    if (
-      scoreboardMetadata &&
-      Object.values(scoreboardMetadata.playerRoundDetails)[0]?.oldScore !== 0
-    ) {
-      const playerRoundDetailsArray = Object.values(
-        scoreboardMetadata.playerRoundDetails,
-      );
-
-      playerRoundDetailsArray.sort((a, b) => {
-        return b.oldScore - a.oldScore;
-      });
-
-      setSortedPlayerRoundDetails(playerRoundDetailsArray);
-    } else if (scoreboardMetadata) {
-      setSortedPlayerRoundDetails(
-        Object.values(scoreboardMetadata.playerRoundDetails),
-      );
-    }
-  }, [scoreboardMetadata]);
-
   const playerColorVariants = useMemo(() => {
     const newPlayerColorVariants: IPlayerColorVariants = {};
 
@@ -377,17 +342,57 @@ function Scoreboard() {
     ];
   }, [userID, scoreboardMetadata]);
 
-  const roundDetails = Object.values(
-    scoreboardMetadata?.playerRoundDetails ?? {},
-  );
-  const useSplitScoreboard = roundDetails.length > 5;
+  const rankedPlayers = useMemo(() => {
+    const details = Object.values(scoreboardMetadata?.playerRoundDetails ?? {});
+    details.sort(
+      (a, b) => a.oldRanking - b.oldRanking || b.oldScore - a.oldScore,
+    );
+    if (showNewRankings) details.sort((a, b) => a.newRanking - b.newRanking);
+    return details;
+  }, [scoreboardMetadata, showNewRankings]);
+  const useSplitScoreboard = rankedPlayers.length > 5;
+  const useMobileScoreboard = viewportLabel.includes("mobile");
+  const initialSlidesFinished =
+    reducedMotion ||
+    rankedPlayers.every(
+      (player) =>
+        ((useMobileScoreboard || useSplitScoreboard) &&
+          player.playerID !== userID) ||
+        player.cardsPlayed.length === 0 ||
+        finishedCardSlides.has(player.playerID),
+    );
+
+  useEffect(() => {
+    if (!rankingDelayElapsed || !initialSlidesFinished || showNewRankings)
+      return;
+    const frame = requestAnimationFrame(() => setShowNewRankings(true));
+    return () => cancelAnimationFrame(frame);
+  }, [rankingDelayElapsed, initialSlidesFinished, showNewRankings]);
+
+  function finishCardSlides(playerID: string) {
+    setFinishedCardSlides((finished) =>
+      finished.has(playerID) ? finished : new Set([...finished, playerID]),
+    );
+  }
+
+  function selectPlayer(playerID: string) {
+    if (playerID === selectedPlayerID) return;
+    // The previous player's card animation disappears with their breakdown.
+    finishCardSlides(selectedPlayerID);
+    setSelectedPlayerID(playerID);
+  }
+
+  const rankTransition = {
+    duration: reducedMotion ? 0 : 0.45,
+    ease: "easeInOut" as const,
+  };
   const desktopWidth = useSplitScoreboard
     ? "max-w-[42rem]"
     : ["max-w-[34rem]", "max-w-[46rem]", "max-w-[56rem]", "max-w-5xl"][
-        Math.max(0, roundDetails.length - 2)
+        Math.max(0, rankedPlayers.length - 2)
       ];
 
-  if (viewportLabel.includes("mobile")) {
+  if (useMobileScoreboard) {
     return (
       <motion.div
         key={"mobileScoreboardDialog"}
@@ -431,71 +436,64 @@ function Scoreboard() {
                   <div className="mr-2 font-semibold">Total</div>
                 </div>
 
-                <div
-                  style={{
-                    opacity: isTransitioning ? 0 : 1,
-                    transition: "opacity 0.35s linear",
-                  }}
+                <motion.div
+                  layoutScroll
+                  role="group"
+                  aria-label="Player scores"
                   className="baseVertFlex max-h-[min(11rem,24dvh)] w-full !justify-start gap-2 overflow-y-auto"
                 >
-                  <AnimatePresence mode="popLayout">
-                    {sortedPlayerRoundDetails.map((player) => (
-                      <button
-                        type="button"
-                        aria-pressed={selectedPlayerID === player.playerID}
-                        key={player.playerID}
-                        onClick={() => setSelectedPlayerID(player.playerID)}
-                        style={{
-                          gridTemplateColumns: "50px auto 50px",
-                          order: showNewRankings
-                            ? player.newRanking
-                            : player.oldRanking,
-
-                          backgroundColor:
-                            playerColorVariants[player.playerID]?.baseColor,
-                          color:
-                            playerColorVariants[player.playerID]?.textColor,
-                          boxShadow:
-                            selectedPlayerID === player.playerID
-                              ? // white box shadow
-                                "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
-                              : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
-                          zIndex:
-                            player.oldRanking !== player.newRanking ? 1 : 0,
-                        }}
-                        className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md transition-all"
-                      >
-                        <div className="baseFlex h-8 w-[50px]">
-                          <div className="baseFlex h-8 w-[25px] !justify-start">
-                            {ranking[
-                              showNewRankings
-                                ? player.newRanking
-                                : player.oldRanking
-                            ] ?? "-"}
-                          </div>
+                  {rankedPlayers.map((player) => (
+                    <motion.button
+                      type="button"
+                      aria-pressed={selectedPlayerID === player.playerID}
+                      key={player.playerID}
+                      onClick={() => selectPlayer(player.playerID)}
+                      layout="position"
+                      transition={{ layout: rankTransition }}
+                      style={{
+                        gridTemplateColumns: "50px auto 50px",
+                        backgroundColor:
+                          playerColorVariants[player.playerID]?.baseColor,
+                        color: playerColorVariants[player.playerID]?.textColor,
+                        boxShadow:
+                          selectedPlayerID === player.playerID
+                            ? // white box shadow
+                              "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
+                            : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
+                        zIndex: player.oldRanking !== player.newRanking ? 1 : 0,
+                      }}
+                      className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md"
+                    >
+                      <div className="baseFlex h-8 w-[50px]">
+                        <div className="baseFlex h-8 w-[25px] !justify-start">
+                          {ranking[
+                            showNewRankings
+                              ? player.newRanking
+                              : player.oldRanking
+                          ] ?? "-"}
                         </div>
+                      </div>
 
-                        <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
-                          {playerMetadata[player.playerID]?.username}
-                        </div>
+                      <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
+                        {playerMetadata[player.playerID]?.username}
+                      </div>
 
-                        <div className="baseFlex h-8 w-[50px]">
-                          <div className="baseFlex h-8 w-[25px] !justify-end">
-                            <AnimatedNumbers
-                              value={
-                                animateTotalValue
-                                  ? player.newScore
-                                  : player.oldScore
-                              }
-                              padding={10}
-                              fontSize={16}
-                            />
-                          </div>
+                      <div className="baseFlex h-8 w-[50px]">
+                        <div className="baseFlex h-8 w-[25px] !justify-end">
+                          <AnimatedNumbers
+                            value={
+                              animateTotalValue
+                                ? player.newScore
+                                : player.oldScore
+                            }
+                            padding={10}
+                            fontSize={16}
+                          />
                         </div>
-                      </button>
-                    ))}
-                  </AnimatePresence>
-                </div>
+                      </div>
+                    </motion.button>
+                  ))}
+                </motion.div>
               </div>
 
               <div className="baseFlex h-full max-h-72 w-full max-w-md">
@@ -639,6 +637,7 @@ function Scoreboard() {
                         scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
                           .playerID
                       }
+                      onSlideComplete={finishCardSlides}
                     />
 
                     {/* then make widths of animated numbers static, should have 0 layout shift */}
@@ -1118,16 +1117,15 @@ function Scoreboard() {
                       <span>Player</span>
                       <span className="text-right">Total</span>
                     </div>
-                    {sortedPlayerRoundDetails.map((player) => (
-                      <button
+                    {rankedPlayers.map((player) => (
+                      <motion.button
                         key={player.playerID}
                         type="button"
                         aria-pressed={selectedPlayerID === player.playerID}
-                        onClick={() => setSelectedPlayerID(player.playerID)}
+                        onClick={() => selectPlayer(player.playerID)}
+                        layout="position"
+                        transition={{ layout: rankTransition }}
                         style={{
-                          order: showNewRankings
-                            ? player.newRanking
-                            : Math.max(0, player.oldRanking),
                           backgroundColor:
                             playerColorVariants[player.playerID]?.baseColor,
                           color:
@@ -1150,17 +1148,17 @@ function Scoreboard() {
                             ? player.newScore
                             : player.oldScore}
                         </span>
-                      </button>
+                      </motion.button>
                     ))}
                   </div>
                   {winnerBanner}
                 </div>
               )}
               {(useSplitScoreboard
-                ? roundDetails.filter(
+                ? rankedPlayers.filter(
                     (player) => player.playerID === selectedPlayerID,
                   )
-                : roundDetails
+                : rankedPlayers
               ).map((player) => (
                 <motion.div
                   key={player.playerID}
@@ -1168,7 +1166,11 @@ function Scoreboard() {
                   aria-label={`${playerMetadata[player.playerID]?.username ?? "Player"} score breakdown`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ duration: useSplitScoreboard ? 0.15 : 0.75 }}
+                  layout={useSplitScoreboard ? false : "position"}
+                  transition={{
+                    duration: useSplitScoreboard ? 0.15 : 0.75,
+                    layout: rankTransition,
+                  }}
                   className="baseVertFlex h-full w-full min-w-0 max-w-md shadow-md"
                 >
                   {/* avatar + username */}
@@ -1285,6 +1287,7 @@ function Scoreboard() {
                     <AnimatedCardContainer
                       cards={player.cardsPlayed}
                       playerID={player.playerID}
+                      onSlideComplete={finishCardSlides}
                     />
                   </div>
 

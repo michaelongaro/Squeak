@@ -9,10 +9,14 @@ import { chromium, type Browser, type Page } from "playwright";
 import postcss from "postcss";
 import { Server, type Socket } from "socket.io";
 import tailwindcss from "tailwindcss";
-import { drawFromDeckHandler } from "../../src/server/socket/handlers/drawFromDeckHandler";
+import {
+  drawFromDeck,
+  drawFromDeckHandler,
+} from "../../src/server/socket/handlers/drawFromDeckHandler";
 import { proposedCardDropHandler } from "../../src/server/socket/handlers/proposedCardDropHandler";
 import { drawInitialSqueakStackCardFromDeck } from "../../src/server/socket/helpers/drawInitialSqueakStackCardFromDeck";
 import { handToBoard } from "../../src/server/socket/helpers/handToBoard";
+import { squeakToBoard } from "../../src/server/socket/helpers/squeakToBoard";
 import type {
   IGameData,
   IGameMetadata,
@@ -110,15 +114,17 @@ before(async () => {
         path.endsWith(".css") ? "text/css" : "text/javascript",
       );
       response.end(path === "/styles.css" ? css.css : files.get(path));
-    } else if (/^\/(cards|avatars|buzzer|scoreboard)\//.test(path)) {
+    } else if (/^\/(cards|avatars|buzzer|scoreboard|sounds)\//.test(path)) {
       const file = resolve("public", "." + decodeURIComponent(path));
       const localPath = relative("public", file);
       if (localPath.startsWith("..")) return response.writeHead(404).end();
-      const type = path.endsWith(".webp")
-        ? "image/webp"
-        : path.endsWith(".png")
-          ? "image/png"
-          : "image/svg+xml";
+      const type = path.endsWith(".mp3")
+        ? "audio/mpeg"
+        : path.endsWith(".webp")
+          ? "image/webp"
+          : path.endsWith(".png")
+            ? "image/png"
+            : "image/svg+xml";
       response.setHeader("Content-Type", type);
       void readFile(file).then(
         (data) => response.end(data),
@@ -478,7 +484,7 @@ void test(
   },
 );
 
-async function dragStackToEmptyCell(page: Page, stack: number) {
+async function dragStackToFirstCell(page: Page, stack: number) {
   const start = await page.locator(`#hostsqueakHand${stack} img`).boundingBox();
   const target = await page.locator("#cell00").boundingBox();
   assert.ok(start && target);
@@ -512,7 +518,7 @@ void test(
 
       const refill = player.squeakDeck.at(-1)!;
       const otherCard = player.squeakHand[1]![0]!;
-      await dragStackToEmptyCell(table.page, 1);
+      await dragStackToFirstCell(table.page, 1);
       await expectPile(table.page, "cell00", []);
       await expectPile(table.page, "hostsqueakHand1", [
         `${otherCard.value}${otherCard.suit} card`,
@@ -520,7 +526,7 @@ void test(
       assert.equal(game.board[0]![0], null);
       assert.deepEqual(player.squeakHand[1], [otherCard]);
 
-      await dragStackToEmptyCell(table.page, 0);
+      await dragStackToFirstCell(table.page, 0);
 
       await expectPile(table.page, "cell00", ["AH card"]);
       await expectPile(table.page, "hostsqueakHand0", [
@@ -530,6 +536,107 @@ void test(
       await expectPile(table.page, "hostdeck", [], 37);
       assert.deepEqual(game.board[0]![0], openingAce);
       assert.deepEqual(player.squeakHand[0], [refill]);
+    } finally {
+      await table.close();
+    }
+  },
+);
+
+void test(
+  "board piles keep their face until local, visible, and offscreen cards land",
+  { timeout: 15_000 },
+  async () => {
+    const table = await openTable(8, { width: 1600, height: 900 });
+    try {
+      const { page, roomCode } = table;
+      const game = gameData[roomCode]!;
+      game.board[0]![0] = openingAce;
+      const visibleCard = { value: "2", suit: "H" };
+      const offscreenCard = { value: "3", suit: "H" };
+      game.players.guest1!.hand = [visibleCard];
+      game.players.guest5!.hand = [offscreenCard];
+      game.players.host!.squeakHand[0] = [{ value: "4", suit: "H" }];
+      sendSnapshot(roomCode);
+      await table.mount();
+      await expectPile(page, "cell00", ["AH card"]);
+
+      await page.evaluate(() => {
+        document.addEventListener("animationstart", (event) => {
+          const flight = event.target;
+          if (!(flight instanceof HTMLElement) || !flight.dataset.boardPlay)
+            return;
+          const [animation] = flight.getAnimations();
+          if (!animation) return;
+          animation.pause();
+          flight.dataset.pausedAt = String(performance.now());
+        });
+        document.addEventListener(
+          "animationend",
+          (event) => {
+            const flight = event.target;
+            if (!(flight instanceof HTMLElement) || !flight.dataset.boardPlay)
+              return;
+            const face = flight.querySelector("img")?.getBoundingClientRect();
+            const pile = document
+              .getElementById("cell00")
+              ?.getBoundingClientRect();
+            if (!face || !pile) return;
+            document.documentElement.dataset.landingOffset = String(
+              Math.hypot(face.x - pile.x, face.y - pile.y),
+            );
+          },
+          true,
+        );
+      });
+
+      async function expectLanding(oldFace: string, newFace: string) {
+        const flight = page.locator("[data-board-play][data-paused-at]");
+        const element = await flight.elementHandle();
+        await page.waitForFunction(
+          (node) => performance.now() - Number(node.dataset.pausedAt) > 500,
+          element,
+        );
+        assert.equal(
+          await page.locator("#cell00 img").getAttribute("alt"),
+          oldFace,
+        );
+        assert.equal(
+          await flight.locator("img").first().getAttribute("alt"),
+          newFace,
+        );
+        await flight.evaluate((node) => node.getAnimations()[0]?.play());
+        await expectPile(page, "cell00", [newFace]);
+        assert.ok(
+          Number(
+            await page.locator("html").getAttribute("data-landing-offset"),
+          ) < 1,
+        );
+      }
+
+      for (const [playerID, card, oldFace] of [
+        ["guest1", visibleCard, "AH card"],
+        ["guest5", offscreenCard, "2H card"],
+      ] as const) {
+        assert.equal(
+          handToBoard({
+            io,
+            gameData,
+            miscRoomData: {},
+            roomCode,
+            playerID,
+            card,
+            boardEndLocation: { row: 0, col: 0 },
+          }),
+          true,
+        );
+        if (playerID === "guest5") {
+          await page.locator("[data-board-play][data-paused-at]").waitFor();
+          await page.setViewportSize({ width: 1400, height: 840 });
+        }
+        await expectLanding(oldFace, `${card.value}${card.suit} card`);
+      }
+      await dragStackToFirstCell(page, 0);
+      await expectLanding("3H card", "4H card");
     } finally {
       await table.close();
     }
@@ -581,6 +688,122 @@ void test(
 );
 
 void test(
+  "each play in an eight-player burst finishes its animation and starts its sound",
+  { timeout: 15_000 },
+  async () => {
+    const table = await openTable(8, { width: 1600, height: 900 });
+    try {
+      const { page, roomCode } = table;
+      const game = gameData[roomCode]!;
+      const moves = (
+        [
+          ["guest1", "A"],
+          ["guest1", "2"],
+          ["guest2", "3"],
+          ["guest3", "4"],
+          ["guest4", "5"],
+          ["guest5", "6"],
+          ["guest6", "7"],
+          ["guest7", "8"],
+          ["guest7", "9"],
+        ] as const
+      ).map(([playerID, value]) => ({
+        playerID,
+        card: { value, suit: "H" },
+      }));
+      for (const { playerID, card } of moves) {
+        game.players[playerID]!.hand.unshift(card);
+      }
+      game.players.guest1!.squeakHand[0] = [game.players.guest1!.hand.shift()!];
+      game.players.guest2!.deck = game.players.guest2!.hand.splice(0);
+      sendSnapshot(roomCode);
+      await table.mount();
+      await expectPile(page, "guest1hand", ["AH card"]);
+      await expectPile(page, "guest1squeakHand0", ["2H card"]);
+      await expectPile(page, "guest2hand", []);
+
+      await page.mouse.click(1, 1);
+      await page.locator('[data-remote-sound-ready="true"]').waitFor();
+      await page.evaluate(() => {
+        const { dataset } = document.documentElement;
+        for (const name of [
+          "animationstart",
+          "animationend",
+          "animationcancel",
+        ]) {
+          document.addEventListener(name, (event) => {
+            if (
+              !(event.target instanceof HTMLElement) ||
+              !event.target.dataset.remoteBoardPlay
+            )
+              return;
+            const face = event.target.querySelector("img")?.alt;
+            if (face) dataset[name] = `${dataset[name] ?? ""}${face},`;
+          });
+        }
+        const start = Reflect.get(AudioBufferSourceNode.prototype, "start");
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          start.apply(this, args);
+          dataset.moveSounds = String(Number(dataset.moveSounds ?? 0) + 1);
+        };
+      });
+
+      for (const { playerID, card } of moves) {
+        const play = {
+          io,
+          gameData,
+          miscRoomData: {},
+          roomCode,
+          playerID,
+          card,
+          boardEndLocation: { row: 0, col: 0 },
+        };
+        if (card.value === "3") {
+          drawFromDeck({ io, gameData, playerID, roomCode });
+        }
+        assert.equal(
+          card.value === "2"
+            ? squeakToBoard({ ...play, squeakStackStartIndex: 0 })
+            : handToBoard(play),
+          true,
+        );
+      }
+
+      await page.waitForFunction(
+        (total) => Number(document.documentElement.dataset.moveSounds) >= total,
+        moves.length,
+      );
+      await page.waitForFunction(
+        (total) =>
+          document.documentElement.dataset.animationend?.split(",").length ===
+          total + 1,
+        moves.length,
+      );
+      const observed = await page.evaluate(() => ({
+        ...document.documentElement.dataset,
+      }));
+      const faces = moves
+        .map(({ card }) => `${card.value}${card.suit} card`)
+        .sort();
+      assert.deepEqual(
+        observed.animationstart?.split(",").filter(Boolean).sort(),
+        faces,
+      );
+      assert.deepEqual(
+        observed.animationend?.split(",").filter(Boolean).sort(),
+        faces,
+      );
+      assert.equal(observed.animationcancel, undefined);
+      assert.equal(Number(observed.moveSounds), moves.length);
+      await expectPile(page, "cell00", ["9H card"]);
+      await expectPile(page, "guest2hand", []);
+    } finally {
+      await table.close();
+    }
+  },
+);
+
+void test(
   "a pending old deal cannot fill the new round's stacks",
   { timeout: 15_000 },
   async () => {
@@ -606,6 +829,82 @@ for (const [device, viewport] of [
   ["mobile", { width: 390, height: 760 }],
   ["desktop", { width: 1600, height: 900 }],
 ] as const) {
+  void test(
+    `${device} scoreboard rows slide into their new ranks after the opening cards land`,
+    { timeout: 15_000 },
+    async () => {
+      const table = await openTable(8, viewport);
+      try {
+        const { page, roomCode } = table;
+        const snapshot = sendSnapshot(roomCode);
+        const cardsPlayed = [openingAce, { value: "2", suit: "H" }];
+        const playerRoundDetails = Object.fromEntries(
+          Object.keys(snapshot.players).map((playerID, index) => [
+            playerID,
+            {
+              playerID,
+              cardsPlayed,
+              oldScore: 30 - index,
+              newScore: playerID === "guest1" ? 33 : 32 - index,
+              squeakModifier: playerID === "guest1" ? 2 : 0,
+              oldRanking: index + 1,
+              newRanking: index < 2 ? 2 - index : index + 1,
+            },
+          ]),
+        );
+        tableClients.get(roomCode)!.emit("fixtureScoreboard", {
+          gameWinnerID: null,
+          roundWinnerID: "guest1",
+          playerRoundDetails,
+        } satisfies IScoreboardMetadata);
+
+        const rows = page
+          .getByRole("group", { name: "Player scores" })
+          .getByRole("button");
+        await rows.first().getByText("host", { exact: true }).waitFor();
+        const promotedRow = rows.filter({ hasText: "guest1" });
+        assert.match(await promotedRow.innerText(), /2nd/);
+
+        await page.waitForFunction(
+          () => {
+            const row = document.querySelector(
+              '[aria-label="Player scores"] button',
+            );
+            const lastCard = document.getElementById(
+              "scoreboardAnimatedCard1host",
+            );
+            return (
+              row?.textContent?.includes("guest1") &&
+              row.textContent.includes("1st") &&
+              new DOMMatrixReadOnly(getComputedStyle(row).transform).m42 > 1 &&
+              lastCard &&
+              Math.abs(
+                new DOMMatrixReadOnly(getComputedStyle(lastCard).transform).m42,
+              ) < 1
+            );
+          },
+          undefined,
+          { timeout: 7000 },
+        );
+        await page.waitForFunction(() => {
+          const row = document.querySelector(
+            '[aria-label="Player scores"] button',
+          );
+          return (
+            row &&
+            Math.abs(
+              new DOMMatrixReadOnly(getComputedStyle(row).transform).m42,
+            ) < 1
+          );
+        });
+        assert.match(await rows.first().innerText(), /1st.*guest1/s);
+        assert.match(await rows.nth(1).innerText(), /2nd.*host/s);
+      } finally {
+        await table.close();
+      }
+    },
+  );
+
   void test(
     `${device} scoreboard staggers card slides each time a different player is selected`,
     { timeout: 20000 },

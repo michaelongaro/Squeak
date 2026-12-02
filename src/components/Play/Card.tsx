@@ -62,7 +62,6 @@ export interface IMoveCard {
   newPosition: { x: number; y: number };
   pseudoVerticalDepthDifferential?: number;
   flip: boolean;
-  rotate: boolean;
   callbackFunction?: () => void;
 }
 
@@ -199,7 +198,6 @@ function Card({
     ({
       newPosition,
       flip,
-      rotate,
       callbackFunction,
       pseudoVerticalDepthDifferential = 0,
     }: IMoveCard) => {
@@ -466,21 +464,6 @@ function Card({
             };
           });
         }
-
-        // cards are symmetrical across y-axis so need to rotate when card is already
-        // in correct orientation relative to how it will look on the board.
-        // Rotating minimum amount to get back to 0deg total rotation, also currently
-        // keeping 180 in there for card front assets that are not symmetrical.
-        if (rotate) {
-          let rotationAngle = 0;
-
-          if (rotation === 90) rotationAngle = -90;
-          else if (rotation === 180) rotationAngle = -180;
-          else if (rotation === 270) rotationAngle = 90;
-
-          imageRef.current.style.transform =
-            currentImageTransform + ` rotateZ(${rotationAngle}deg)`;
-        }
       }
 
       // helps to differentiate the moving card from the rest of the deck. previously
@@ -594,7 +577,6 @@ function Card({
       moveCard({
         newPosition: { x: 0, y: 0 },
         flip: false,
-        rotate: false,
       });
 
       if (!audioContext || !masterVolumeGainNode) return;
@@ -735,7 +717,6 @@ function Card({
       moveCard({
         newPosition: { x: 0, y: 0 },
         flip: false,
-        rotate: false,
       });
     }
   }, [
@@ -835,7 +816,7 @@ function Card({
   const handleDragCancel = useCallback(() => {
     setIsDragging(false);
     endTilt();
-    moveCard({ newPosition: { x: 0, y: 0 }, flip: false, rotate: false });
+    moveCard({ newPosition: { x: 0, y: 0 }, flip: false });
   }, [endTilt, moveCard]);
 
   const handleMouseDown = useCallback(
@@ -899,6 +880,11 @@ function Card({
   const image = (
     <img
       ref={imageRef}
+      data-play-card={
+        (origin === "hand" || origin === "squeakHand") && value && suit
+          ? `${value}${suit}`
+          : undefined
+      }
       fetchPriority="high"
       style={{
         width: width,

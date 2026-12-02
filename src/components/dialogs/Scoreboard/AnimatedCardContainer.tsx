@@ -6,12 +6,20 @@ import StaticCard from "~/components/Play/StaticCard";
 interface IAnimatedCardContainer {
   cards: ICard[];
   playerID: string;
+  onSlideComplete: (playerID: string) => void;
 }
 
-function AnimatedCardContainer({ cards, playerID }: IAnimatedCardContainer) {
+export const cardSlideDurationMs = 4000;
+
+function AnimatedCardContainer({
+  cards,
+  playerID,
+  onSlideComplete,
+}: IAnimatedCardContainer) {
   const { deckVariant } = useRoomContext();
   const reducedMotion = useReducedMotion();
-  const staggerInterval = 4 / Math.max(cards.length, 1);
+  const staggerInterval =
+    cardSlideDurationMs / 1000 / Math.max(cards.length, 1);
 
   return (
     <div
@@ -30,6 +38,11 @@ function AnimatedCardContainer({ cards, playerID }: IAnimatedCardContainer) {
             style={{ marginTop: offset, x: "-43%", rotateX: 25, rotateZ: 50 }}
             initial={reducedMotion ? false : { y: -200 }}
             animate={{ y: 0 }}
+            onAnimationComplete={
+              index === cards.length - 1
+                ? () => onSlideComplete(playerID)
+                : undefined
+            }
             transition={{
               delay: reducedMotion ? 0 : staggerInterval * index,
               duration: reducedMotion ? 0 : staggerInterval,

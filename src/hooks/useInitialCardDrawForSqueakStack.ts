@@ -16,7 +16,6 @@ interface IUseInitialCardDrawForSqueakStack {
   moveCard: ({
     newPosition,
     flip,
-    rotate,
     callbackFunction,
   }: IMoveCard) => void;
 }
@@ -66,7 +65,6 @@ function useInitialCardDrawForSqueakStack({
         pseudoVerticalDepthDifferential:
           (cardsInTargetPile - cardsInInitialPile) * dynamicMultiplier,
         flip: true,
-        rotate: false,
         callbackFunction: () => {
           setGameData((current) =>
             applyAnimatedGameUpdate(current, update),

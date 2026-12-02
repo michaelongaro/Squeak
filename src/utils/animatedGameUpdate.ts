@@ -36,6 +36,8 @@ export function sequenceGameUpdate<T>(data: T): GameUpdate<T> {
 }
 
 const cardPacketOrder = new WeakMap<IGameCardUpdate, number>();
+// The table owns the commit for these approvals until the card lands.
+export const animatedBoardPackets = new WeakSet<IGameCardUpdate>();
 
 export const cardUpdateEvents = [
   "initialCardDrawnForSqueakStack",
@@ -107,6 +109,10 @@ export function sequenceCardPacket<T extends IGameCardUpdate>(
 
 export function acceptGameSnapshot(game: IGameMetadata): AnimatedGameData {
   return { ...game, [snapshotOrder]: ++nextSequence };
+}
+
+export function getGameSnapshotOrder(game: AnimatedGameData) {
+  return game[snapshotOrder] ?? 0;
 }
 
 export function applyAnimatedGameUpdate(

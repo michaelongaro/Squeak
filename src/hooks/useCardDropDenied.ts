@@ -11,7 +11,6 @@ interface IUseCardDropDenied {
   moveCard: ({
     newPosition,
     flip,
-    rotate,
     callbackFunction,
   }: IMoveCard) => void;
 }
@@ -66,7 +65,6 @@ function useCardDropDenied({
       moveCard({
         newPosition: { x: 0, y: 0 },
         flip: false,
-        rotate: false,
       });
     }
   }, [
