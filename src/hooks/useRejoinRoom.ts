@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import type { IPlayerHasRejoinedRoom, IRejoinData } from "~/types/socket";
 import { acceptGameSnapshot } from "../utils/animatedGameUpdate";
 
@@ -15,7 +15,15 @@ function useRejoinRoom() {
     setConnectedToRoom,
     setShowScoreboard,
     setScoreboardMetadata,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    setRoomConfig: state.setRoomConfig,
+    setPlayerMetadata: state.setPlayerMetadata,
+    setGameData: state.setGameData,
+    setConnectedToRoom: state.setConnectedToRoom,
+    setShowScoreboard: state.setShowScoreboard,
+    setScoreboardMetadata: state.setScoreboardMetadata,
+  }));
 
   const receiveSnapshot = useEffectEvent((data: IRejoinData) => {
     if (data.userID !== userID) return;

@@ -1,7 +1,7 @@
 import { socket } from "~/lib/socket";
 import { useAuth } from "@clerk/nextjs";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { useRouter } from "next/router";
 
 interface IUseLeaveRoom {
@@ -18,7 +18,12 @@ function useLeaveRoom({ routeToNavigateTo }: IUseLeaveRoom) {
     connectedToRoom,
     setResetPlayerStateUponPageLoad,
     setShowUserWasKickedDialog,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    connectedToRoom: state.connectedToRoom,
+    setResetPlayerStateUponPageLoad: state.setResetPlayerStateUponPageLoad,
+    setShowUserWasKickedDialog: state.setShowUserWasKickedDialog,
+  }));
 
   function leaveRoom(playerWasKicked = false) {
     setResetPlayerStateUponPageLoad(true);

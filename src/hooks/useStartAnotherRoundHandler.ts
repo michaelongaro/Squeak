@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { type IGameMetadata } from "~/types/socket";
 import { useUserIDContext } from "../context/UserIDContext";
 
@@ -13,7 +13,13 @@ function useStartAnotherRoundHandler() {
     setShowScoreboard,
     setShowShufflingCountdown,
     setShowPreFirstDeckDrawPulse,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    setGameData: state.setGameData,
+    setShowScoreboard: state.setShowScoreboard,
+    setShowShufflingCountdown: state.setShowShufflingCountdown,
+    setShowPreFirstDeckDrawPulse: state.setShowPreFirstDeckDrawPulse,
+  }));
 
   const [dataFromBackend, setDataFromBackend] = useState<{
     roomCode: string;

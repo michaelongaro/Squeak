@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import { api } from "~/utils/api";
 import { HiOutlineRefresh } from "react-icons/hi";
 import {
@@ -32,7 +32,13 @@ function PublicRooms() {
     setRoomConfig,
     friendData,
     viewportLabel,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    setConnectedToRoom: state.setConnectedToRoom,
+    setRoomConfig: state.setRoomConfig,
+    friendData: state.friendData,
+    viewportLabel: state.viewportLabel,
+  }));
 
   const { data: roomInviteIDs } = api.users.getUsersFromIDList.useQuery(
     friendData?.roomInviteIDs ?? [],

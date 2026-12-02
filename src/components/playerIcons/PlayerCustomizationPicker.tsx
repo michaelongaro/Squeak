@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { socket } from "~/lib/socket";
 import {
@@ -81,7 +81,14 @@ function PlayerCustomizationPicker({
     roomConfig,
     deckVariant,
     setDeckVariant,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    setPlayerMetadata: state.setPlayerMetadata,
+    connectedToRoom: state.connectedToRoom,
+    roomConfig: state.roomConfig,
+    deckVariant: state.deckVariant,
+    setDeckVariant: state.setDeckVariant,
+  }));
 
   // dynamic values depending on if parent is being used in <Settings /> or not
   const playerMetadata = localPlayerMetadata ?? storePlayerMetadata;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import { motion, useAnimation } from "framer-motion";
 import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -24,7 +24,13 @@ function ShufflingCountdownDialog() {
     playerMetadata,
     setShowShufflingCountdown,
     showShufflingCountdown,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    gameData: state.gameData,
+    roomConfig: state.roomConfig,
+    playerMetadata: state.playerMetadata,
+    setShowShufflingCountdown: state.setShowShufflingCountdown,
+    showShufflingCountdown: state.showShufflingCountdown,
+  }));
 
   const [timersInitiated, setTimersInitiated] = useState<boolean>(false);
   const [countdownTimerValue, setCountdownTimerValue] = useState<number>(5);

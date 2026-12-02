@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import toast from "react-hot-toast";
 
 function resetAnimation(element: Element | null, className: string) {
@@ -53,7 +53,16 @@ function useVoteHasBeenCast() {
     setVotingLockoutStartTimestamp,
     passiveVoteResolutionTimerId,
     setPassiveVoteResolutionTimerId,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    viewportLabel: state.viewportLabel,
+    currentVotes: state.currentVotes,
+    setCurrentVotes: state.setCurrentVotes,
+    setVoteType: state.setVoteType,
+    setVotingIsLockedOut: state.setVotingIsLockedOut,
+    setVotingLockoutStartTimestamp: state.setVotingLockoutStartTimestamp,
+    passiveVoteResolutionTimerId: state.passiveVoteResolutionTimerId,
+    setPassiveVoteResolutionTimerId: state.setPassiveVoteResolutionTimerId,
+  }));
 
   const [dataFromBackend, setDataFromBackend] =
     useState<IVoteHasBeenCast | null>(null);

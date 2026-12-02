@@ -7,7 +7,7 @@ import {
   type IRoomPlayer,
 } from "~/types/socket";
 import { useUserIDContext } from "../../../context/UserIDContext";
-import { useRoomContext } from "../../../context/RoomContext";
+import { useRoomStoreFields } from "../../../context/RoomContext";
 import { api } from "~/utils/api";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -45,7 +45,12 @@ function UserSettingsAndStatsDialog({
     setPlayerMetadata,
     connectedToRoom,
     setMirrorPlayerContainer,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    setPlayerMetadata: state.setPlayerMetadata,
+    connectedToRoom: state.connectedToRoom,
+    setMirrorPlayerContainer: state.setMirrorPlayerContainer,
+  }));
 
   const utils = api.useUtils();
   const { data: user } = api.users.getUserByID.useQuery(userID);

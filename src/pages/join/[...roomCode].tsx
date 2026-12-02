@@ -18,7 +18,7 @@ import { IoHome } from "react-icons/io5";
 import { Button } from "~/components/ui/button";
 import { socket } from "~/lib/socket";
 import { api } from "~/utils/api";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import {
   RegExpMatcher,
   englishDataset,
@@ -55,7 +55,17 @@ function JoinRoom() {
     setConnectedToRoom,
     friendData,
     viewportLabel,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    setPlayerMetadata: state.setPlayerMetadata,
+    roomConfig: state.roomConfig,
+    setRoomConfig: state.setRoomConfig,
+    setGameData: state.setGameData,
+    connectedToRoom: state.connectedToRoom,
+    setConnectedToRoom: state.setConnectedToRoom,
+    friendData: state.friendData,
+    viewportLabel: state.viewportLabel,
+  }));
 
   const leaveRoom = useLeaveRoom({
     routeToNavigateTo: "/join",

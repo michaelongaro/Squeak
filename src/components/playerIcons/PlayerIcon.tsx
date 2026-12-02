@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { socket } from "~/lib/socket";
 import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import { type IRoomPlayer } from "~/types/socket";
 import { AiOutlinePlus, AiOutlineClose } from "react-icons/ai";
 import { FaCrown } from "react-icons/fa6";
@@ -64,7 +64,10 @@ function PlayerIcon({
 }: IPlayerIcon) {
   const userID = useUserIDContext();
 
-  const { roomConfig, viewportLabel } = useRoomContext();
+  const { roomConfig, viewportLabel } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    viewportLabel: state.viewportLabel,
+  }));
 
   const [friendInviteSent, setFriendInviteSent] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);

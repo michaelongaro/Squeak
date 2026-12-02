@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import baseplate from "../../../public/buzzer/baseplate.png";
 import squeakBuzzer from "../../../public/buzzer/buzzerButton.png";
 interface IBuzzer {
@@ -23,7 +23,16 @@ function Buzzer({ playerID, roomCode, interactive }: IBuzzer) {
     playerIDWhoSqueaked,
     viewportLabel,
     showScoreboard,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    audioContext: state.audioContext,
+    masterVolumeGainNode: state.masterVolumeGainNode,
+    squeakButtonPressBuffer: state.squeakButtonPressBuffer,
+    currentVolume: state.currentVolume,
+    playerMetadata: state.playerMetadata,
+    playerIDWhoSqueaked: state.playerIDWhoSqueaked,
+    viewportLabel: state.viewportLabel,
+    showScoreboard: state.showScoreboard,
+  }));
 
   const [hoveringOnButton, setHoveringOnButton] = useState<boolean>(false);
   const [pointerDownOnButton, setPointerDownOnButton] =

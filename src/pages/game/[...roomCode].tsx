@@ -9,7 +9,7 @@ import useStartAnotherRoundHandler from "../../hooks/useStartAnotherRoundHandler
 import useReturnToRoomHandler from "../../hooks/useReturnToRoomHandler";
 import { AnimatePresence, motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStore, useRoomStoreFields } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
 import BoardPlays from "~/components/Play/BoardPlays";
@@ -60,9 +60,23 @@ function Play() {
     connectedToRoom,
     viewportLabel,
     setShowScoreboard,
-    playerPing,
     setPlayerPing,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    gameData: state.gameData,
+    playerMetadata: state.playerMetadata,
+    setGameData: state.setGameData,
+    showScoreboard: state.showScoreboard,
+    setShowShufflingCountdown: state.setShowShufflingCountdown,
+    showShufflingCountdown: state.showShufflingCountdown,
+    voteType: state.voteType,
+    showVotingDialog: state.showVotingDialog,
+    setShowVotingDialog: state.setShowVotingDialog,
+    connectedToRoom: state.connectedToRoom,
+    viewportLabel: state.viewportLabel,
+    setShowScoreboard: state.setShowScoreboard,
+    setPlayerPing: state.setPlayerPing,
+  }));
 
   const { data: roomResult } = api.rooms.findRoomByCode.useQuery(
     {
@@ -311,37 +325,7 @@ function Play() {
 
       {!viewportLabel.includes("mobile") && (
         <>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger className="absolute left-4 top-4 z-[500] text-lightGreen">
-                {playerPing === null && <TbAntennaBarsOff className="size-8" />}
-
-                {playerPing !== null && playerPing < 50 && (
-                  <TbAntennaBars5 className="size-8" />
-                )}
-
-                {playerPing !== null &&
-                  playerPing >= 50 &&
-                  playerPing < 150 && <TbAntennaBars4 className="size-8" />}
-
-                {playerPing !== null &&
-                  playerPing >= 150 &&
-                  playerPing < 300 && <TbAntennaBars3 className="size-8" />}
-
-                {playerPing !== null && playerPing >= 300 && (
-                  <TbAntennaBars2 className="size-8" />
-                )}
-              </TooltipTrigger>
-
-              <TooltipContent
-                side={"right"}
-                sideOffset={8}
-                className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
-              >
-                <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <PlayerPingIndicator />
 
           <OtherPlayerIcons otherPlayerIDs={visiblePlayerIDs} />
         </>
@@ -365,6 +349,43 @@ function Play() {
         <AnimatePresence>{showScoreboard && <Scoreboard />}</AnimatePresence>
       </Dialog>
     </motion.div>
+  );
+}
+
+function PlayerPingIndicator() {
+  const playerPing = useRoomStore((state) => state.playerPing);
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger className="absolute left-4 top-4 z-[500] text-lightGreen">
+          {playerPing === null && <TbAntennaBarsOff className="size-8" />}
+
+          {playerPing !== null && playerPing < 50 && (
+            <TbAntennaBars5 className="size-8" />
+          )}
+
+          {playerPing !== null &&
+            playerPing >= 50 &&
+            playerPing < 150 && <TbAntennaBars4 className="size-8" />}
+
+          {playerPing !== null &&
+            playerPing >= 150 &&
+            playerPing < 300 && <TbAntennaBars3 className="size-8" />}
+
+          {playerPing !== null && playerPing >= 300 && (
+            <TbAntennaBars2 className="size-8" />
+          )}
+        </TooltipTrigger>
+
+        <TooltipContent
+          side={"right"}
+          sideOffset={8}
+          className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
+        >
+          <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

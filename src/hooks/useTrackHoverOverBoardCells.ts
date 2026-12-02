@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { useRoomContext } from "../context/RoomContext";
+import { useEffect, useRef } from "react";
+import { useGetRoomState } from "../context/RoomContext";
 
 interface IBoundingRect {
   left: number;
@@ -9,63 +9,11 @@ interface IBoundingRect {
   cellCoords: [number, number];
 }
 
-function throttle<T extends (...args: any[]) => void>(
-  func: T,
-  delay: number,
-): T {
-  let timeoutId: NodeJS.Timeout | null = null;
-  let lastRan = 0;
-
-  return ((...args: Parameters<T>) => {
-    const now = Date.now();
-
-    if (now - lastRan >= delay) {
-      func(...args);
-      lastRan = now;
-    } else {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(
-        () => {
-          func(...args);
-          lastRan = Date.now();
-        },
-        delay - (now - lastRan),
-      );
-    }
-  }) as T;
-}
-
 function useTrackHoverOverBoardCells() {
-  const { holdingADeckCard, holdingASqueakCard, hoveredCell, setHoveredCell } =
-    useRoomContext();
-
-  const [boardCellBoundingRects, setBoardCellBoundingRects] = useState<
-    IBoundingRect[]
-  >([]);
+  const getRoomState = useGetRoomState();
+  const boardCellBoundingRectsRef = useRef<IBoundingRect[]>([]);
   const rafIdRef = useRef<number>(0);
   const resizeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const hoveredCellRef = useRef<[number, number] | null>(hoveredCell);
-  const holdingADeckCardRef = useRef(holdingADeckCard);
-  const holdingASqueakCardRef = useRef(holdingASqueakCard);
-  const boardCellBoundingRectsRef = useRef<IBoundingRect[]>(
-    boardCellBoundingRects,
-  );
-
-  useEffect(() => {
-    hoveredCellRef.current = hoveredCell;
-  }, [hoveredCell]);
-
-  useEffect(() => {
-    holdingADeckCardRef.current = holdingADeckCard;
-  }, [holdingADeckCard]);
-
-  useEffect(() => {
-    holdingASqueakCardRef.current = holdingASqueakCard;
-  }, [holdingASqueakCard]);
-
-  useEffect(() => {
-    boardCellBoundingRectsRef.current = boardCellBoundingRects;
-  }, [boardCellBoundingRects]);
 
   useEffect(() => {
     function resizeHandler() {
@@ -99,7 +47,7 @@ function useTrackHoverOverBoardCells() {
             }
           }
 
-          setBoardCellBoundingRects(newBoardCellBoundingRects);
+          boardCellBoundingRectsRef.current = newBoardCellBoundingRects;
         }, 100);
       });
     }
@@ -120,22 +68,25 @@ function useTrackHoverOverBoardCells() {
   }, []);
 
   useEffect(() => {
-    // Throttled pointer move handler to reduce overhead
-    const pointerMoveHandler = throttle((clientX: number, clientY: number) => {
-      if (!holdingADeckCardRef.current && !holdingASqueakCardRef.current) {
-        if (hoveredCellRef.current !== null) setHoveredCell(null);
+    let pendingMove: ReturnType<typeof setTimeout> | undefined;
+    let lastMoveAt = 0;
+
+    function updateHoveredCell(clientX: number, clientY: number) {
+      const {
+        holdingADeckCard,
+        holdingASqueakCard,
+        hoveredCell,
+        setHoveredCell,
+      } = getRoomState();
+      if (!holdingADeckCard && !holdingASqueakCard) {
+        if (hoveredCell !== null) setHoveredCell(null);
         return;
       }
 
       let newHoveredCell: [number, number] | null = null;
 
-      const rects = boardCellBoundingRectsRef.current;
-
-      for (let i = 0; i < rects.length; i++) {
-        const rect = rects[i];
-
+      for (const rect of boardCellBoundingRectsRef.current) {
         if (
-          rect &&
           clientX >= rect.left &&
           clientX <= rect.right &&
           clientY >= rect.top &&
@@ -147,16 +98,29 @@ function useTrackHoverOverBoardCells() {
       }
 
       // only update hoveredCell if it has changed
-      const currentHoveredCell = hoveredCellRef.current;
-
       if (
-        (currentHoveredCell === null && newHoveredCell !== null) ||
-        currentHoveredCell?.[0] !== newHoveredCell?.[0] ||
-        currentHoveredCell?.[1] !== newHoveredCell?.[1]
+        hoveredCell?.[0] !== newHoveredCell?.[0] ||
+        hoveredCell?.[1] !== newHoveredCell?.[1]
       ) {
         setHoveredCell(newHoveredCell);
       }
-    }, 16); // ~60fps throttling
+    }
+
+    function pointerMoveHandler(clientX: number, clientY: number) {
+      clearTimeout(pendingMove);
+      const delay = 16 - (Date.now() - lastMoveAt);
+
+      function update() {
+        lastMoveAt = Date.now();
+        updateHoveredCell(clientX, clientY);
+      }
+
+      if (delay > 0) {
+        pendingMove = setTimeout(update, delay);
+      } else {
+        update();
+      }
+    }
 
     // Mouse move handler
     function mouseMoveHandler(e: MouseEvent) {
@@ -176,10 +140,11 @@ function useTrackHoverOverBoardCells() {
     window.addEventListener("touchmove", touchMoveHandler, { passive: true });
 
     return () => {
+      clearTimeout(pendingMove);
       window.removeEventListener("mousemove", mouseMoveHandler);
       window.removeEventListener("touchmove", touchMoveHandler);
     };
-  }, [setHoveredCell]);
+  }, [getRoomState]);
 }
 
 export default useTrackHoverOverBoardCells;

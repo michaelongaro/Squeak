@@ -10,7 +10,7 @@ import { GiClubs, GiHearts, GiSpades } from "react-icons/gi";
 import squeakStackPlacementExample from "../../../public/tutorial/squeakStackPlacementExample.png";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "~/components/ui/button";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStore } from "~/context/RoomContext";
 import {
   DialogContent,
   DialogDescription,
@@ -22,7 +22,7 @@ interface ITutorialDialog {
 }
 
 function TutorialDialog({ setShowDialog }: ITutorialDialog) {
-  const { viewportLabel } = useRoomContext();
+  const viewportLabel = useRoomStore((state) => state.viewportLabel);
 
   return (
     <DialogContent className="baseVertFlex h-[95%] w-[95%] !justify-start overflow-y-scroll rounded-md rounded-t-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 shadow-lg tablet:max-h-[90dvh] tablet:max-w-4xl">

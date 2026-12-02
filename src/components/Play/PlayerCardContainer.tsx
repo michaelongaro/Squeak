@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import Card from "./Card";
 import { FaRedoAlt } from "react-icons/fa";
 import classes from "./PlayerCardContainer.module.css";
@@ -43,7 +43,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     setHoldingASqueakCard,
     setHoveredSqueakStack,
     squeakStackDragAlterations,
-    hoveredCell,
     setHoveredCell,
     currentPlayerIsDrawingFromDeck,
     setCurrentPlayerIsDrawingFromDeck,
@@ -53,7 +52,34 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     showSettingsSheet,
     setShowSettingsSheet,
     showPreFirstDeckDrawPulse,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    mirrorPlayerContainer: state.mirrorPlayerContainer,
+    roomConfig: state.roomConfig,
+    playerMetadata: state.playerMetadata,
+    gameData: state.gameData,
+    holdingASqueakCard: state.holdingASqueakCard,
+    hoveredSqueakStack: state.hoveredSqueakStack,
+    holdingADeckCard: state.holdingADeckCard,
+    proposedCardBoxShadow: state.proposedCardBoxShadow,
+    decksAreBeingRotated: state.decksAreBeingRotated,
+    setDecksAreBeingRotated: state.setDecksAreBeingRotated,
+    originIndexForHeldSqueakCard: state.originIndexForHeldSqueakCard,
+    setHoldingADeckCard: state.setHoldingADeckCard,
+    setOriginIndexForHeldSqueakCard: state.setOriginIndexForHeldSqueakCard,
+    setHoldingASqueakCard: state.setHoldingASqueakCard,
+    setHoveredSqueakStack: state.setHoveredSqueakStack,
+    squeakStackDragAlterations: state.squeakStackDragAlterations,
+    setHoveredCell: state.setHoveredCell,
+    currentPlayerIsDrawingFromDeck: state.currentPlayerIsDrawingFromDeck,
+    setCurrentPlayerIsDrawingFromDeck: state.setCurrentPlayerIsDrawingFromDeck,
+    fallbackPlayerIsDrawingFromDeckTimerIdRef:
+      state.fallbackPlayerIsDrawingFromDeckTimerIdRef,
+    cardsBeingMovedProgrammatically: state.cardsBeingMovedProgrammatically,
+    viewportLabel: state.viewportLabel,
+    showSettingsSheet: state.showSettingsSheet,
+    setShowSettingsSheet: state.setShowSettingsSheet,
+    showPreFirstDeckDrawPulse: state.showPreFirstDeckDrawPulse,
+  }));
 
   const [hoveringOverDeck, setHoveringOverDeck] = useState(false);
   const [pointerDownOnDeck, setPointerDownOnDeck] = useState(false);
@@ -70,7 +96,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
   }, [
     holdingADeckCard,
     holdingASqueakCard,
-    hoveredCell,
     setHoveredCell,
     setHoveredSqueakStack,
   ]);

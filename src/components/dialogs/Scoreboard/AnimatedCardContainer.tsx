@@ -1,5 +1,5 @@
 import { type ICard } from "../../../utils/generateDeckAndSqueakCards";
-import { useRoomContext } from "../../../context/RoomContext";
+import { useRoomStore } from "../../../context/RoomContext";
 import { motion, useReducedMotion } from "framer-motion";
 import StaticCard from "~/components/Play/StaticCard";
 
@@ -16,7 +16,7 @@ function AnimatedCardContainer({
   playerID,
   onSlideComplete,
 }: IAnimatedCardContainer) {
-  const { deckVariant } = useRoomContext();
+  const deckVariant = useRoomStore((state) => state.deckVariant);
   const reducedMotion = useReducedMotion();
   const staggerInterval =
     cardSlideDurationMs / 1000 / Math.max(cards.length, 1);

@@ -7,7 +7,7 @@ import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
 import confetti from "canvas-confetti";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useRoomContext } from "../../../context/RoomContext";
+import { useRoomStoreFields } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
@@ -67,7 +67,18 @@ function Scoreboard() {
     viewportLabel,
     gameData,
     setPlayerIDWhoSqueaked,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    audioContext: state.audioContext,
+    masterVolumeGainNode: state.masterVolumeGainNode,
+    confettiPopBuffer: state.confettiPopBuffer,
+    playerMetadata: state.playerMetadata,
+    currentVolume: state.currentVolume,
+    roomConfig: state.roomConfig,
+    scoreboardMetadata: state.scoreboardMetadata,
+    viewportLabel: state.viewportLabel,
+    gameData: state.gameData,
+    setPlayerIDWhoSqueaked: state.setPlayerIDWhoSqueaked,
+  }));
 
   const [initalizedTimers, setInitalizedTimers] = useState(false);
 

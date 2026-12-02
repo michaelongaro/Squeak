@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import type {
   IGameMetadata,
@@ -31,7 +31,17 @@ function useResetPlayerStateUponPageLoad() {
     setResetPlayerStateUponPageLoad,
     setCardsBeingMovedProgrammatically,
     setShowPreFirstDeckDrawPulse,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    setRoomConfig: state.setRoomConfig,
+    setPlayerMetadata: state.setPlayerMetadata,
+    setGameData: state.setGameData,
+    setConnectedToRoom: state.setConnectedToRoom,
+    resetPlayerStateUponPageLoad: state.resetPlayerStateUponPageLoad,
+    setResetPlayerStateUponPageLoad: state.setResetPlayerStateUponPageLoad,
+    setCardsBeingMovedProgrammatically:
+      state.setCardsBeingMovedProgrammatically,
+    setShowPreFirstDeckDrawPulse: state.setShowPreFirstDeckDrawPulse,
+  }));
 
   useEffect(() => {
     function handleRouteChange() {

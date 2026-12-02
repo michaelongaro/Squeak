@@ -1,6 +1,6 @@
 import PlayerIcon from "./PlayerIcon";
 import { useUserIDContext } from "~/context/UserIDContext";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStoreFields } from "~/context/RoomContext";
 import { type IRoomPlayersMetadata } from "~/types/socket";
 import StaticCard from "~/components/Play/StaticCard";
 
@@ -24,7 +24,11 @@ function PlayerCustomizationPreview({
 }: IPlayerCustomizationPicker) {
   const userID = useUserIDContext();
 
-  const { playerMetadata: storePlayerMetadata, deckVariant } = useRoomContext();
+  const { playerMetadata: storePlayerMetadata, deckVariant } =
+    useRoomStoreFields((state) => ({
+      playerMetadata: state.playerMetadata,
+      deckVariant: state.deckVariant,
+    }));
 
   const playerMetadata = localPlayerMetadata ?? storePlayerMetadata;
 

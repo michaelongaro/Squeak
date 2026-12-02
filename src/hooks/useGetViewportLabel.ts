@@ -1,17 +1,13 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { type ViewportLabel } from "~/store/roomStore";
 
-function useGetViewportLabel() {
-  const [viewportLabel, setViewportLabel] = useState<
-    "mobile" | "mobileLarge" | "tablet" | "desktop"
-  >("mobile");
-
+function useGetViewportLabel(setViewportLabel: (label: ViewportLabel) => void) {
   const useIsomorphicLayoutEffect =
     typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
   useIsomorphicLayoutEffect(() => {
     function handleResize() {
-      let viewportLabel: "mobile" | "mobileLarge" | "tablet" | "desktop" =
-        "mobile";
+      let viewportLabel: ViewportLabel = "mobile";
 
       // TODO: experiment with this
       if (window.innerHeight >= 667) {
@@ -34,9 +30,7 @@ function useGetViewportLabel() {
     window.addEventListener("resize", handleResize);
 
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  return viewportLabel;
+  }, [setViewportLabel]);
 }
 
 export default useGetViewportLabel;

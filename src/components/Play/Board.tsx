@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import useTrackHoverOverBoardCells from "../../hooks/useTrackHoverOverBoardCells";
 import BoardCell from "./BoardCell";
 import classes from "./Play.module.css";
@@ -13,13 +13,20 @@ export interface IGetBoxShadowStyles {
 
 function Board() {
   const {
-    gameData,
+    board,
     holdingADeckCard,
     holdingASqueakCard,
     proposedCardBoxShadow,
     hoveredCell,
     deckVariant,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    board: state.gameData.board,
+    holdingADeckCard: state.holdingADeckCard,
+    holdingASqueakCard: state.holdingASqueakCard,
+    proposedCardBoxShadow: state.proposedCardBoxShadow,
+    hoveredCell: state.hoveredCell,
+    deckVariant: state.deckVariant,
+  }));
 
   useTrackHoverOverBoardCells();
 
@@ -50,7 +57,7 @@ function Board() {
       }}
       className={`${classes.board} grid w-full select-none grid-cols-5 gap-2 rounded-xl bg-gradient-to-br from-green-800 to-green-850 p-2 mobileLarge:gap-4 desktop:gap-1`}
     >
-      {gameData?.board.map((row, rowIdx) => (
+      {board?.map((row, rowIdx) => (
         <Fragment key={`boardRow${rowIdx}`}>
           {row.map((cell, colIdx) => (
             <div

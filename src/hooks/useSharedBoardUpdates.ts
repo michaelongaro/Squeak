@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { socket } from "~/lib/socket";
 import type { IBoardPileCleared } from "~/types/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStore } from "../context/RoomContext";
 import {
   applyBoardCellUpdate,
   sequenceGameUpdate,
 } from "../utils/animatedGameUpdate";
 
 export default function useSharedBoardUpdates() {
-  const { setGameData } = useRoomContext();
+  const setGameData = useRoomStore((state) => state.setGameData);
 
   useEffect(() => {
     function handlePileClear(data: IBoardPileCleared) {

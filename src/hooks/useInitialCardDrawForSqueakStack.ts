@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useGetRoomState } from "../context/RoomContext";
 import { type IDrawFromSqueakDeck } from "~/types/socket";
 import { type IMoveCard } from "../components/Play/Card";
 import {
@@ -26,7 +26,7 @@ function useInitialCardDrawForSqueakStack({
   ownerID,
   moveCard,
 }: IUseInitialCardDrawForSqueakStack) {
-  const { setGameData, viewportLabel } = useRoomContext();
+  const getRoomState = useGetRoomState();
 
   const animateDraw = useEffectEvent((update: GameUpdate<IDrawFromSqueakDeck>) => {
     const {
@@ -43,6 +43,8 @@ function useInitialCardDrawForSqueakStack({
       newCard?.value !== value
     )
       return;
+
+    const { setGameData, viewportLabel } = getRoomState();
 
     const endID = `${playerID}squeakHand${indexToDrawTo}`;
 

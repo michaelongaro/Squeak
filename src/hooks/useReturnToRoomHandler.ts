@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { type IMoveBackToLobby } from "~/types/socket";
 import { useRouter } from "next/router";
 
@@ -10,7 +10,12 @@ function useReturnToRoomHandler() {
   const { push } = useRouter();
 
   const { roomConfig, setRoomConfig, setPlayerMetadata, setGameData } =
-    useRoomContext();
+    useRoomStoreFields((state) => ({
+      roomConfig: state.roomConfig,
+      setRoomConfig: state.setRoomConfig,
+      setPlayerMetadata: state.setPlayerMetadata,
+      setGameData: state.setGameData,
+    }));
 
   const [dataFromBackend, setDataFromBackend] =
     useState<IMoveBackToLobby | null>(null);

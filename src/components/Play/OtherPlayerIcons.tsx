@@ -1,5 +1,5 @@
 import { useState, useLayoutEffect, useRef, useMemo, useCallback } from "react";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import PlayerIcon from "../playerIcons/PlayerIcon";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -7,7 +7,13 @@ import { AnimatePresence, motion } from "framer-motion";
 // so below is (maybe an overkill?) conservative implementation
 
 function OtherPlayerIcons({ otherPlayerIDs }: { otherPlayerIDs: string[] }) {
-  const { gameData, playerMetadata, viewportLabel } = useRoomContext();
+  const { gameData, playerMetadata, viewportLabel } = useRoomStoreFields(
+    (state) => ({
+      gameData: state.gameData,
+      playerMetadata: state.playerMetadata,
+      viewportLabel: state.viewportLabel,
+    }),
+  );
 
   const firstTopPlayerIconRef = useRef<HTMLDivElement>(null);
   const leftPlayerIconRef = useRef<HTMLDivElement>(null);

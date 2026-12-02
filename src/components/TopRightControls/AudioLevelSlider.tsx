@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Range, getTrackBackground } from "react-range";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import {
   BsFillVolumeMuteFill,
   BsFillVolumeUpFill,
@@ -13,7 +13,10 @@ interface IAudioLevelSlider {
 }
 
 function AudioLevelSlider({ forMobile }: IAudioLevelSlider) {
-  const { currentVolume, setCurrentVolume } = useRoomContext();
+  const { currentVolume, setCurrentVolume } = useRoomStoreFields((state) => ({
+    currentVolume: state.currentVolume,
+    setCurrentVolume: state.setCurrentVolume,
+  }));
 
   const [values, setValues] = useState([0.01]);
   // not the biggest fan of this workaround, but can't set range below zero..

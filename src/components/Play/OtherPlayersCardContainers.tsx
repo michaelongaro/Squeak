@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
 import Card from "./Card";
 import { FaRedoAlt } from "react-icons/fa";
@@ -44,7 +44,17 @@ function OtherPlayersCardContainers({
     squeakStackDragAlterations,
     viewportLabel,
     otherPlayerIDsDrawingFromDeck,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    gameData: state.gameData,
+    decksAreBeingRotated: state.decksAreBeingRotated,
+    setDecksAreBeingRotated: state.setDecksAreBeingRotated,
+    cardsBeingMovedProgrammatically: state.cardsBeingMovedProgrammatically,
+    roomConfig: state.roomConfig,
+    squeakStackDragAlterations: state.squeakStackDragAlterations,
+    viewportLabel: state.viewportLabel,
+    otherPlayerIDsDrawingFromDeck: state.otherPlayerIDsDrawingFromDeck,
+  }));
 
   const [topOffsetsFromBoard, setTopOffsetsFromBoard] = useState([
     -9999, -9999, -9999, -9999,

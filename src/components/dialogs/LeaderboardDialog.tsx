@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { api } from "~/utils/api";
 import PlayerIcon from "../playerIcons/PlayerIcon";
 import { IoClose, IoStatsChart } from "react-icons/io5";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStore } from "~/context/RoomContext";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "~/components/ui/button";
 import {
@@ -47,7 +47,7 @@ interface ILeaderboardDialog {
 function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
   const { data: leaderboardStats } = api.users.getLeaderboardStats.useQuery();
 
-  const { viewportLabel } = useRoomContext();
+  const viewportLabel = useRoomStore((state) => state.viewportLabel);
 
   const [currentlySelectedIndex, setCurrentlySelectedIndex] =
     useState<number>(0);

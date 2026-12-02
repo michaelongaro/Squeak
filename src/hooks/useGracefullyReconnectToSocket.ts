@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { acceptGameSnapshot } from "../utils/animatedGameUpdate";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
 import type { IRoomConfig } from "~/types/room";
@@ -28,7 +28,15 @@ function useGracefullyReconnectToSocket() {
     setGameData,
     setScoreboardMetadata,
     setShowScoreboard,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    connectedToRoom: state.connectedToRoom,
+    setRoomConfig: state.setRoomConfig,
+    setPlayerMetadata: state.setPlayerMetadata,
+    setGameData: state.setGameData,
+    setScoreboardMetadata: state.setScoreboardMetadata,
+    setShowScoreboard: state.setShowScoreboard,
+  }));
 
   // by their nature, websocket connections close and reopen
   // on their own accord, so we need to listen for the "connect" event

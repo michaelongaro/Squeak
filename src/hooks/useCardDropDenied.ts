@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { type ICardDropProposal } from "~/types/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useGetRoomState } from "../context/RoomContext";
 import { type IMoveCard } from "../components/Play/Card";
 
 interface IUseCardDropDenied {
@@ -21,8 +21,7 @@ function useCardDropDenied({
   ownerID,
   moveCard,
 }: IUseCardDropDenied) {
-  const { audioContext, masterVolumeGainNode, notAllowedMoveBuffer } =
-    useRoomContext();
+  const getRoomState = useGetRoomState();
 
   const [dataFromBackend, setDataFromBackend] =
     useState<Partial<ICardDropProposal> | null>(null);
@@ -53,6 +52,8 @@ function useCardDropDenied({
       if (playerID !== ownerID || card?.value !== value || card?.suit !== suit)
         return;
 
+      const { audioContext, masterVolumeGainNode, notAllowedMoveBuffer } =
+        getRoomState();
       if (audioContext && masterVolumeGainNode) {
         const source = audioContext.createBufferSource();
         source.buffer = notAllowedMoveBuffer;
@@ -71,9 +72,7 @@ function useCardDropDenied({
     dataFromBackend,
     moveCard,
     ownerID,
-    audioContext,
-    masterVolumeGainNode,
-    notAllowedMoveBuffer,
+    getRoomState,
     suit,
     value,
   ]);

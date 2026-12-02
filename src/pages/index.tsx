@@ -14,7 +14,7 @@ import Image from "next/image";
 import logo from "public/logo/squeakHomepageLogo.svg";
 import { Button } from "~/components/ui/button";
 import { useRouter } from "next/router";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStore } from "~/context/RoomContext";
 import Link from "next/link";
 import { Dialog, DialogTrigger } from "~/components/ui/dialog";
 
@@ -32,7 +32,7 @@ function MainOptions() {
     enabled: userID !== "",
   });
 
-  const { viewportLabel } = useRoomContext();
+  const viewportLabel = useRoomStore((state) => state.viewportLabel);
 
   const [hoveringOnAboutMe, setHoveringOnAboutMe] = useState(false);
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);

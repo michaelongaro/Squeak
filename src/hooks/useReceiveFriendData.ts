@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { type IReceiveFriendData } from "~/types/socket";
 
 function useReceiveFriendData() {
@@ -15,7 +15,12 @@ function useReceiveFriendData() {
     setFriendData,
     newInviteNotification,
     setNewInviteNotification,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    friendData: state.friendData,
+    setFriendData: state.setFriendData,
+    newInviteNotification: state.newInviteNotification,
+    setNewInviteNotification: state.setNewInviteNotification,
+  }));
 
   const [dataFromBackend, setDataFromBackend] =
     useState<IReceiveFriendData | null>(null);

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useGetRoomState } from "../context/RoomContext";
 import { type IDrawFromDeck } from "~/types/socket";
 import { type IMoveCard } from "../components/Play/Card";
 import { useUserIDContext } from "~/context/UserIDContext";
@@ -29,15 +29,7 @@ function useCardDrawFromDeck({
 }: IUseCardDrawFromDeck) {
   const userID = useUserIDContext();
 
-  const {
-    setGameData,
-    setOtherPlayerIDsDrawingFromDeck,
-    setCurrentPlayerIsDrawingFromDeck,
-    fallbackPlayerIsDrawingFromDeckTimerIdRef,
-    viewportLabel,
-    showPreFirstDeckDrawPulse,
-    setShowPreFirstDeckDrawPulse,
-  } = useRoomContext();
+  const getRoomState = useGetRoomState();
 
   const animateDraw = useEffectEvent((update: GameUpdate<IDrawFromDeck>) => {
     const {
@@ -55,6 +47,16 @@ function useCardDrawFromDeck({
       cardBeingAnimated?.suit !== suit
     )
       return;
+
+    const {
+      setGameData,
+      setOtherPlayerIDsDrawingFromDeck,
+      setCurrentPlayerIsDrawingFromDeck,
+      fallbackPlayerIsDrawingFromDeckTimerIdRef,
+      viewportLabel,
+      showPreFirstDeckDrawPulse,
+      setShowPreFirstDeckDrawPulse,
+    } = getRoomState();
 
     // simulates another player drawing from their deck. This shows the little
     // "press down" animation on the deck for w/e other player is drawing from their deck

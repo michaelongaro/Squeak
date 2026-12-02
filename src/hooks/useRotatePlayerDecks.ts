@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import type { IDecksRotated, IGameMetadata } from "~/types/socket";
 import {
   applyAnimatedGameUpdate,
@@ -8,7 +8,12 @@ import {
 } from "~/utils/animatedGameUpdate";
 
 function useRotatePlayerDecks() {
-  const { setGameData, setDecksAreBeingRotated } = useRoomContext();
+  const { setGameData, setDecksAreBeingRotated } = useRoomStoreFields(
+    (state) => ({
+      setGameData: state.setGameData,
+      setDecksAreBeingRotated: state.setDecksAreBeingRotated,
+    }),
+  );
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();

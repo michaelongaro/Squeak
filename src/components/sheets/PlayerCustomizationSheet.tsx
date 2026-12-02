@@ -10,7 +10,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "~/components/ui/sheet";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStore } from "~/context/RoomContext";
 import PlayerCustomizationPicker from "../playerIcons/PlayerCustomizationPicker";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
 import { IoIosArrowForward } from "react-icons/io";
@@ -19,7 +19,7 @@ import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 const viewLabels = ["avatar", "front", "back"] as const;
 
 function PlayerCustomizationSheet() {
-  const { playerMetadata } = useRoomContext();
+  const playerMetadata = useRoomStore((state) => state.playerMetadata);
 
   const [renderedView, setRenderedView] = useState<
     "avatar" | "front" | "back"

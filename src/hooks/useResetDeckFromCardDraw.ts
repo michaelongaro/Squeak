@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { type IGameCardUpdate } from "~/types/socket";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
@@ -11,7 +11,12 @@ import {
 
 function useResetDeckFromCardDraw() {
   const userID = useUserIDContext();
-  const { setOtherPlayerIDsDrawingFromDeck, setGameData } = useRoomContext();
+  const { setOtherPlayerIDsDrawingFromDeck, setGameData } = useRoomStoreFields(
+    (state) => ({
+      setOtherPlayerIDsDrawingFromDeck: state.setOtherPlayerIDsDrawingFromDeck,
+      setGameData: state.setGameData,
+    }),
+  );
 
   const animateReset = useEffectEvent((update: GameUpdate<IGameCardUpdate>) => {
     const { playerID } = update.data;

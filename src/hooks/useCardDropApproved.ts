@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
-import { useRoomContext } from "../context/RoomContext";
+import { useGetRoomState } from "../context/RoomContext";
 import { type ICardDropAccepted } from "~/types/socket";
 import { type IMoveCard } from "../components/Play/Card";
 import {
@@ -30,11 +30,7 @@ function useCardDropApproved({
   rotation,
   moveCard,
 }: IUseCardDropApproved) {
-  const {
-    setGameData,
-    setSqueakStackDragAlterations,
-    viewportLabel,
-  } = useRoomContext();
+  const getRoomState = useGetRoomState();
 
   const animateDrop = useEffectEvent((update: GameUpdate<ICardDropAccepted>) => {
     const {
@@ -47,6 +43,9 @@ function useCardDropApproved({
     } = update.data;
 
     if (playerID !== ownerID) return;
+
+    const { setGameData, setSqueakStackDragAlterations, viewportLabel } =
+      getRoomState();
 
     const { originSqueakStackIdx, destinationSqueakStackIdx } =
       startingCardMetadata;

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import type { IGameMetadata, IPlayerHasLeftRoom } from "~/types/socket";
 import useLeaveRoom from "./useLeaveRoom";
 import { useRouter } from "next/router";
@@ -11,7 +11,12 @@ function usePlayerLeftRoom() {
   const { push } = useRouter();
 
   const { setRoomConfig, setPlayerMetadata, setGameData, connectedToRoom } =
-    useRoomContext();
+    useRoomStoreFields((state) => ({
+      setRoomConfig: state.setRoomConfig,
+      setPlayerMetadata: state.setPlayerMetadata,
+      setGameData: state.setGameData,
+      connectedToRoom: state.connectedToRoom,
+    }));
 
   const leaveRoom = useLeaveRoom({
     routeToNavigateTo: "/",

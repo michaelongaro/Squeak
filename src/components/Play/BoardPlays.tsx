@@ -6,7 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
 import type { ICardDropAccepted } from "~/types/socket";
@@ -82,7 +82,10 @@ export default function BoardPlays({
 }: {
   offscreenPlayerIDs: string[];
 }) {
-  const { gameData, roomConfig } = useRoomContext();
+  const { gameData, roomConfig } = useRoomStoreFields((state) => ({
+    gameData: state.gameData,
+    roomConfig: state.roomConfig,
+  }));
   return (
     <BoardPlayLayer
       key={`${roomConfig.code}:${gameData.currentRound}:${getGameSnapshotOrder(gameData)}`}
@@ -112,7 +115,22 @@ function BoardPlayLayer({
     setHoldingASqueakCard,
     setHeldSqueakStackLocation,
     setProposedCardBoxShadow,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    gameData: state.gameData,
+    setGameData: state.setGameData,
+    playerMetadata: state.playerMetadata,
+    deckVariant: state.deckVariant,
+    viewportLabel: state.viewportLabel,
+    showScoreboard: state.showScoreboard,
+    audioContext: state.audioContext,
+    masterVolumeGainNode: state.masterVolumeGainNode,
+    otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
+    successfulMoveBuffer: state.successfulMoveBuffer,
+    setHoldingADeckCard: state.setHoldingADeckCard,
+    setHoldingASqueakCard: state.setHoldingASqueakCard,
+    setHeldSqueakStackLocation: state.setHeldSqueakStackLocation,
+    setProposedCardBoxShadow: state.setProposedCardBoxShadow,
+  }));
   const [plays, setPlays] = useState<BoardPlay[]>([]);
   const pendingLandings = useRef(new Map<number, Landing>());
   const layerRef = useRef<HTMLDivElement>(null);

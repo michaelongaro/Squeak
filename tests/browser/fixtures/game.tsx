@@ -7,7 +7,7 @@ import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
 import { Dialog } from "~/components/ui/dialog";
 import classes from "~/components/Play/Play.module.css";
-import { RoomProvider, useRoomContext } from "~/context/RoomContext";
+import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
 import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
@@ -41,7 +41,16 @@ function GameFixture() {
     setScoreboardMetadata,
     viewportLabel,
     otherPlayerCardMoveBuffer,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    gameData: state.gameData,
+    setGameData: state.setGameData,
+    setPlayerMetadata: state.setPlayerMetadata,
+    setRoomConfig: state.setRoomConfig,
+    scoreboardMetadata: state.scoreboardMetadata,
+    setScoreboardMetadata: state.setScoreboardMetadata,
+    viewportLabel: state.viewportLabel,
+    otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
+  }));
   const [mounted, setMounted] = useState(false);
   useInitializeAudioContext();
   useResetDeckFromCardDraw();

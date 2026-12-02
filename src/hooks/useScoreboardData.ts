@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomContext } from "../context/RoomContext";
+import { useRoomStoreFields } from "../context/RoomContext";
 import { type IScoreboardMetadata } from "~/types/socket";
 import toast from "react-hot-toast";
 
@@ -21,7 +21,16 @@ function useScoreboardData() {
     setScoreboardMetadata,
     setShowScoreboard,
     setPlayerIDWhoSqueaked,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    audioContext: state.audioContext,
+    masterVolumeGainNode: state.masterVolumeGainNode,
+    squeakButtonPressBuffer: state.squeakButtonPressBuffer,
+    roomConfig: state.roomConfig,
+    setGameData: state.setGameData,
+    setScoreboardMetadata: state.setScoreboardMetadata,
+    setShowScoreboard: state.setShowScoreboard,
+    setPlayerIDWhoSqueaked: state.setPlayerIDWhoSqueaked,
+  }));
 
   const [dataFromBackend, setDataFromBackend] =
     useState<IScoreboardMetadataWithSqueakSound | null>(null);

@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
 } from "~/components/ui/alert-dialog";
-import { useRoomContext } from "~/context/RoomContext";
+import { useRoomStoreFields } from "~/context/RoomContext";
 import { Button } from "~/components/ui/button";
 import useReceiveFriendData from "~/hooks/useReceiveFriendData";
 import useInitializeUserStats from "~/hooks/useInitializeUserStats";
@@ -56,7 +56,11 @@ function GeneralLayout({ children }: GeneralLayout) {
   const { asPath } = useRouter();
 
   const { showUserWasKickedDialog, setShowUserWasKickedDialog, deckVariant } =
-    useRoomContext();
+    useRoomStoreFields((state) => ({
+      showUserWasKickedDialog: state.showUserWasKickedDialog,
+      setShowUserWasKickedDialog: state.setShowUserWasKickedDialog,
+      deckVariant: state.deckVariant,
+    }));
 
   // prevents iOS overscrolling on the /game page for better UX while playing
   useEffect(() => {

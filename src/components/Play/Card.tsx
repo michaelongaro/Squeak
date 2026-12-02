@@ -1,10 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
-import {
-  type IHeldSqueakStackLocation,
-  useRoomContext,
-} from "../../context/RoomContext";
+import { useGetRoomState, useRoomStoreFields } from "../../context/RoomContext";
 import cardPlacementIsValid from "../../utils/cardPlacementIsValid";
 import useCardDrawFromDeck from "../../hooks/useCardDrawFromDeck";
 import useCardDrawFromSqueakDeck from "../../hooks/useCardDrawFromSqueakDeck";
@@ -17,24 +14,20 @@ import { getCardBackStyle } from "~/utils/getCardBackStyle";
 import useCardDragTilt from "~/hooks/useCardDragTilt";
 
 function getTransitionStyles(
-  inMovingSqueakStack: boolean,
-  holdingASqueakCard: boolean,
-  heldSqueakStackLocation: IHeldSqueakStackLocation | null,
-  cardOffsetPosition: { x: number; y: number },
+  heldStackOffset: IPosition | null,
+  holdingThisSqueakStack: boolean,
+  cardOffsetPosition: IPosition,
   ownerID: string,
   userID: string,
 ) {
   let transitionStyles = "";
 
   if (
-    inMovingSqueakStack &&
-    (!holdingASqueakCard ||
-      (heldSqueakStackLocation?.[ownerID]?.location.x === 0 &&
-        heldSqueakStackLocation?.[ownerID]?.location.y === 0) ||
-      (heldSqueakStackLocation?.[ownerID]?.location.x ===
-        cardOffsetPosition.x &&
-        heldSqueakStackLocation?.[ownerID]?.location.y ===
-          cardOffsetPosition.y))
+    heldStackOffset &&
+    (!holdingThisSqueakStack ||
+      (heldStackOffset.x === 0 && heldStackOffset.y === 0) ||
+      (heldStackOffset.x === cardOffsetPosition.x &&
+        heldStackOffset.y === cardOffsetPosition.y))
   ) {
     transitionStyles = "transform 375ms ease-out";
   } else if (ownerID === userID) {
@@ -99,19 +92,11 @@ function Card({
   zIndexOffset,
 }: ICardComponent) {
   const userID = useUserIDContext();
+  const getRoomState = useGetRoomState();
 
   const {
-    roomConfig,
-    gameData,
-    hoveredCell,
-    holdingADeckCard,
-    holdingASqueakCard,
-    hoveredSqueakStack,
-    originIndexForHeldSqueakCard,
-    heldSqueakStackLocation,
-    audioContext,
-    masterVolumeGainNode,
-    notAllowedMoveBuffer,
+    heldStackOffset,
+    holdingThisSqueakStack,
     setProposedCardBoxShadow,
     setHeldSqueakStackLocation,
     setCardsBeingMovedProgrammatically,
@@ -119,7 +104,30 @@ function Card({
     setHoldingADeckCard,
     setHoldingASqueakCard,
     setSqueakStackDragAlterations,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => {
+    const heldStack = state.heldSqueakStackLocation?.[ownerID];
+    const heldStackOffset =
+      heldStack &&
+      squeakStackLocation &&
+      heldStack.squeakStack[0] === squeakStackLocation[0] &&
+      heldStack.squeakStack[1] < squeakStackLocation[1]
+        ? heldStack.location
+        : null;
+
+    return {
+      heldStackOffset,
+      holdingThisSqueakStack:
+        heldStackOffset !== null && state.holdingASqueakCard,
+      setProposedCardBoxShadow: state.setProposedCardBoxShadow,
+      setHeldSqueakStackLocation: state.setHeldSqueakStackLocation,
+      setCardsBeingMovedProgrammatically:
+        state.setCardsBeingMovedProgrammatically,
+      deckVariant: state.deckVariant,
+      setHoldingADeckCard: state.setHoldingADeckCard,
+      setHoldingASqueakCard: state.setHoldingASqueakCard,
+      setSqueakStackDragAlterations: state.setSqueakStackDragAlterations,
+    };
+  });
 
   const [isDragging, setIsDragging] = useState(false);
   const [cardOffsetPosition, setCardOffsetPosition] = useState<IPosition>({
@@ -137,24 +145,7 @@ function Card({
   const canTilt =
     ownerID === userID && (origin === "hand" || origin === "squeakHand");
 
-  const inMovingSqueakStack = (() => {
-    if (
-      squeakStackLocation === undefined ||
-      heldSqueakStackLocation === null ||
-      heldSqueakStackLocation[ownerID] === null
-    )
-      return false;
-
-    const location = heldSqueakStackLocation[ownerID];
-
-    if (!location) return false;
-
-    // not sure these variable names are the best
-    const [heldX, heldY] = location.squeakStack;
-    const [currentX, currentY] = squeakStackLocation;
-
-    return heldX === currentX && heldY < currentY;
-  })();
+  const inMovingSqueakStack = heldStackOffset !== null;
 
   // really dislike this being "necessary", but for whatever reason
   // heldSqueakStackLocation and squeakStackDragAlterations were just
@@ -202,6 +193,12 @@ function Card({
       pseudoVerticalDepthDifferential = 0,
     }: IMoveCard) => {
       if (!cardRef.current || !imageRef.current) return;
+      const {
+        gameData,
+        hoveredCell,
+        hoveredSqueakStack,
+        originIndexForHeldSqueakCard,
+      } = getRoomState();
 
       const returningToOrigin = newPosition.x === 0 && newPosition.y === 0;
       const source = returningToOrigin ? null : document.getElementById(startID);
@@ -521,16 +518,13 @@ function Card({
       rotation,
       startID,
       userID,
-      hoveredCell,
       ownerID,
-      hoveredSqueakStack,
-      originIndexForHeldSqueakCard,
+      getRoomState,
       setHeldSqueakStackLocation,
       setHoldingADeckCard,
       setHoldingASqueakCard,
       setProposedCardBoxShadow,
       setCardsBeingMovedProgrammatically,
-      gameData?.players, // FYI: not the happiest about having this as a dependency
     ],
   );
 
@@ -579,6 +573,12 @@ function Card({
         flip: false,
       });
 
+      const {
+        audioContext,
+        masterVolumeGainNode,
+        notAllowedMoveBuffer,
+        hoveredSqueakStack,
+      } = getRoomState();
       if (!audioContext || !masterVolumeGainNode) return;
 
       // dropping squeak stack card back on original stack is allowed, therefore
@@ -592,16 +592,20 @@ function Card({
         source.start();
       }
     },
-    [
-      audioContext,
-      hoveredSqueakStack,
-      masterVolumeGainNode,
-      moveCard,
-      notAllowedMoveBuffer,
-    ],
+    [getRoomState, moveCard],
   );
 
   const dropHandler = useCallback(() => {
+    const {
+      gameData,
+      roomConfig,
+      holdingADeckCard,
+      holdingASqueakCard,
+      hoveredCell,
+      hoveredSqueakStack,
+      originIndexForHeldSqueakCard,
+    } = getRoomState();
+
     // hand start + board end
     if (holdingADeckCard && hoveredCell && value && suit) {
       const [row, col] = hoveredCell;
@@ -720,16 +724,9 @@ function Card({
       });
     }
   }, [
-    gameData?.board,
-    gameData.players,
-    holdingADeckCard,
-    holdingASqueakCard,
-    hoveredCell,
-    hoveredSqueakStack,
+    getRoomState,
     moveCard,
     moveCardBackToOriginWithSound,
-    originIndexForHeldSqueakCard,
-    roomConfig.code,
     squeakStackLocation,
     suit,
     userID,
@@ -936,9 +933,8 @@ function Card({
         width: width,
         height: height,
         transition: getTransitionStyles(
-          inMovingSqueakStack,
-          holdingASqueakCard,
-          heldSqueakStackLocation,
+          heldStackOffset,
+          holdingThisSqueakStack,
           cardOffsetPosition,
           ownerID,
           userID,
@@ -957,11 +953,7 @@ function Card({
               : origin === "squeakDeck" || origin === "squeakHand"
                 ? 90
                 : 110,
-        transform: formatOffsetPosition(
-          inMovingSqueakStack
-            ? heldSqueakStackLocation?.[ownerID]?.location
-            : cardOffsetPosition,
-        ),
+        transform: formatOffsetPosition(heldStackOffset ?? cardOffsetPosition),
         touchAction: "none",
       }}
       className={`baseFlex relative h-full w-full select-none !items-start ${

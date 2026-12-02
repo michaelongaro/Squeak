@@ -4,7 +4,7 @@ import cryptoRandomString from "crypto-random-string";
 import { api } from "~/utils/api";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import {
   type IRoomPlayersMetadata,
   type IGameMetadata,
@@ -82,7 +82,17 @@ function CreateRoom() {
     friendData,
     setGameData,
     viewportLabel,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    setRoomConfig: state.setRoomConfig,
+    playerMetadata: state.playerMetadata,
+    setPlayerMetadata: state.setPlayerMetadata,
+    connectedToRoom: state.connectedToRoom,
+    setConnectedToRoom: state.setConnectedToRoom,
+    friendData: state.friendData,
+    setGameData: state.setGameData,
+    viewportLabel: state.viewportLabel,
+  }));
 
   const leaveRoom = useLeaveRoom({
     routeToNavigateTo: connectedToRoom ? "/create" : "/",

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Fragment } from "react";
-import { useRoomContext } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import { useAuth } from "@clerk/nextjs";
 import { socket } from "~/lib/socket";
 import { api } from "~/utils/api";
@@ -118,7 +118,21 @@ function TopRightControls() {
     connectedToRoom,
     showSettingsSheet,
     setShowSettingsSheet,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    showSettingsDialog: state.showSettingsDialog,
+    setShowSettingsDialog: state.setShowSettingsDialog,
+    newInviteNotification: state.newInviteNotification,
+    voteType: state.voteType,
+    votingIsLockedOut: state.votingIsLockedOut,
+    showVotingDialog: state.showVotingDialog,
+    setShowVotingDialog: state.setShowVotingDialog,
+    showVotingOptionButtons: state.showVotingOptionButtons,
+    setShowVotingOptionButtons: state.setShowVotingOptionButtons,
+    viewportLabel: state.viewportLabel,
+    connectedToRoom: state.connectedToRoom,
+    showSettingsSheet: state.showSettingsSheet,
+    setShowSettingsSheet: state.setShowSettingsSheet,
+  }));
 
   const { data: user } = api.users.getUserByID.useQuery(userID, {
     enabled: isSignedIn && userID !== "",
@@ -528,7 +542,15 @@ function VotingDialog({
     votingIsLockedOut,
     votingLockoutStartTimestamp,
     connectedToRoom,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    roomConfig: state.roomConfig,
+    playerMetadata: state.playerMetadata,
+    currentVotes: state.currentVotes,
+    voteType: state.voteType,
+    votingIsLockedOut: state.votingIsLockedOut,
+    votingLockoutStartTimestamp: state.votingLockoutStartTimestamp,
+    connectedToRoom: state.connectedToRoom,
+  }));
 
   const rotateDecksButtonRef = useRef<HTMLDivElement | null>(null);
   const endRoundButtonRef = useRef<HTMLDivElement | null>(null);
@@ -1082,7 +1104,12 @@ function SheetSettings({
     setPlayerMetadata,
     connectedToRoom,
     setMirrorPlayerContainer,
-  } = useRoomContext();
+  } = useRoomStoreFields((state) => ({
+    playerMetadata: state.playerMetadata,
+    setPlayerMetadata: state.setPlayerMetadata,
+    connectedToRoom: state.connectedToRoom,
+    setMirrorPlayerContainer: state.setMirrorPlayerContainer,
+  }));
 
   const utils = api.useUtils();
   const { data: user } = api.users.getUserByID.useQuery(userID);
@@ -1651,7 +1678,13 @@ function WhilePlayingSheet({
   showVotingOptionButtons,
   setShowVotingOptionButtons,
 }: IWhilePlayingSheet) {
-  const { playerMetadata, roomConfig, gameData, playerPing } = useRoomContext();
+  const { playerMetadata, roomConfig, gameData, playerPing } =
+    useRoomStoreFields((state) => ({
+      playerMetadata: state.playerMetadata,
+      roomConfig: state.roomConfig,
+      gameData: state.gameData,
+      playerPing: state.playerPing,
+    }));
 
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);
 
