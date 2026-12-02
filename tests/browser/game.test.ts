@@ -646,6 +646,9 @@ void test(
           await page.setViewportSize({ width: 1400, height: 840 });
         }
         await expectLanding(oldFace, `${card.value}${card.suit} card`);
+        if (playerID === "guest1") {
+          assert.equal(await page.locator("[data-move-toast]").count(), 0);
+        }
       }
       await dragStackToFirstCell(page, 0);
       await expectLanding("3H card", "4H card");
@@ -656,21 +659,29 @@ void test(
 );
 
 void test(
-  "simultaneous offscreen plays render on the board and a King clears its pile",
+  "simultaneous offscreen plays show desktop side toasts and settle on the board",
   { timeout: 15_000 },
   async () => {
-    const table = await openTable(8, { width: 1600, height: 900 });
+    const table = await openTable(8, { width: 1500, height: 800 });
     try {
+      const { page } = table;
       const game = gameData[table.roomCode]!;
       game.board[0]![0] = { value: "Q", suit: "C" };
-      sendSnapshot(table.roomCode);
+      game.board[0]![2] = { value: "9", suit: "D" };
+      const snapshot = sendSnapshot(table.roomCode);
+      snapshot.players.guest7!.username = "Game Night Champion";
+      snapshot.players.guest7!.avatarPath = "/avatars/owl.svg";
+      tableClients.get(table.roomCode)!.emit("fixtureSnapshot", snapshot);
       await table.mount();
       const king = { value: "K", suit: "C" };
+      const ten = { value: "10", suit: "D" };
       game.players.guest5!.hand = [king];
       game.players.guest6!.hand = [openingAce];
+      game.players.guest7!.hand = [ten];
       for (const [playerID, col, card] of [
         ["guest5", 0, king],
         ["guest6", 1, openingAce],
+        ["guest7", 2, ten],
       ] as const) {
         assert.equal(
           handToBoard({
@@ -685,14 +696,74 @@ void test(
           true,
         );
       }
-      await expectPile(table.page, "cell00", ["KC card"]);
-      await expectPile(table.page, "cell01", ["AH card"]);
-      await expectPile(table.page, "cell00", []);
-      await expectPile(table.page, "cell01", ["AH card"]);
+      const toasts = page.locator("[data-move-toast]");
+      await toasts.nth(2).waitFor();
+      assert.deepEqual(
+        await toasts.evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            side: node.parentElement?.getAttribute("data-move-toast-side"),
+            username: node.querySelector("[title]")?.textContent,
+            avatar: node.querySelector("img")?.getAttribute("src"),
+            card: node.querySelector('[aria-hidden="true"]')?.textContent,
+          })),
+        ),
+        [
+          {
+            side: "left",
+            username: "guest5",
+            avatar: "/avatars/rabbit.svg",
+            card: "♣K",
+          },
+          {
+            side: "left",
+            username: "Game Night Champion",
+            avatar: "/avatars/owl.svg",
+            card: "♦10",
+          },
+          {
+            side: "right",
+            username: "guest6",
+            avatar: "/avatars/rabbit.svg",
+            card: "♥A",
+          },
+        ],
+      );
+      assert.ok(
+        await toasts.evaluateAll((nodes) => {
+          const left = document
+            .getElementById("guest2container")!
+            .getBoundingClientRect();
+          const right = document
+            .getElementById("guest3container")!
+            .getBoundingClientRect();
+          const bounds = nodes.map((node) => node.getBoundingClientRect());
+          return (
+            bounds.every(
+              ({ left, right }) => left >= 4 && right <= window.innerWidth - 4,
+            ) &&
+            bounds[0]!.right < left.left &&
+            bounds[1]!.right < left.left &&
+            bounds[0]!.bottom < bounds[1]!.top &&
+            bounds[2]!.left > right.right
+          );
+        }),
+      );
+      for (const username of ["guest5", "guest6"]) {
+        const label = toasts.locator(`[title="${username}"]`);
+        assert.ok(
+          await label.evaluate((node) => node.scrollWidth <= node.clientWidth),
+          `${username} should fit in a toast at the desktop breakpoint`,
+        );
+      }
+      await expectPile(page, "cell00", ["KC card"]);
+      await expectPile(page, "cell01", ["AH card"]);
+      await expectPile(page, "cell02", ["10D card"]);
+      await expectPile(page, "cell00", []);
       assert.equal(
-        await table.page.locator("#guest5deck, #guest6deck").count(),
+        await page.locator("#guest5deck, #guest6deck, #guest7deck").count(),
         0,
       );
+      await toasts.first().waitFor({ state: "detached" });
     } finally {
       await table.close();
     }
@@ -821,7 +892,7 @@ for (const [device, viewport] of [
   ["short mobile", { width: 320, height: 568 }],
 ] as const) {
   void test(
-    `${device} offscreen plays start beyond the edge and render only the card`,
+    `${device} offscreen card flights start beyond the viewport edge`,
     { timeout: 15_000 },
     async () => {
       const table = await openTable(8, viewport);
@@ -900,6 +971,7 @@ for (const [device, viewport] of [
             );
           }
           if (device !== "desktop") {
+            assert.equal(await page.locator("[data-move-toast]").count(), 0);
             assert.ok(
               handTop - start.bottom >= 1 && handTop - start.bottom <= 12,
             );
@@ -960,7 +1032,20 @@ void test(
               page.locator(selector).boundingBox(),
             ),
           );
-          assert.ok(localPanel);
+          assert.ok(board && localPanel);
+          if (desktop) {
+            const [top, left, right, secondTop] = opponentPanels;
+            assert.ok(top && left && right);
+            const leftGap = board.x - (left.x + left.width);
+            const rightGap = right.x - (board.x + board.width);
+            assert.ok(leftGap >= 60);
+            assert.ok(Math.abs(leftGap - rightGap) < 1);
+            assert.ok(board.width <= 850);
+            if (secondTop) {
+              assert.ok(top.y + top.height < left.y);
+              assert.ok(secondTop.y + secondTop.height < right.y);
+            }
+          }
           const visiblePanels = desktop
             ? [board, localPanel, ...opponentPanels]
             : [board, localPanel];

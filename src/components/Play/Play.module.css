@@ -85,6 +85,32 @@
   max-width: 750px;
 }
 
+.moveToasts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.moveToast {
+  animation: moveToast 2.2s ease-in-out both;
+}
+
+.moveToastSuit {
+  font-variant-emoji: text;
+}
+
+@keyframes moveToast {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+}
+
 /* mobileLarge breakpoint */
 @media (min-height: 667px) {
   .fullBoardGrid {
@@ -118,31 +144,50 @@
 
 /* larger desktop viewport styles */
 @media (min-height: 800px) and (min-width: 1500px) {
+  .fullBoardGrid,
+  .moveToasts {
+    --table-gap: 1rem;
+    --side-seat-width: 210px;
+    --side-seat-offset: clamp(3rem, calc(8vw - 4.5rem), 5rem);
+    --side-column-width: var(--side-seat-width);
+    --board-width: min(46vw, 850px);
+    --board-half: calc((var(--board-width) - var(--table-gap)) / 2);
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) var(--side-column-width) repeat(2, var(--board-half))
+      var(--side-column-width) minmax(0, 1fr);
+    gap: var(--table-gap);
+  }
+
   .fullBoardGrid {
     width: 100vw;
     height: 100dvh;
-    display: grid;
     overflow: hidden;
-    grid-template-rows: 0.25fr 0.5fr 0.25fr;
+    /* Four 95px board cells, three gaps, and the board padding and border. */
+    grid-template-rows: minmax(210px, 1fr) minmax(416px, 2fr) minmax(210px, 1fr);
     place-items: center;
     place-content: center;
     padding: 0;
   }
 
   .fullBoardGrid.fourPlayers {
-    grid-template-columns: 0.25fr 0.5fr 0.25fr;
     grid-template-areas:
-      "leftPlayerCards topPlayerCards rightPlayerCards"
-      "leftPlayerCards board rightPlayerCards"
-      "leftPlayerCards currentPlayerCards rightPlayerCards";
+      ". leftPlayerCards topPlayerCards topPlayerCards rightPlayerCards ."
+      ". leftPlayerCards board board rightPlayerCards ."
+      ". leftPlayerCards currentPlayerCards currentPlayerCards rightPlayerCards .";
   }
 
   .fullBoardGrid.fivePlayers {
-    grid-template-columns: 0.05fr 0.45fr 0.45fr 0.05fr;
     grid-template-areas:
-      "leftPlayerCards topPlayerCard1 topPlayerCard2 rightPlayerCards"
-      "leftPlayerCards board board rightPlayerCards"
-      "leftPlayerCards currentPlayerCards currentPlayerCards rightPlayerCards";
+      ". topPlayerCard1 topPlayerCard1 topPlayerCard2 topPlayerCard2 ."
+      ". leftPlayerCards board board rightPlayerCards ."
+      ". . currentPlayerCards currentPlayerCards . .";
+  }
+
+  .fivePlayers .leftPlayerCards,
+  .fivePlayers .rightPlayerCards {
+    /* Keep the side panels below the two top panels on shorter desktops. */
+    align-self: safe center;
   }
 
   .boardContainer {
@@ -155,7 +200,7 @@
     align-items: center;
     justify-items: center;
     height: 100% !important;
-    max-width: 950px;
+    max-width: none;
   }
 
   .leftPlayerCards,
@@ -177,24 +222,43 @@
     width: 502px;
   }
 
-  .topPlayerCard1 {
-    justify-self: start;
-    margin-left: 2rem;
-  }
-
-  .topPlayerCard2 {
-    justify-self: end;
-    margin-right: 2rem;
+  .leftPlayerCards,
+  .rightPlayerCards {
+    height: 502px;
+    width: var(--side-seat-width);
   }
 
   .leftPlayerCards {
-    height: 502px;
-    width: 210px;
+    left: calc(-1 * var(--side-seat-offset));
   }
 
   .rightPlayerCards {
-    height: 502px;
-    width: 210px;
+    right: calc(-1 * var(--side-seat-offset));
+  }
+
+  .moveToasts {
+    /* The outer toast columns end at the shifted seats. */
+    --side-column-width: calc(
+      var(--side-seat-width) + var(--side-seat-offset) - var(--table-gap)
+    );
+  }
+
+  .moveToasts[aria-hidden="false"] {
+    visibility: visible;
+    place-items: center;
+  }
+
+  .moveToastStack {
+    grid-row: 1;
+    width: min(calc(100% - 0.75rem), 12rem);
+  }
+
+  .moveToastStack[data-move-toast-side="left"] {
+    grid-column: 1;
+  }
+
+  .moveToastStack[data-move-toast-side="right"] {
+    grid-column: -2;
   }
 }
 

@@ -6,10 +6,11 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import Image from "next/image";
 import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
-import type { ICardDropAccepted } from "~/types/socket";
+import type { ICardDropAccepted, IRoomPlayer } from "~/types/socket";
 import {
   animatedBoardPackets,
   applyAnimatedGameUpdate,
@@ -17,6 +18,10 @@ import {
   getGameSnapshotOrder,
   sequenceCardPacket,
 } from "~/utils/animatedGameUpdate";
+import {
+  DEFAULT_COLOR,
+  normalizeAvatarPath,
+} from "~/utils/playerMetadataDefaults";
 import classes from "./Play.module.css";
 import StaticCard from "./StaticCard";
 
@@ -49,6 +54,14 @@ function getPlayOrigin({
 }
 
 const offscreenEntries = ["left", "right", "lower-left"] as const;
+const toastSides = ["left", "right"] as const;
+
+const suits: Partial<Record<string, { symbol: string; name: string }>> = {
+  C: { symbol: "♣", name: "clubs" },
+  D: { symbol: "♦", name: "diamonds" },
+  H: { symbol: "♥", name: "hearts" },
+  S: { symbol: "♠", name: "spades" },
+};
 
 interface BoardPlay {
   sequence: number;
@@ -66,6 +79,8 @@ type Landing = Pick<
   BoardPlay,
   "sequence" | "currentRound" | "boardEndLocation" | "card"
 >;
+
+type MoveToast = Pick<BoardPlay, "sequence" | "playerID" | "card">;
 
 export default function BoardPlays({
   offscreenPlayerIDs,
@@ -94,6 +109,7 @@ function BoardPlayLayer({
     gameData,
     setGameData,
     deckVariant,
+    playerMetadata,
     viewportLabel,
     showScoreboard,
     audioContext,
@@ -108,6 +124,7 @@ function BoardPlayLayer({
     gameData: state.gameData,
     setGameData: state.setGameData,
     deckVariant: state.deckVariant,
+    playerMetadata: state.playerMetadata,
     viewportLabel: state.viewportLabel,
     showScoreboard: state.showScoreboard,
     audioContext: state.audioContext,
@@ -120,6 +137,12 @@ function BoardPlayLayer({
     setProposedCardBoxShadow: state.setProposedCardBoxShadow,
   }));
   const [plays, setPlays] = useState<BoardPlay[]>([]);
+  const [moveToasts, setMoveToasts] = useState<
+    Record<(typeof toastSides)[number], MoveToast[]>
+  >({
+    left: [],
+    right: [],
+  });
   const pendingLandings = useRef(new Map<number, Landing>());
   const layerRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +202,15 @@ function BoardPlayLayer({
     if (currentRound !== gameData.currentRound || showScoreboard) return;
 
     const isLocal = playerID === userID;
+    const entry = offscreenEntries[offscreenPlayerIDs.indexOf(playerID)];
+    if (viewportLabel === "desktop" && entry) {
+      const side = entry === "right" ? "right" : "left";
+      setMoveToasts((current) => ({
+        ...current,
+        [side]: [...current[side].slice(-2), { sequence, playerID, card }],
+      }));
+    }
+
     const buffer = isLocal ? successfulMoveBuffer : otherPlayerCardMoveBuffer;
     if (audioContext && masterVolumeGainNode && buffer) {
       const source = audioContext.createBufferSource();
@@ -208,9 +240,7 @@ function BoardPlayLayer({
     }
 
     const origin = getPlayOrigin(data);
-    const offscreenEntry = origin
-      ? undefined
-      : (offscreenEntries[offscreenPlayerIDs.indexOf(playerID)] ?? "left");
+    const offscreenEntry = origin ? undefined : (entry ?? "left");
     const landing = { sequence, currentRound, boardEndLocation, card };
     animatedBoardPackets.add(packet);
     pendingLandings.current.set(sequence, landing);
@@ -295,7 +325,6 @@ function BoardPlayLayer({
     <div
       ref={layerRef}
       className="pointer-events-none fixed inset-0 z-[300] overflow-hidden"
-      aria-hidden="true"
     >
       {plays.map(
         ({
@@ -310,6 +339,7 @@ function BoardPlayLayer({
         }) => (
           <div
             key={sequence}
+            aria-hidden="true"
             data-remote-board-play={playerID === userID ? undefined : sequence}
             data-board-play={sequence}
             data-board-target={endID}
@@ -332,6 +362,82 @@ function BoardPlayLayer({
           </div>
         ),
       )}
+      {offscreenPlayerIDs.length > 0 && (
+        <div className={classes.moveToasts} aria-hidden={showScoreboard}>
+          {toastSides.map((side) => (
+            <div
+              key={side}
+              aria-live="polite"
+              aria-relevant="additions"
+              data-move-toast-side={side}
+              className={`${classes.moveToastStack} flex min-w-0 flex-col gap-2`}
+            >
+              {moveToasts[side].map(({ sequence, playerID, card }) => (
+                <OffscreenMoveToast
+                  key={sequence}
+                  player={playerMetadata[playerID]}
+                  card={card}
+                  onExpire={() =>
+                    setMoveToasts((current) => ({
+                      ...current,
+                      [side]: current[side].filter(
+                        (move) => move.sequence !== sequence,
+                      ),
+                    }))
+                  }
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OffscreenMoveToast({
+  player,
+  card,
+  onExpire,
+}: {
+  player?: IRoomPlayer;
+  card: BoardPlay["card"];
+  onExpire: () => void;
+}) {
+  const suit = suits[card.suit];
+  const isRed = card.suit === "H" || card.suit === "D";
+  const username = player?.username || "Player";
+
+  return (
+    <div
+      data-move-toast
+      className={`${classes.moveToast} flex items-center gap-1 rounded-full border border-lightGreen/30 bg-green-950 px-1.5 py-1 text-sm text-lightGreen`}
+      onAnimationEnd={onExpire}
+    >
+      <Image
+        src={normalizeAvatarPath(player?.avatarPath)}
+        width={20}
+        height={20}
+        alt=""
+        className="size-5 shrink-0 rounded-full border bg-white/90 p-0.5"
+        style={{ borderColor: player?.color || DEFAULT_COLOR }}
+      />
+      <span className="truncate font-medium" title={username}>
+        {username}
+      </span>
+      <span className="sr-only">
+        {" "}
+        played {card.value} of {suit?.name ?? card.suit}
+      </span>
+      <span
+        aria-hidden="true"
+        className={`ml-auto flex shrink-0 items-center gap-0.5 rounded-full bg-green-50 px-1 font-bold tabular-nums ${isRed ? "text-red-700" : "text-green-950"}`}
+      >
+        <span className={classes.moveToastSuit}>
+          {suit?.symbol ?? card.suit}
+        </span>
+        {card.value}
+      </span>
     </div>
   );
 }
