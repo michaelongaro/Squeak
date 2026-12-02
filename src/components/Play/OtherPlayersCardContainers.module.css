@@ -61,6 +61,78 @@
   rotate: 270deg;
 }
 
+.seatIdentity {
+  position: absolute;
+  width: max-content;
+}
+
+.topIdentity,
+.secondTopIdentity {
+  /* The avatar outline paints 4px outside its layout box. */
+  padding-top: 4px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.topIdentity.seatBuzzer,
+.secondTopIdentity.seatBuzzer {
+  padding-top: 0;
+}
+
+.leftIdentity,
+.rightIdentity {
+  bottom: 0;
+}
+
+.leftIdentity.seatBuzzer,
+.rightIdentity.seatBuzzer {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.leftIdentity {
+  right: calc(100% + 0.75rem);
+}
+
+.rightIdentity {
+  left: calc(100% + 0.75rem);
+}
+
+@media (min-height: 800px) and (min-width: 1500px) {
+  .topIdentity,
+  .secondTopIdentity {
+    top: var(--badge-edge-inset, 0px);
+    transform: none;
+  }
+
+  .topIdentity {
+    left: auto;
+    right: calc(100% + 0.75rem);
+  }
+
+  .secondTopIdentity {
+    left: calc(100% + 0.75rem);
+  }
+
+  .leftIdentity,
+  .rightIdentity {
+    top: calc(100% + 0.75rem);
+    bottom: auto;
+  }
+
+  .leftIdentity {
+    left: var(--badge-edge-inset, 0px);
+    right: auto;
+  }
+
+  .rightIdentity {
+    left: auto;
+    right: var(--badge-edge-inset, 0px);
+  }
+}
+
 .squeakDeck {
   grid-area: squeakDeck;
 }

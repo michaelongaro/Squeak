@@ -1,5 +1,6 @@
 .gridContainer,
 .reversedGridContainer {
+  --panel-border-width: 2px;
   position: relative;
   display: grid;
   /* grid-template-columns: repeat(5, max-content); */
@@ -12,7 +13,7 @@
   width: 100%;
   padding: 0.5rem;
   border-radius: 0.375rem;
-  border: 2px solid hsl(120deg 100% 86%);
+  border: var(--panel-border-width) solid hsl(120deg 100% 86%);
   transition: all 150ms;
 }
 
@@ -95,6 +96,11 @@
 
 .playerAvatar {
   position: absolute;
-  right: -4rem;
-  bottom: 0;
+  left: calc(100% + 0.75rem);
+  bottom: calc(var(--badge-edge-inset, 0px) - var(--panel-border-width));
+  width: max-content;
+}
+
+.playerAvatar:not(:has([data-username-baseline])) {
+  bottom: calc(var(--badge-edge-inset, 0px) - var(--panel-border-width) + 4px);
 }

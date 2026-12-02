@@ -30,6 +30,7 @@ interface IPlayerIcon {
   borderColor?: string;
   size: string;
   username?: string;
+  truncateUsername?: boolean;
   playerID?: string;
   showAddFriendButton?: boolean;
   showRemovePlayerFromRoomButton?: boolean;
@@ -49,6 +50,7 @@ function PlayerIcon({
   borderColor,
   size,
   username,
+  truncateUsername,
   showAddFriendButton,
   playerID,
   showRemovePlayerFromRoomButton,
@@ -394,12 +396,23 @@ function PlayerIcon({
 
             {username && (
               <div
-                className={`baseFlex mt-2 gap-1.5 whitespace-nowrap text-nowrap ${forWhilePlayingSheet ? "mb-4" : ""}`}
+                className={`baseFlex mt-2 gap-1.5 whitespace-nowrap text-nowrap ${truncateUsername ? "mb-[var(--badge-name-margin,0px)]" : ""} ${forWhilePlayingSheet ? "mb-4" : ""}`}
               >
                 {playerIsHost && (
                   <FaCrown size={"0.9rem"} className="mb-[0.1rem] shrink-0" />
                 )}
-                {username}
+                {truncateUsername ? (
+                  <span className="relative max-w-28 truncate" title={username}>
+                    <span
+                      aria-hidden="true"
+                      data-username-baseline
+                      className="inline-block size-0 align-baseline"
+                    />
+                    {username}
+                  </span>
+                ) : (
+                  username
+                )}
               </div>
             )}
 

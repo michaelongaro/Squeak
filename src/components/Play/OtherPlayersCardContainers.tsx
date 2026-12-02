@@ -8,6 +8,7 @@ import Buzzer from "./Buzzer";
 import { AnimatePresence, motion } from "framer-motion";
 import DisconnectIcon from "~/components/ui/DisconnectIcon";
 import StaticCard from "~/components/Play/StaticCard";
+import TablePlayerIcon from "./TablePlayerIcon";
 
 interface IOtherPlayersCardContainers {
   orderedClassNames: (string | undefined)[];
@@ -29,6 +30,13 @@ const cardClassMap = {
 };
 
 const rotationOrder = [180, 90, 270, 180];
+const identityPositionBySeat = [
+  classes.topIdentity,
+  classes.leftIdentity,
+  classes.rightIdentity,
+  classes.secondTopIdentity,
+];
+const bottomEdgeBySeat = ["top", "left", "right", "top"] as const;
 
 function OtherPlayersCardContainers({
   orderedClassNames,
@@ -125,16 +133,16 @@ function OtherPlayersCardContainers({
         {otherPlayerIDs.map((playerID, idx) => (
           <div
             key={playerID}
-            className={`${orderedClassNames[idx]} select-none`}
+            style={{
+              opacity: gameData.playerIDsThatLeftMidgame.includes(playerID)
+                ? 0.25
+                : 1,
+            }}
+            className={`${orderedClassNames[idx]} relative select-none`}
           >
             <div
               id={`${playerID}container`}
               data-seat-rotation={rotationOrder[idx]}
-              style={{
-                opacity: gameData.playerIDsThatLeftMidgame.includes(playerID)
-                  ? 0.25
-                  : 1,
-              }}
               className={`${internalOrderedGridClassNames[idx]} relative block select-none`}
             >
               <div
@@ -237,27 +245,19 @@ function OtherPlayersCardContainers({
                     </div>
                   )}
 
-                  {gameData.players[playerID]!.squeakDeck.length === 0 && (
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: `${
-                          topOffsetsFromBoard[idx]
-                            ? -topOffsetsFromBoard[idx]!
-                            : 0
-                        }px`,
-                        left: viewportLabel === "tablet" ? 25 : 0,
-                        width: viewportLabel === "tablet" ? "75px" : "auto",
-                        height: viewportLabel === "tablet" ? "50px" : "auto",
-                      }}
-                    >
-                      <Buzzer
-                        playerID={playerID}
-                        roomCode={roomConfig.code}
-                        interactive={false}
-                      />
-                    </div>
-                  )}
+                  {viewportLabel !== "tablet" &&
+                    gameData.players[playerID]!.squeakDeck.length === 0 && (
+                      <div
+                        className="absolute left-0"
+                        style={{ top: -(topOffsetsFromBoard[idx] ?? 0) }}
+                      >
+                        <Buzzer
+                          playerID={playerID}
+                          roomCode={roomConfig.code}
+                          interactive={false}
+                        />
+                      </div>
+                    )}
                 </div>
 
                 <div
@@ -344,6 +344,26 @@ function OtherPlayersCardContainers({
                 </div>
               </div>
             </div>
+            {viewportLabel === "tablet" &&
+              (gameData.players[playerID]!.squeakDeck.length === 0 ? (
+                <div
+                  id={`${playerID}icon`}
+                  className={`${classes.seatIdentity} ${identityPositionBySeat[idx]} ${classes.seatBuzzer}`}
+                >
+                  <Buzzer
+                    playerID={playerID}
+                    roomCode={roomConfig.code}
+                    interactive={false}
+                  />
+                </div>
+              ) : (
+                <TablePlayerIcon
+                  id={`${playerID}icon`}
+                  className={`${classes.seatIdentity} ${identityPositionBySeat[idx]}`}
+                  player={playerMetadata[playerID]}
+                  size="2.25rem"
+                />
+              ))}
           </div>
         ))}
       </>
@@ -666,6 +686,14 @@ function OtherPlayersCardContainers({
               </div>
             </div>
           </div>
+
+          <TablePlayerIcon
+            id={`${playerID}icon`}
+            className={`${classes.seatIdentity} ${identityPositionBySeat[idx]}`}
+            player={playerMetadata[playerID]}
+            alignWith={bottomEdgeBySeat[idx]}
+            dimmed={gameData.playerIDsThatLeftMidgame.includes(playerID)}
+          />
 
           {gameData.playerIDsThatLeftMidgame.includes(playerID) && (
             <DisconnectIcon className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2" />

@@ -17,17 +17,16 @@ import {
   getGameSnapshotOrder,
   sequenceCardPacket,
 } from "~/utils/animatedGameUpdate";
-import PlayerIcon from "../playerIcons/PlayerIcon";
 import classes from "./Play.module.css";
 import StaticCard from "./StaticCard";
 
 const repeatPlayIntervalMs = 65;
 
-function getPlayOrigin(
-  { playerID, card, startingCardMetadata }: ICardDropAccepted,
-  target: DOMRect,
-  corner: number,
-) {
+function getPlayOrigin({
+  playerID,
+  card,
+  startingCardMetadata,
+}: ICardDropAccepted) {
   const { originSqueakStackIdx } = startingCardMetadata;
   const pile = document.getElementById(
     originSqueakStackIdx === undefined
@@ -38,27 +37,18 @@ function getPlayOrigin(
     `[data-play-card="${CSS.escape(`${card.value}${card.suit}`)}"]`,
   );
   const source = (face ?? pile)?.getBoundingClientRect();
-  if (source?.width && source.height) {
-    const seat = pile?.closest<HTMLElement>("[data-seat-rotation]");
-    const rotation = Number(seat?.dataset.seatRotation ?? 0);
-    return {
-      x: source.x + source.width / 2,
-      y: source.y + source.height / 2,
-      rotation: rotation === 270 ? -90 : rotation,
-      showPlayer: false,
-    };
-  }
+  if (!source?.width || !source.height) return;
 
+  const seat = pile?.closest<HTMLElement>("[data-seat-rotation]");
+  const rotation = Number(seat?.dataset.seatRotation ?? 0);
   return {
-    x: corner === 1 ? window.innerWidth - 64 : 64,
-    y:
-      corner === 2
-        ? window.innerHeight - 44 - target.height / 2
-        : 56 + target.height / 2,
-    rotation: 0,
-    showPlayer: true,
+    x: source.x + source.width / 2,
+    y: source.y + source.height / 2,
+    rotation: rotation === 270 ? -90 : rotation,
   };
 }
+
+const offscreenEntries = ["left", "right", "lower-left"] as const;
 
 interface BoardPlay {
   sequence: number;
@@ -68,7 +58,7 @@ interface BoardPlay {
   boardEndLocation: NonNullable<ICardDropAccepted["boardEndLocation"]>;
   startsAt: number;
   style: CSSProperties;
-  showPlayer: boolean;
+  offscreenEntry?: (typeof offscreenEntries)[number];
   endID: string;
 }
 
@@ -103,7 +93,6 @@ function BoardPlayLayer({
   const {
     gameData,
     setGameData,
-    playerMetadata,
     deckVariant,
     viewportLabel,
     showScoreboard,
@@ -118,7 +107,6 @@ function BoardPlayLayer({
   } = useRoomStoreFields((state) => ({
     gameData: state.gameData,
     setGameData: state.setGameData,
-    playerMetadata: state.playerMetadata,
     deckVariant: state.deckVariant,
     viewportLabel: state.viewportLabel,
     showScoreboard: state.showScoreboard,
@@ -137,16 +125,24 @@ function BoardPlayLayer({
 
   useLayoutEffect(() => {
     function alignLandings() {
-      const flights = layerRef.current?.querySelectorAll<HTMLElement>(
+      const layer = layerRef.current;
+      if (!layer) return;
+      const hand = document.getElementById("playerContainer");
+      if (hand) {
+        layer.style.setProperty(
+          "--play-hand-top",
+          `${hand.getBoundingClientRect().top}px`,
+        );
+      }
+      for (const flight of layer.querySelectorAll<HTMLElement>(
         "[data-board-target]",
-      );
-      for (const flight of flights ?? []) {
+      )) {
         const target = document
           .getElementById(flight.dataset.boardTarget ?? "")
           ?.getBoundingClientRect();
         if (target) {
-          flight.style.left = `${target.x}px`;
-          flight.style.top = `${target.y}px`;
+          flight.style.setProperty("--play-target-x", `${target.x}px`);
+          flight.style.setProperty("--play-target-y", `${target.y}px`);
         }
       }
     }
@@ -211,8 +207,10 @@ function BoardPlayLayer({
       return;
     }
 
-    const corner = offscreenPlayerIDs.indexOf(playerID);
-    const origin = getPlayOrigin(data, target, corner);
+    const origin = getPlayOrigin(data);
+    const offscreenEntry = origin
+      ? undefined
+      : (offscreenEntries[offscreenPlayerIDs.indexOf(playerID)] ?? "left");
     const landing = { sequence, currentRound, boardEndLocation, card };
     animatedBoardPackets.add(packet);
     pendingLandings.current.set(sequence, landing);
@@ -250,14 +248,16 @@ function BoardPlayLayer({
           playerID,
           endID: data.endID,
           startsAt,
-          showPlayer: !isLocal && origin.showPlayer,
+          offscreenEntry,
           style: {
-            left: target.x,
-            top: target.y,
+            "--play-target-x": `${target.x}px`,
+            "--play-target-y": `${target.y}px`,
             animationDelay: `${startsAt - receivedAt}ms`,
-            "--play-x": `${origin.x - (target.x + target.width / 2)}px`,
-            "--play-y": `${origin.y - (target.y + target.height / 2)}px`,
-            "--play-rotation": `${origin.rotation}deg`,
+            ...(origin && {
+              "--play-x": `${origin.x - (target.x + target.width / 2)}px`,
+              "--play-y": `${origin.y - (target.y + target.height / 2)}px`,
+              "--play-rotation": `${origin.rotation}deg`,
+            }),
           } as CSSProperties,
         },
       ];
@@ -306,48 +306,31 @@ function BoardPlayLayer({
           sequence,
           endID,
           style,
-          showPlayer,
-        }) => {
-          const player = playerMetadata[playerID];
-          return (
-            <div
-              key={sequence}
-              data-remote-board-play={
-                playerID === userID ? undefined : sequence
+          offscreenEntry,
+        }) => (
+          <div
+            key={sequence}
+            data-remote-board-play={playerID === userID ? undefined : sequence}
+            data-board-play={sequence}
+            data-board-target={endID}
+            data-offscreen-entry={offscreenEntry}
+            className={`${classes.remoteBoardPlay} absolute`}
+            style={style}
+            onAnimationEnd={(event) => {
+              if (event.currentTarget !== event.target) return;
+              pendingLandings.current.delete(sequence);
+              settlePlay({ sequence, currentRound, boardEndLocation, card });
+              if (playerID === userID) {
+                restartScoreEffect(boardEndLocation, card.value === "K");
               }
-              data-board-play={sequence}
-              data-board-target={endID}
-              className={`${classes.remoteBoardPlay} absolute`}
-              style={style}
-              onAnimationEnd={(event) => {
-                if (event.currentTarget !== event.target) return;
-                pendingLandings.current.delete(sequence);
-                settlePlay({ sequence, currentRound, boardEndLocation, card });
-                if (playerID === userID) {
-                  restartScoreEffect(boardEndLocation, card.value === "K");
-                }
-                setPlays((current) =>
-                  current.filter((play) => play.sequence !== sequence),
-                );
-              }}
-            >
-              <StaticCard {...card} deckVariant={deckVariant} />
-              {showPlayer && (
-                <div className="absolute left-1/2 top-full flex max-w-[8rem] -translate-x-1/2 items-center gap-1.5 rounded-md border border-lightGreen bg-green-850 p-1.5 text-xs text-lightGreen shadow-md">
-                  <PlayerIcon
-                    avatarPath={player?.avatarPath ?? "/avatars/rabbit.svg"}
-                    borderColor={player?.color ?? "white"}
-                    size="1rem"
-                    animateLayout={false}
-                  />
-                  <span className="truncate">
-                    {player?.username ?? "Player"}
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        },
+              setPlays((current) =>
+                current.filter((play) => play.sequence !== sequence),
+              );
+            }}
+          >
+            <StaticCard {...card} deckVariant={deckVariant} />
+          </div>
+        ),
       )}
     </div>
   );

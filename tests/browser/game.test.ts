@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { build } from "esbuild";
 import { chromium, type Browser, type Page } from "playwright";
 import postcss from "postcss";
+import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
 import tailwindcss from "tailwindcss";
 import {
@@ -810,6 +811,256 @@ void test(
       await expectPile(page, "guest2hand", []);
     } finally {
       await table.close();
+    }
+  },
+);
+
+for (const [device, viewport] of [
+  ["desktop", { width: 1600, height: 900 }],
+  ["mobile", { width: 390, height: 760 }],
+  ["short mobile", { width: 320, height: 568 }],
+] as const) {
+  void test(
+    `${device} offscreen plays start beyond the edge and render only the card`,
+    { timeout: 15_000 },
+    async () => {
+      const table = await openTable(8, viewport);
+      try {
+        const { page, roomCode } = table;
+        const game = gameData[roomCode]!;
+        const plays = [
+          { playerID: "guest5", card: { value: "A", suit: "H" }, col: 4 },
+          { playerID: "guest6", card: { value: "A", suit: "S" }, col: 0 },
+          { playerID: "guest7", card: { value: "A", suit: "C" }, col: 2 },
+        ];
+        for (const { playerID, card } of plays) {
+          game.players[playerID]!.hand = [card];
+        }
+        sendSnapshot(roomCode);
+        await table.mount();
+
+        await page.evaluate(() => {
+          document.addEventListener("animationstart", ({ target }) => {
+            if (
+              !(target instanceof HTMLElement) ||
+              !target.dataset.remoteBoardPlay
+            )
+              return;
+            target.getAnimations()[0]?.pause();
+            target.dataset.paused = "true";
+          });
+        });
+
+        for (const { playerID, card, col } of plays) {
+          assert.equal(
+            handToBoard({
+              io,
+              gameData,
+              miscRoomData: {},
+              roomCode,
+              playerID,
+              card,
+              boardEndLocation: { row: 3, col },
+            }),
+            true,
+          );
+          const flight = page.locator("[data-remote-board-play][data-paused]");
+          const { cardOnly, frames, handTop, width } = await flight.evaluate(
+            (node) => {
+              const animation = node.getAnimations()[0]!;
+              const duration = Number(animation.effect!.getTiming().duration);
+              const face = node.querySelector("img")!;
+              const frames = [0, 0.1, 0.33, 0.66, 0.99].map((progress) => {
+                animation.currentTime = progress * duration;
+                const { left, right, bottom } = face.getBoundingClientRect();
+                return { left, right, bottom };
+              });
+              return {
+                cardOnly:
+                  node.children.length === 1 && node.firstElementChild === face,
+                frames,
+                handTop: document
+                  .getElementById("playerContainer")!
+                  .getBoundingClientRect().top,
+                width: window.innerWidth,
+              };
+            },
+          );
+          assert.ok(cardOnly, "The flight should contain only the card face");
+          const start = frames[0]!;
+          if (playerID === "guest6") {
+            assert.ok(
+              start.left >= width,
+              "The card should start beyond the right edge",
+            );
+          } else {
+            assert.ok(
+              start.right <= 0,
+              "The card should start beyond the left edge",
+            );
+          }
+          if (device !== "desktop") {
+            assert.ok(
+              handTop - start.bottom >= 1 && handTop - start.bottom <= 12,
+            );
+            assert.ok(frames.every((frame) => frame.bottom <= handTop));
+          }
+          await flight.evaluate((node) => node.getAnimations()[0]?.play());
+          await expectPile(page, `cell3${col}`, [
+            `${card.value}${card.suit} card`,
+          ]);
+        }
+      } finally {
+        await table.close();
+      }
+    },
+  );
+}
+
+void test(
+  "player badges align with each seat's bottom edge and stay clear of the board",
+  { timeout: 15_000 },
+  async () => {
+    for (const seats of [4, 8]) {
+      const table = await openTable(seats, { width: 1024, height: 700 });
+      try {
+        const { page, roomCode } = table;
+        const snapshot = sendSnapshot(roomCode);
+        const ids = Object.keys(snapshot.players).slice(0, 5);
+        for (const id of ids) {
+          snapshot.players[id]!.username = `Long username for ${id}`;
+          snapshot.players[id]!.color = "#ff00ff";
+        }
+        if (seats === 4) snapshot.players.host!.username = "Manny";
+        tableClients.get(roomCode)!.emit("fixtureSnapshot", snapshot);
+        await table.mount();
+        await page.addStyleTag({
+          content: "#hosticon span[title] { color: #ff00ff; }",
+        });
+
+        for (const viewport of [
+          { width: 1024, height: 700 },
+          { width: 1500, height: 800 },
+          { width: 1920, height: 1080 },
+          { width: 1400, height: 840 },
+        ]) {
+          await page.setViewportSize(viewport);
+          const desktop = viewport.width >= 1500;
+          await page.waitForFunction((desktop) => {
+            const seat = document.getElementById("guest1container");
+            return seat && seat.getBoundingClientRect().width > 50 === desktop;
+          }, desktop);
+          const panelSelectors = [
+            "#board",
+            "#playerContainer > div",
+            ...ids.slice(1).map((id) => `#${id}container`),
+          ];
+          const [board, localPanel, ...opponentPanels] = await Promise.all(
+            panelSelectors.map((selector) =>
+              page.locator(selector).boundingBox(),
+            ),
+          );
+          assert.ok(localPanel);
+          const visiblePanels = desktop
+            ? [board, localPanel, ...opponentPanels]
+            : [board, localPanel];
+          for (const [index, id] of ids.entries()) {
+            const badge = page.locator(`#${id}icon`);
+            const [bounds, avatar, name] = await Promise.all([
+              badge.boundingBox(),
+              badge.locator("img").boundingBox(),
+              badge.locator("span[title]").boundingBox(),
+            ]);
+            assert.ok(bounds && avatar && name);
+            const { x, y, width, height } = bounds;
+            assert.ok(x >= 4 && x + width <= viewport.width - 4);
+            assert.ok(y >= 4 && y + height <= viewport.height - 4);
+            assert.ok(
+              Math.abs(
+                avatar.x + avatar.width / 2 - (name.x + name.width / 2),
+              ) < 1,
+            );
+            const seat = index === 0 ? localPanel : opponentPanels[index - 1];
+            assert.ok(seat);
+            const edgeOffsets = [
+              y + height - Math.min(seat.y + seat.height, viewport.height - 4),
+              y - Math.max(seat.y, 4),
+              desktop
+                ? x - Math.max(seat.x, 4)
+                : y + height - (seat.y + seat.height),
+              desktop
+                ? x + width - Math.min(seat.x + seat.width, viewport.width - 4)
+                : y + height - (seat.y + seat.height),
+              y - Math.max(seat.y, 4),
+            ];
+            assert.ok(
+              Math.abs(edgeOffsets[index]!) < 1,
+              `${id}'s badge should align with the seat's bottom edge at ${viewport.width}×${viewport.height} (offset ${edgeOffsets[index]})`,
+            );
+            if (index === 0 || index === 1 || index === 4) {
+              const top =
+                index === 0
+                  ? Math.floor(name.y - 4)
+                  : Math.max(0, Math.floor(y - 6));
+              const { data, info } = await sharp(
+                await page.screenshot({
+                  animations: "disabled",
+                  clip: {
+                    x: Math.floor(x - 4),
+                    y: top,
+                    width: Math.ceil(width + 8),
+                    height: Math.min(
+                      viewport.height - top,
+                      Math.ceil(y + height + 8 - top),
+                    ),
+                  },
+                }),
+              )
+                .removeAlpha()
+                .raw()
+                .toBuffer({ resolveWithObject: true });
+              const paintedRows: number[] = [];
+              for (
+                let offset = 0;
+                offset < data.length;
+                offset += info.channels
+              ) {
+                if (
+                  data[offset]! >= 180 &&
+                  data[offset + 1]! <= 85 &&
+                  data[offset + 2]! >= 180
+                ) {
+                  paintedRows.push(
+                    top + Math.floor(offset / (info.width * info.channels)),
+                  );
+                }
+              }
+              const paintedEdge =
+                index === 0 ? paintedRows.at(-1)! + 1 : paintedRows[0]!;
+              const panelEdge =
+                index === 0
+                  ? Math.min(seat.y + seat.height, viewport.height - 4)
+                  : Math.max(seat.y, 4);
+              assert.ok(
+                Math.abs(paintedEdge - panelEdge) <= 1,
+                `${id}'s painted edge should meet its panel at ${viewport.width}×${viewport.height} (painted ${paintedEdge}, panel ${panelEdge})`,
+              );
+            }
+            for (const panel of visiblePanels) {
+              assert.ok(panel);
+              assert.ok(
+                x + width + 4 <= panel.x ||
+                  x >= panel.x + panel.width + 4 ||
+                  y + height + 2 <= panel.y ||
+                  y >= panel.y + panel.height + 4,
+                `${id}'s badge should clear the panel at ${panel.x},${panel.y}`,
+              );
+            }
+          }
+        }
+      } finally {
+        await table.close();
+      }
     }
   },
 );

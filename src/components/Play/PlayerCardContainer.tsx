@@ -6,7 +6,7 @@ import Card from "./Card";
 import { FaRedoAlt } from "react-icons/fa";
 import classes from "./PlayerCardContainer.module.css";
 import { type IGetBoxShadowStyles } from "./Board";
-import PlayerIcon from "../playerIcons/PlayerIcon";
+import TablePlayerIcon from "./TablePlayerIcon";
 import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
 import { AnimatePresence, motion } from "framer-motion";
 import { IoSettingsSharp } from "react-icons/io5";
@@ -634,31 +634,12 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
             </div>
           </div>
 
-          <div
-            style={{
-              right: document.getElementById(`${userID}icon`)
-                ? (document
-                    .getElementById(`${userID}icon`)!
-                    .getBoundingClientRect().width +
-                    20) *
-                  -1
-                : 50,
-            }}
+          <TablePlayerIcon
             id={`${userID}icon`}
             className={`${classes.playerAvatar} hidden tablet:block`}
-          >
-            <PlayerIcon
-              avatarPath={
-                playerMetadata[userID]?.avatarPath || "/avatars/rabbit.svg"
-              }
-              borderColor={
-                playerMetadata[userID]?.color || "oklch(64.02% 0.171 15.38)"
-              }
-              username={playerMetadata[userID]?.username}
-              size={"3rem"}
-              animateLayout={false}
-            />
-          </div>
+            player={playerMetadata[userID]}
+            alignWith="bottom"
+          />
 
           <IoSettingsSharp
             className={`absolute -right-7 top-1 size-5 text-lightGreen transition-all duration-200 active:rotate-[25deg] active:brightness-50 mobileLarge:hidden ${showSettingsSheet ? "rotate-[25deg]" : ""}`}

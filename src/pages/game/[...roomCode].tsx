@@ -13,7 +13,6 @@ import { useRoomStore, useRoomStoreFields } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
 import BoardPlays from "~/components/Play/BoardPlays";
-import OtherPlayerIcons from "~/components/Play/OtherPlayerIcons";
 import classes from "~/components/Play/Play.module.css";
 import useSharedBoardUpdates from "../../hooks/useSharedBoardUpdates";
 import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
@@ -323,13 +322,7 @@ function Play() {
         <PlayerCardContainer cardContainerClass={classes.currentPlayerCards} />
       </div>
 
-      {!viewportLabel.includes("mobile") && (
-        <>
-          <PlayerPingIndicator />
-
-          <OtherPlayerIcons otherPlayerIDs={visiblePlayerIDs} />
-        </>
-      )}
+      {!viewportLabel.includes("mobile") && <PlayerPingIndicator />}
 
       <BoardPlays offscreenPlayerIDs={offscreenPlayerIDs} />
 

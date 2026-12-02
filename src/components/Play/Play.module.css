@@ -199,15 +199,39 @@
 }
 
 .remoteBoardPlay {
+  left: var(--play-target-x);
+  top: var(--play-target-y);
   visibility: hidden;
   animation: remoteBoardPlay 375ms ease-out forwards;
+}
+
+.remoteBoardPlay[data-offscreen-entry] {
+  /* The percentage offsets include the entire card's width and height. */
+  --play-x: calc(-100% - var(--play-target-x) - 8px);
+  --play-y: calc(
+    var(--play-hand-top, 100dvh) - var(--play-target-y) - 100% - 8px
+  );
+}
+
+.remoteBoardPlay[data-offscreen-entry="right"] {
+  --play-x: calc(100vw - var(--play-target-x) + 8px);
+}
+
+@media (min-height: 700px) and (min-width: 1024px) {
+  .remoteBoardPlay[data-offscreen-entry] {
+    --play-y: calc(56px - var(--play-target-y));
+  }
+
+  .remoteBoardPlay[data-offscreen-entry="lower-left"] {
+    --play-y: calc(100dvh - var(--play-target-y) - 100% - 44px);
+  }
 }
 
 @keyframes remoteBoardPlay {
   from {
     visibility: visible;
     transform: translate(var(--play-x), var(--play-y))
-      rotate(var(--play-rotation));
+      rotate(var(--play-rotation, 0deg));
   }
   to {
     visibility: visible;
