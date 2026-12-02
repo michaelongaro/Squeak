@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useRoomContext } from "../context/RoomContext";
-import { type IDrawFromDeck } from "~/types/socket";
+import { type IGameCardUpdate } from "~/types/socket";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
   applyAnimatedGameUpdate,
-  sequenceGameUpdate,
+  sequenceCardPacket,
   type GameUpdate,
 } from "../utils/animatedGameUpdate";
 
@@ -13,7 +13,7 @@ function useResetDeckFromCardDraw() {
   const userID = useUserIDContext();
   const { setOtherPlayerIDsDrawingFromDeck, setGameData } = useRoomContext();
 
-  const animateReset = useEffectEvent((update: GameUpdate<IDrawFromDeck>) => {
+  const animateReset = useEffectEvent((update: GameUpdate<IGameCardUpdate>) => {
     const { playerID } = update.data;
 
     // maybe do this below:
@@ -35,15 +35,15 @@ function useResetDeckFromCardDraw() {
 
     setTimeout(() => {
       setGameData((current) =>
-        applyAnimatedGameUpdate(current, update, { piles: ["deck", "hand"] }),
+        applyAnimatedGameUpdate(current, update),
       );
       playersHandContainer.classList.remove("handResetAnimating");
     }, 150);
   });
 
   useEffect(() => {
-    const handleReset = (data: IDrawFromDeck) =>
-      animateReset(sequenceGameUpdate(data));
+    const handleReset = (data: IGameCardUpdate) =>
+      animateReset(sequenceCardPacket("resetDeckFromCardDraw", data));
     socket.on("resetDeckFromCardDraw", handleReset);
 
     return () => {

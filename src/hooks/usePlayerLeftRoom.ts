@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
 import { useRoomContext } from "../context/RoomContext";
-import { type IPlayerHasLeftRoom } from "~/types/socket";
+import type { IGameMetadata, IPlayerHasLeftRoom } from "~/types/socket";
 import useLeaveRoom from "./useLeaveRoom";
 import { useRouter } from "next/router";
 
@@ -17,31 +17,16 @@ function usePlayerLeftRoom() {
     routeToNavigateTo: "/",
   });
 
-  const [dataFromBackend, setDataFromBackend] =
-    useState<IPlayerHasLeftRoom | null>(null);
-
-  useEffect(() => {
-    if (!connectedToRoom) return; // probably keeping but not sure yet
-
-    socket.on("playerHasLeftRoom", setDataFromBackend);
-
-    return () => {
-      socket.off("playerHasLeftRoom", setDataFromBackend);
-    };
-  }, [connectedToRoom]);
-
-  useEffect(() => {
-    if (dataFromBackend !== null) {
-      setDataFromBackend(null);
-
+  const onPlayerLeft = useEffectEvent(
+    (data: IPlayerHasLeftRoom & { gameData?: IGameMetadata }) => {
       const {
         roomConfig,
-        gameData,
+        playerIDsThatLeftMidgame,
         players,
         newHostID,
         playerWhoLeftID,
         playerWasKicked,
-      } = dataFromBackend;
+      } = data;
 
       // gets called if current user was kicked from room by host
       if (playerWhoLeftID === userID && playerWasKicked) {
@@ -54,22 +39,31 @@ function usePlayerLeftRoom() {
       if (playerWhoLeftID !== userID) {
         setRoomConfig(roomConfig);
         setPlayerMetadata(players);
-        setGameData(gameData);
+        if (roomConfig.gameStarted) {
+          setGameData((current) => ({
+            ...current,
+            playerIDsThatLeftMidgame:
+              playerIDsThatLeftMidgame ??
+              data.gameData?.playerIDsThatLeftMidgame ??
+              current.playerIDsThatLeftMidgame,
+          }));
+        }
       }
 
       if (newHostID === userID && !roomConfig.gameStarted) {
-        push("/create");
+        void push("/create");
       }
-    }
-  }, [
-    dataFromBackend,
-    setGameData,
-    setPlayerMetadata,
-    setRoomConfig,
-    push,
-    userID,
-    leaveRoom,
-  ]);
+    },
+  );
+
+  useEffect(() => {
+    if (!connectedToRoom) return;
+
+    socket.on("playerHasLeftRoom", onPlayerLeft);
+    return () => {
+      socket.off("playerHasLeftRoom", onPlayerLeft);
+    };
+  }, [connectedToRoom]);
 }
 
 export default usePlayerLeftRoom;

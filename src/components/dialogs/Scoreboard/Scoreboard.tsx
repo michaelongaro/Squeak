@@ -30,7 +30,15 @@ const ranking: IRanking = {
   3: "3rd",
   4: "4th",
   5: "5th",
+  6: "6th",
+  7: "7th",
+  8: "8th",
 };
+
+function formatPlace(rank: number) {
+  const ordinal = ranking[rank];
+  return ordinal ? `${ordinal} Place` : "-";
+}
 
 interface IPlayerColorVariants {
   [userID: string]: {
@@ -75,15 +83,11 @@ function Scoreboard() {
   const [showConfettiPoppers, setShowConfettiPoppers] =
     useState<boolean>(false);
 
-  const [playerColorVariants, setPlayerColorVariants] =
-    useState<IPlayerColorVariants>({});
-
   const [sortedPlayerRoundDetails, setSortedPlayerRoundDetails] = useState<
     IPlayerRoundDetails[]
   >([]);
 
   const [selectedPlayerID, setSelectedPlayerID] = useState<string>(userID);
-  const [staggerCards, setStaggerCards] = useState<boolean>(true);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   const [hostActionButtonText, setHostActionButtonText] = useState<string>("");
@@ -330,26 +334,24 @@ function Scoreboard() {
     }
   }, [scoreboardMetadata]);
 
-  useEffect(() => {
-    if (Object.keys(playerColorVariants).length !== 0) return;
-
+  const playerColorVariants = useMemo(() => {
     const newPlayerColorVariants: IPlayerColorVariants = {};
 
     for (const userID in playerMetadata) {
       const oklchColor = playerMetadata[userID]?.color;
 
-      if (!oklchColor) return;
+      if (!oklchColor) continue;
 
       // Extract the lightness, chroma, and hue components from the OKLCH color string
       const matches = oklchColor.match(
         /oklch\((\d+\.?\d*)%\s+(\d+\.?\d*)\s+(\d+\.?\d*)\)/,
       );
 
-      if (!matches) return;
+      if (!matches) continue;
 
       const [_, lightnessStr, chromaStr, hueStr] = matches;
 
-      if (!lightnessStr || !chromaStr || !hueStr) return;
+      if (!lightnessStr || !chromaStr || !hueStr) continue;
 
       const lightness = parseFloat(lightnessStr);
       const chroma = parseFloat(chromaStr);
@@ -364,8 +366,8 @@ function Scoreboard() {
       };
     }
 
-    setPlayerColorVariants(newPlayerColorVariants);
-  }, [playerMetadata, playerColorVariants]);
+    return newPlayerColorVariants;
+  }, [playerMetadata]);
 
   const currentPlayerStats = useMemo(() => {
     if (!scoreboardMetadata?.playerRoundDetails) return;
@@ -375,14 +377,15 @@ function Scoreboard() {
     ];
   }, [userID, scoreboardMetadata]);
 
-  function getDynamicMobileScoreboardTableHeight() {
-    const maxPlayers = 4;
-    const playersInRoom = Object.keys(playerMetadata).length;
-    // Calculate the decrement height based on the number of players less than the maximum
-    const height = 170 - (maxPlayers - playersInRoom) * 32;
-
-    return height;
-  }
+  const roundDetails = Object.values(
+    scoreboardMetadata?.playerRoundDetails ?? {},
+  );
+  const useSplitScoreboard = roundDetails.length > 5;
+  const desktopWidth = useSplitScoreboard
+    ? "max-w-[42rem]"
+    : ["max-w-[34rem]", "max-w-[46rem]", "max-w-[56rem]", "max-w-5xl"][
+        Math.max(0, roundDetails.length - 2)
+      ];
 
   if (viewportLabel.includes("mobile")) {
     return (
@@ -392,7 +395,7 @@ function Scoreboard() {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        <DialogContent className="w-[95%] max-w-xl rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md">
+        <DialogContent className="max-h-[95dvh] w-[95%] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md">
           <VisuallyHidden>
             <DialogTitle>
               {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
@@ -414,9 +417,7 @@ function Scoreboard() {
               </div>
 
               {/* player totals */}
-              <div
-                className={`baseVertFlex min-h-[${getDynamicMobileScoreboardTableHeight()}px] w-full gap-1`}
-              >
+              <div className="baseVertFlex w-full gap-1">
                 <div
                   style={{
                     gridTemplateColumns: "50px auto 50px",
@@ -435,19 +436,15 @@ function Scoreboard() {
                     opacity: isTransitioning ? 0 : 1,
                     transition: "opacity 0.35s linear",
                   }}
-                  className="baseVertFlex w-full gap-2"
+                  className="baseVertFlex max-h-[min(11rem,24dvh)] w-full !justify-start gap-2 overflow-y-auto"
                 >
                   <AnimatePresence mode="popLayout">
                     {sortedPlayerRoundDetails.map((player) => (
-                      <div
+                      <button
+                        type="button"
+                        aria-pressed={selectedPlayerID === player.playerID}
                         key={player.playerID}
-                        onClick={() => {
-                          if (player.playerID !== selectedPlayerID) {
-                            // only show full staggered animation for current player
-                            setStaggerCards(false);
-                          }
-                          setSelectedPlayerID(player.playerID);
-                        }}
+                        onClick={() => setSelectedPlayerID(player.playerID)}
                         style={{
                           gridTemplateColumns: "50px auto 50px",
                           order: showNewRankings
@@ -466,13 +463,15 @@ function Scoreboard() {
                           zIndex:
                             player.oldRanking !== player.newRanking ? 1 : 0,
                         }}
-                        className="relative grid w-full max-w-md cursor-pointer rounded-md transition-all"
+                        className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md transition-all"
                       >
                         <div className="baseFlex h-8 w-[50px]">
                           <div className="baseFlex h-8 w-[25px] !justify-start">
-                            {!showNewRankings && player.oldRanking === -1
-                              ? "-"
-                              : ranking[player.newRanking]}
+                            {ranking[
+                              showNewRankings
+                                ? player.newRanking
+                                : player.oldRanking
+                            ] ?? "-"}
                           </div>
                         </div>
 
@@ -493,7 +492,7 @@ function Scoreboard() {
                             />
                           </div>
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </AnimatePresence>
                 </div>
@@ -640,7 +639,6 @@ function Scoreboard() {
                         scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
                           .playerID
                       }
-                      staggerCards={staggerCards}
                     />
 
                     {/* then make widths of animated numbers static, should have 0 layout shift */}
@@ -674,13 +672,11 @@ function Scoreboard() {
                           transition={{ duration: 0.15 }}
                           className="col-start-1 row-start-1 font-semibold drop-shadow-md"
                         >
-                          {
-                            ranking[
-                              scoreboardMetadata.playerRoundDetails[
-                                selectedPlayerID
-                              ]!.newRanking
-                            ]
-                          }
+                          {formatPlace(
+                            scoreboardMetadata.playerRoundDetails[
+                              selectedPlayerID
+                            ]!.newRanking,
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -694,11 +690,11 @@ function Scoreboard() {
                           transition={{ duration: 0.15 }}
                           className="col-start-1 row-start-1 font-semibold drop-shadow-md"
                         >
-                          {ranking[
+                          {formatPlace(
                             scoreboardMetadata.playerRoundDetails[
                               selectedPlayerID
-                            ]!.oldRanking
-                          ] ?? "-"}
+                            ]!.oldRanking,
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -970,6 +966,103 @@ function Scoreboard() {
     );
   }
 
+  const winnerBanner = scoreboardMetadata && (
+    <div
+      style={{
+        opacity: showWinningPlayerMessage ? 1 : 0,
+        pointerEvents: showWinningPlayerMessage ? "auto" : "none",
+        backgroundColor:
+          playerColorVariants[
+            scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
+          ]?.baseColor ?? "black",
+      }}
+      className={`baseFlex relative gap-3 rounded-md py-2 transition-all duration-300 ${useSplitScoreboard ? "mt-auto w-full px-8 text-center" : "px-16"}`}
+    >
+      {/* left confetti cannon */}
+      <AnimatePresence>
+        {showConfettiPoppers && (
+          <motion.div
+            initial={{ opacity: 0, width: 0, scale: 0 }}
+            animate={{ opacity: 1, width: "auto", scale: 1 }}
+            exit={{ opacity: 0, width: 0, scale: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="baseFlex absolute left-3 top-5 z-[500]"
+          >
+            <Image
+              ref={leftConfettiCannonRef}
+              style={{
+                filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
+                transform: confettiPopperShrink
+                  ? "scale(0.75) rotate(225deg)"
+                  : "scale(1) rotate(225deg)",
+              }}
+              className="size-7 transition-all"
+              src={confettiPopper}
+              alt={"left celebratory confetti cannon"}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <PlayerIcon
+        avatarPath={
+          playerMetadata[
+            scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
+          ]?.avatarPath ?? "/avatars/rabbit.svg"
+        }
+        borderColor={
+          playerMetadata[
+            scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
+          ]?.color ?? "oklch(64.02% 0.171 15.38)"
+        }
+        size={"3rem"}
+      />
+      <div
+        style={{
+          color:
+            playerColorVariants[
+              scoreboardMetadata.gameWinnerID ??
+                scoreboardMetadata.roundWinnerID
+            ]?.textColor ?? "black",
+        }}
+        className={
+          useSplitScoreboard ? "min-w-0 break-words text-sm" : "text-lg"
+        }
+      >
+        {scoreboardMetadata.gameWinnerID
+          ? playerMetadata[scoreboardMetadata.gameWinnerID]?.username
+          : playerMetadata[scoreboardMetadata.roundWinnerID]?.username}
+        {` won the ${scoreboardMetadata.gameWinnerID ? "game" : "round"}!`}
+      </div>
+
+      {/* right confetti cannon */}
+      <AnimatePresence>
+        {showConfettiPoppers && (
+          <motion.div
+            initial={{ opacity: 0, width: 0, scale: 0 }}
+            animate={{ opacity: 1, width: "auto", scale: 1 }}
+            exit={{ opacity: 0, width: 0, scale: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="baseFlex absolute right-3 top-5 z-[500]"
+          >
+            <Image
+              ref={rightConfettiCannonRef}
+              style={{
+                filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
+                transform: confettiPopperShrink
+                  ? "scale(0.75) rotate(135deg)"
+                  : "scale(1) rotate(135deg)",
+              }}
+              className="size-7 transition-all"
+              src={confettiPopper}
+              alt={"right celebratory confetti cannon"}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <motion.div
       key={"tabletPlusScoreboardDialog"}
@@ -977,7 +1070,9 @@ function Scoreboard() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      <DialogContent className="h-[95%] w-[95%] rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md 2xl:w-[75%] tablet:h-auto">
+      <DialogContent
+        className={`max-h-[95dvh] w-[95%] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
+      >
         <VisuallyHidden>
           <DialogTitle>
             {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
@@ -989,289 +1084,256 @@ function Scoreboard() {
 
         {scoreboardMetadata?.playerRoundDetails && (
           <div className="baseVertFlex relative h-full gap-2 tablet:gap-6">
-            <div className="baseFlex absolute left-2 top-2 gap-2 opacity-80">
-              <div>Round {gameData.currentRound}</div>
-
-              <div className="h-4 w-[1px] rounded-md bg-lightGreen"></div>
-
-              <div>Goal: {roomConfig.pointsToWin} points</div>
-            </div>
-
-            <div className="baseFlex w-full">
+            <header className="flex w-full items-center justify-between gap-3">
               <div className="text-2xl font-semibold">Scoreboard</div>
-            </div>
+              <div className="flex items-center gap-2 whitespace-nowrap opacity-80">
+                <span>Round {gameData.currentRound}</span>
+                <span aria-hidden="true" className="h-4 w-px bg-lightGreen" />
+                <span>Goal: {roomConfig.pointsToWin}</span>
+              </div>
+            </header>
 
-            <div className="baseFlex h-full max-h-[400px] w-full gap-4">
-              {Object.values(scoreboardMetadata.playerRoundDetails).map(
-                (player) => (
-                  <motion.div
-                    key={player.playerID}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.75 }}
-                    className="baseVertFlex h-full w-full max-w-md shadow-md"
+            <div
+              className={
+                useSplitScoreboard
+                  ? "grid w-full grid-cols-[minmax(0,1fr)_18rem] gap-4"
+                  : "baseFlex h-full max-h-[400px] w-full gap-4"
+              }
+            >
+              {useSplitScoreboard && (
+                <div className="flex min-w-0 flex-col gap-3">
+                  <div
+                    className="flex flex-col gap-1"
+                    role="group"
+                    aria-label="Player scores"
                   >
-                    {/* avatar + username */}
+                    <div className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 px-2 pb-1 text-sm font-semibold">
+                      <span>
+                        <FaTrophy
+                          aria-hidden="true"
+                          className="mx-auto size-4"
+                        />
+                        <span className="sr-only">Rank</span>
+                      </span>
+                      <span>Player</span>
+                      <span className="text-right">Total</span>
+                    </div>
+                    {sortedPlayerRoundDetails.map((player) => (
+                      <button
+                        key={player.playerID}
+                        type="button"
+                        aria-pressed={selectedPlayerID === player.playerID}
+                        onClick={() => setSelectedPlayerID(player.playerID)}
+                        style={{
+                          order: showNewRankings
+                            ? player.newRanking
+                            : Math.max(0, player.oldRanking),
+                          backgroundColor:
+                            playerColorVariants[player.playerID]?.baseColor,
+                          color:
+                            playerColorVariants[player.playerID]?.textColor,
+                        }}
+                        className="grid min-h-8 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:brightness-110 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-white"
+                      >
+                        <span className="text-center">
+                          {ranking[
+                            showNewRankings
+                              ? player.newRanking
+                              : player.oldRanking
+                          ] ?? "-"}
+                        </span>
+                        <span className="truncate">
+                          {playerMetadata[player.playerID]?.username}
+                        </span>
+                        <span className="text-right tabular-nums">
+                          {animateTotalValue
+                            ? player.newScore
+                            : player.oldScore}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {winnerBanner}
+                </div>
+              )}
+              {(useSplitScoreboard
+                ? roundDetails.filter(
+                    (player) => player.playerID === selectedPlayerID,
+                  )
+                : roundDetails
+              ).map((player) => (
+                <motion.div
+                  key={player.playerID}
+                  role="group"
+                  aria-label={`${playerMetadata[player.playerID]?.username ?? "Player"} score breakdown`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: useSplitScoreboard ? 0.15 : 0.75 }}
+                  className="baseVertFlex h-full w-full min-w-0 max-w-md shadow-md"
+                >
+                  {/* avatar + username */}
+                  <div
+                    style={{
+                      backgroundColor:
+                        playerColorVariants[player.playerID]?.baseColor ??
+                        "white",
+                    }}
+                    className="baseVertFlex w-full gap-2 rounded-t-md pb-2 pt-3 font-semibold"
+                  >
+                    <PlayerIcon
+                      avatarPath={
+                        playerMetadata[player.playerID]?.avatarPath ??
+                        "/avatars/rabbit.svg"
+                      }
+                      borderColor={
+                        playerMetadata[player.playerID]?.color ??
+                        "oklch(64.02% 0.171 15.38)"
+                      }
+                      size={"3rem"}
+                    />
                     <div
                       style={{
-                        backgroundColor:
-                          playerColorVariants[player.playerID]?.baseColor ??
-                          "white",
+                        color:
+                          playerColorVariants[player.playerID]?.textColor ??
+                          "black",
                       }}
-                      className="baseVertFlex w-full gap-2 rounded-t-md pb-2 pt-3 font-semibold"
                     >
-                      <PlayerIcon
-                        avatarPath={
-                          playerMetadata[player.playerID]?.avatarPath ??
-                          "/avatars/rabbit.svg"
-                        }
-                        borderColor={
-                          playerMetadata[player.playerID]?.color ??
-                          "oklch(64.02% 0.171 15.38)"
-                        }
-                        size={"3rem"}
-                      />
-                      <div
-                        style={{
-                          color:
-                            playerColorVariants[player.playerID]?.textColor ??
-                            "black",
-                        }}
-                      >
-                        {playerMetadata[player.playerID]?.username}
-                      </div>
+                      {playerMetadata[player.playerID]?.username}
                     </div>
+                  </div>
 
-                    {/* anim. scores + cards */}
+                  {/* anim. scores + cards */}
+                  <div
+                    style={{
+                      backgroundColor:
+                        playerColorVariants[player.playerID]
+                          ?.animatedCardsBackgroundColor ?? "white",
+                      color:
+                        playerColorVariants[player.playerID]?.textColor ??
+                        "black",
+                    }}
+                    className="baseVertFlex relative z-[1] h-full w-full overflow-hidden"
+                  >
                     <div
                       style={{
                         backgroundColor:
                           playerColorVariants[player.playerID]
-                            ?.animatedCardsBackgroundColor ?? "white",
-                        color:
-                          playerColorVariants[player.playerID]?.textColor ??
-                          "black",
+                            ?.pointsBackgroundColor ?? "white",
                       }}
-                      className="baseVertFlex relative z-[1] h-full w-full overflow-hidden"
+                      className="baseVertFlex z-[3] w-full bg-black bg-opacity-30 p-2"
                     >
-                      <div
-                        style={{
-                          backgroundColor:
-                            playerColorVariants[player.playerID]
-                              ?.pointsBackgroundColor ?? "white",
-                        }}
-                        className="baseVertFlex z-[3] w-full bg-black bg-opacity-30 p-2"
-                      >
-                        <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
-                          Cards played
-                          <div className="baseFlex">
-                            <div
-                              style={{
-                                opacity: animateCardsPlayedValue ? 1 : 0,
-                              }}
-                              className="mr-1 transition-opacity"
-                            >
-                              +
-                            </div>
-                            <AnimatedNumbers
-                              value={
-                                animateCardsPlayedValue
-                                  ? player.cardsPlayed.length
-                                  : 0
-                              }
-                              padding={6}
-                              fontSize={18}
-                            />
+                      <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
+                        Cards played
+                        <div className="baseFlex">
+                          <div
+                            style={{
+                              opacity: animateCardsPlayedValue ? 1 : 0,
+                            }}
+                            className="mr-1 transition-opacity"
+                          >
+                            +
                           </div>
-                        </div>
-
-                        <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
-                          Squeak
-                          <div className="baseFlex">
-                            <div
-                              style={{
-                                opacity: animateSqueakModifierValue ? 1 : 0,
-                              }}
-                              className="mr-1 transition-opacity"
-                            >
-                              {player.squeakModifier > 0 ? "+" : ""}
-                            </div>
-                            <AnimatedNumbers
-                              value={
-                                animateSqueakModifierValue
-                                  ? player.squeakModifier
-                                  : 0
-                              }
-                              padding={6}
-                              fontSize={18}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="align-center mt-1 flex w-full justify-between px-1 text-xl font-medium 2xl:px-4">
-                          Total
                           <AnimatedNumbers
                             value={
-                              animateTotalValue
-                                ? player.newScore
-                                : player.oldScore
+                              animateCardsPlayedValue
+                                ? player.cardsPlayed.length
+                                : 0
                             }
-                            padding={4}
-                            fontSize={22}
+                            padding={6}
+                            fontSize={18}
                           />
                         </div>
                       </div>
 
-                      <AnimatedCardContainer
-                        cards={player.cardsPlayed}
-                        playerID={player.playerID}
-                      />
+                      <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
+                        Squeak
+                        <div className="baseFlex">
+                          <div
+                            style={{
+                              opacity: animateSqueakModifierValue ? 1 : 0,
+                            }}
+                            className="mr-1 transition-opacity"
+                          >
+                            {player.squeakModifier > 0 ? "+" : ""}
+                          </div>
+                          <AnimatedNumbers
+                            value={
+                              animateSqueakModifierValue
+                                ? player.squeakModifier
+                                : 0
+                            }
+                            padding={6}
+                            fontSize={18}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="align-center mt-1 flex w-full justify-between px-1 text-xl font-medium 2xl:px-4">
+                        Total
+                        <AnimatedNumbers
+                          value={
+                            animateTotalValue
+                              ? player.newScore
+                              : player.oldScore
+                          }
+                          padding={4}
+                          fontSize={22}
+                        />
+                      </div>
                     </div>
 
-                    {/* ranking */}
-                    <div
-                      style={{
-                        backgroundColor:
-                          playerColorVariants[player.playerID]?.baseColor ??
-                          "white",
-                        color:
-                          playerColorVariants[player.playerID]?.textColor ??
-                          "black",
-                      }}
-                      className="grid w-full grid-cols-1 items-center justify-items-center gap-2 rounded-b-md p-2"
-                    >
-                      <AnimatePresence mode={"wait"}>
-                        {showNewRankings && (
-                          <motion.div
-                            key={`newRanking${player.playerID}`}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15 }}
-                            className="col-start-1 row-start-1 font-semibold drop-shadow-md"
-                          >
-                            {ranking[player.newRanking]}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      <AnimatePresence mode={"wait"}>
-                        {!showNewRankings && (
-                          <motion.div
-                            key={`oldRanking${player.playerID}`}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15 }}
-                            className="col-start-1 row-start-1 font-semibold drop-shadow-md"
-                          >
-                            {ranking[player.oldRanking] ?? "-"}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  </motion.div>
-                ),
-              )}
+                    <AnimatedCardContainer
+                      cards={player.cardsPlayed}
+                      playerID={player.playerID}
+                    />
+                  </div>
+
+                  {/* ranking */}
+                  <div
+                    style={{
+                      backgroundColor:
+                        playerColorVariants[player.playerID]?.baseColor ??
+                        "white",
+                      color:
+                        playerColorVariants[player.playerID]?.textColor ??
+                        "black",
+                    }}
+                    className="grid w-full grid-cols-1 items-center justify-items-center gap-2 rounded-b-md p-2"
+                  >
+                    <AnimatePresence mode={"wait"}>
+                      {showNewRankings && (
+                        <motion.div
+                          key={`newRanking${player.playerID}`}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.15 }}
+                          className="col-start-1 row-start-1 font-semibold drop-shadow-md"
+                        >
+                          {formatPlace(player.newRanking)}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    <AnimatePresence mode={"wait"}>
+                      {!showNewRankings && (
+                        <motion.div
+                          key={`oldRanking${player.playerID}`}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.15 }}
+                          className="col-start-1 row-start-1 font-semibold drop-shadow-md"
+                        >
+                          {formatPlace(player.oldRanking)}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+              ))}
             </div>
 
-            {/* player who won banner */}
-            <div
-              style={{
-                opacity: showWinningPlayerMessage ? 1 : 0,
-                pointerEvents: showWinningPlayerMessage ? "auto" : "none",
-                backgroundColor:
-                  playerColorVariants[
-                    scoreboardMetadata.gameWinnerID ??
-                      scoreboardMetadata.roundWinnerID
-                  ]?.baseColor ?? "black",
-              }}
-              className="baseFlex relative gap-4 rounded-md px-16 py-2 transition-all duration-300"
-            >
-              {/* left confetti cannon */}
-              <AnimatePresence>
-                {showConfettiPoppers && (
-                  <motion.div
-                    initial={{ opacity: 0, width: 0, scale: 0 }}
-                    animate={{ opacity: 1, width: "auto", scale: 1 }}
-                    exit={{ opacity: 0, width: 0, scale: 0 }}
-                    transition={{ duration: 0.2, ease: "easeInOut" }}
-                    className="baseFlex absolute left-3 top-5 z-[500]"
-                  >
-                    <Image
-                      ref={leftConfettiCannonRef}
-                      style={{
-                        filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                        transform: confettiPopperShrink
-                          ? "scale(0.75) rotate(225deg)"
-                          : "scale(1) rotate(225deg)",
-                      }}
-                      className="size-7 transition-all"
-                      src={confettiPopper}
-                      alt={"left celebratory confetti cannon"}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <PlayerIcon
-                avatarPath={
-                  playerMetadata[
-                    scoreboardMetadata.gameWinnerID ??
-                      scoreboardMetadata.roundWinnerID
-                  ]?.avatarPath ?? "/avatars/rabbit.svg"
-                }
-                borderColor={
-                  playerMetadata[
-                    scoreboardMetadata.gameWinnerID ??
-                      scoreboardMetadata.roundWinnerID
-                  ]?.color ?? "oklch(64.02% 0.171 15.38)"
-                }
-                size={"3rem"}
-              />
-              <div
-                style={{
-                  color:
-                    playerColorVariants[
-                      scoreboardMetadata.gameWinnerID ??
-                        scoreboardMetadata.roundWinnerID
-                    ]?.textColor ?? "black",
-                }}
-                className="text-lg"
-              >
-                {scoreboardMetadata.gameWinnerID
-                  ? playerMetadata[scoreboardMetadata.gameWinnerID]?.username
-                  : playerMetadata[scoreboardMetadata.roundWinnerID]?.username}
-                {` won the ${
-                  scoreboardMetadata.gameWinnerID ? "game" : "round"
-                }!`}
-              </div>
-
-              {/* right confetti cannon */}
-              <AnimatePresence>
-                {showConfettiPoppers && (
-                  <motion.div
-                    initial={{ opacity: 0, width: 0, scale: 0 }}
-                    animate={{ opacity: 1, width: "auto", scale: 1 }}
-                    exit={{ opacity: 0, width: 0, scale: 0 }}
-                    transition={{ duration: 0.2, ease: "easeInOut" }}
-                    className="baseFlex absolute right-3 top-5 z-[500]"
-                  >
-                    <Image
-                      ref={rightConfettiCannonRef}
-                      style={{
-                        filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                        transform: confettiPopperShrink
-                          ? "scale(0.75) rotate(135deg)"
-                          : "scale(1) rotate(135deg)",
-                      }}
-                      className="size-7 transition-all"
-                      src={confettiPopper}
-                      alt={"right celebratory confetti cannon"}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {!useSplitScoreboard && winnerBanner}
 
             <div
               style={{

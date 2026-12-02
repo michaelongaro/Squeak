@@ -8,6 +8,7 @@ import {
 import { avatarPaths } from "../../../utils/avatarPaths";
 import { oklchToDeckHueRotations } from "../../../utils/oklchToDeckHueRotations";
 import { prisma } from "~/server/db";
+import { MAX_ROOM_PLAYERS } from "~/types/room";
 interface IJoinRoomConfig {
   code: string;
   userID: string;
@@ -46,7 +47,7 @@ export function joinRoomHandler(
         return;
       }
 
-      if (room.roomConfig.playersInRoom >= room.roomConfig.maxPlayers) {
+      if (room.roomConfig.playersInRoom >= Math.min(room.roomConfig.maxPlayers, MAX_ROOM_PLAYERS)) {
         callback?.("roomIsFull");
         return;
       }

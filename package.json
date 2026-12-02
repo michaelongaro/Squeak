@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "tsx --test tests/browser/*.test.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.39.6",
@@ -61,8 +62,10 @@
     "@typescript-eslint/parser": "^8.64.0",
     "autoprefixer": "^10.5.3",
     "babel-plugin-react-compiler": "^1.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
+    "playwright": "^1.65.1",
     "postcss": "^8.5.23",
     "prettier": "^3.9.5",
     "prettier-plugin-tailwindcss": "^0.8.1",

@@ -1,6 +1,6 @@
 import type { PlayerSocket as Socket } from "~/types/socket";
 import { type Server } from "socket.io";
-import { type IRoomConfig } from "~/types/room";
+import { isRoomCapacity, type IRoomConfig } from "~/types/room";
 import { type IRoomData } from "~/types/socket";
 import { prisma } from "~/server/db";
 
@@ -12,10 +12,30 @@ export function updateRoomConfigHandler(
   socket.on("updateRoomConfig", async (roomConfig: IRoomConfig) => {
     const room = roomData[roomConfig.code];
 
-    if (!room || !prisma) return;
-    room.roomConfig = roomConfig;
+    if (
+      !room ||
+      !prisma ||
+      !socket.rooms.has(roomConfig.code) ||
+      socket.data.playerID !== room.roomConfig.hostUserID ||
+      room.roomConfig.gameStarted
+    )
+      return;
 
-    io.in(roomConfig.code).emit("roomConfigUpdated", roomConfig);
+    if (
+      !isRoomCapacity(roomConfig.maxPlayers) ||
+      roomConfig.maxPlayers < room.roomConfig.playersInRoom
+    ) {
+      socket.emit("roomConfigUpdated", room.roomConfig);
+      return;
+    }
+
+    Object.assign(room.roomConfig, {
+      maxPlayers: roomConfig.maxPlayers,
+      pointsToWin: roomConfig.pointsToWin,
+      isPublic: roomConfig.isPublic,
+      hostUsername: roomConfig.hostUsername,
+    });
+    io.in(roomConfig.code).emit("roomConfigUpdated", room.roomConfig);
 
     await prisma.room.update({
       where: {

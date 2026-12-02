@@ -98,19 +98,43 @@ export interface ICardDropProposal {
   squeakStackStartIndex?: number;
   boardEndLocation?: { row: number; col: number };
   squeakStackEndIndex?: number;
-  gameData: IGameMetadata;
   playerID: string;
   roomCode: string;
 }
 
-export interface IDrawFromSqueakDeck {
-  roomCode: string;
+export interface IGameCardUpdate {
+  currentRound: number;
+  playerID: string;
+  piles: Partial<Pick<IPlayerCards, "hand" | "deck" | "squeakDeck">>;
+  squeakStacks?: Record<number, ICard[]>;
+}
+
+export interface IDecksRotated {
+  currentRound: number;
+  decks: Record<string, ICard[]>;
+}
+
+export interface ICardDropAccepted extends IGameCardUpdate {
+  card: ICard;
+  cardsInInitialPile: number;
+  cardsInTargetPile: number;
+  boardEndLocation?: { row: number; col: number };
+  startingCardMetadata: {
+    originSqueakStackIdx?: number;
+    destinationSqueakStackIdx?: number;
+    lengthOfStartStack: number;
+    lengthOfTargetStack?: number;
+    indexWithinStartStack?: number;
+  };
+  squeakEndCoords?: { offsetHeight: number };
+  endID: string;
+}
+
+export interface IDrawFromSqueakDeck extends IGameCardUpdate {
   indexToDrawTo: number;
   cardsInInitialPile: number;
   cardsInTargetPile: number;
-  playerID: string;
   newCard?: ICard;
-  gameData: IGameMetadata;
 }
 
 export interface IBoardPileCleared {
@@ -119,13 +143,10 @@ export interface IBoardPileCleared {
   col: number;
 }
 
-export interface IDrawFromDeck {
+export interface IDrawFromDeck extends IGameCardUpdate {
   cardBeingAnimated: ICard | null;
   cardsInInitialPile: number;
   cardsInTargetPile: number;
-  playerID: string;
-  roomCode: string;
-  gameData: IGameMetadata;
 }
 
 export interface IRoundOver {
@@ -158,10 +179,15 @@ export interface IMoveBackToLobby {
 export interface IPlayerHasLeftRoom {
   roomConfig: IRoomConfig;
   players: IRoomPlayersMetadata;
-  gameData: IGameMetadata;
+  playerIDsThatLeftMidgame: string[];
   newHostID: string;
   playerWhoLeftID: string;
   playerWasKicked: boolean;
+}
+
+export interface IPlayerHasRejoinedRoom {
+  roomConfig: IRoomConfig;
+  playerIDsThatLeftMidgame: string[];
 }
 
 export interface IRejoinData {

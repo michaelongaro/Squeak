@@ -4,7 +4,11 @@ import cardPlacementIsValid from "../../../utils/cardPlacementIsValid";
 
 import { type Server } from "socket.io";
 import { type ICard } from "../../../utils/generateDeckAndSqueakCards";
-import { type IMiscRoomData, type IGameData } from "~/types/socket";
+import {
+  type IMiscRoomData,
+  type ICardDropAccepted,
+  type IGameData,
+} from "~/types/socket";
 import { drawFromSqueakDeck } from "./drawFromSqueakDeck";
 import { cardsMatch } from "./cardsMatch";
 
@@ -48,7 +52,6 @@ export function squeakToBoard({
   if (cell === undefined) return;
 
   if (!cardsMatch(startSqueakStackLocation.at(-1), card)) {
-    io.in(roomCode).emit("cardDropDenied", { playerID, card });
     return false;
   }
 
@@ -99,15 +102,16 @@ export function squeakToBoard({
       },
       endID: `cell${row}${col}`,
       boardEndLocation,
-      gameData: gameData[roomCode],
-    });
+      currentRound: gameData[roomCode]!.currentRound,
+      piles: {},
+      squeakStacks: { [squeakStackStartIndex]: startSqueakStackLocation },
+    } satisfies ICardDropAccepted);
 
     if (card.value === "K") {
       scheduleBoardPileClear(io, gameData, roomCode, boardEndLocation);
     }
     return true;
   } else {
-    io.in(roomCode).emit("cardDropDenied", { playerID, card });
     return false;
   }
 }

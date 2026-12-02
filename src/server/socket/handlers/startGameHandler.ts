@@ -89,76 +89,26 @@ export function startGameHandler(
       const currentRoomPlayers = roomData[roomCode]?.players;
       if (!currentRoomPlayers) return;
 
-      scheduleRoundTask(
-        gameData,
-        roomCode,
-        () => {
-          for (const [index, playerID] of Object.keys(
-            currentRoomPlayers,
-          ).entries()) {
-            scheduleRoundTask(
-              gameData,
-              roomCode,
-              () => {
-                drawInitialSqueakStackCardFromDeck({
-                  indexToDrawTo: 0,
-                  playerID,
-                  roomCode,
-                  gameData,
-                  io,
-                });
-              },
-              1500 + index * 400,
-            );
-
-            scheduleRoundTask(
-              gameData,
-              roomCode,
-              () => {
-                drawInitialSqueakStackCardFromDeck({
-                  indexToDrawTo: 1,
-                  playerID,
-                  roomCode,
-                  gameData,
-                  io,
-                });
-              },
-              2000 + index * 400,
-            );
-
-            scheduleRoundTask(
-              gameData,
-              roomCode,
-              () => {
-                drawInitialSqueakStackCardFromDeck({
-                  indexToDrawTo: 2,
-                  playerID,
-                  roomCode,
-                  gameData,
-                  io,
-                });
-              },
-              2500 + index * 400,
-            );
-
-            scheduleRoundTask(
-              gameData,
-              roomCode,
-              () => {
-                drawInitialSqueakStackCardFromDeck({
-                  indexToDrawTo: 3,
-                  playerID,
-                  roomCode,
-                  gameData,
-                  io,
-                });
-              },
-              3000 + index * 400,
-            );
-          }
-        },
-        firstRound ? 1500 : 0,
-      ); // allows for page to be fully* loaded when first navigating to play screen
+      const playerIDs = Object.keys(currentRoomPlayers);
+      const dealStagger = playerIDs.length > 5 ? 100 : 400;
+      const navigationDelay = firstRound ? 1500 : 0;
+      playerIDs.forEach((playerID, seatIndex) => {
+        for (let stack = 0; stack < 4; stack++) {
+          scheduleRoundTask(
+            gameData,
+            roomCode,
+            () =>
+              drawInitialSqueakStackCardFromDeck({
+                indexToDrawTo: stack,
+                playerID,
+                roomCode,
+                gameData,
+                io,
+              }),
+            navigationDelay + 1500 + stack * 500 + seatIndex * dealStagger,
+          );
+        }
+      });
 
       const miscRoomDataObj = miscRoomData[roomCode];
 

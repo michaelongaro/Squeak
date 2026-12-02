@@ -4,6 +4,7 @@ import {
   type IGameMetadata,
   type IGameData,
   type IRejoinData,
+  type IPlayerHasRejoinedRoom,
   type IRoomData,
   type IMiscRoomData,
 } from "~/types/socket";
@@ -37,7 +38,8 @@ export function rejoinRoomHandler(
       if (!players[userID]?.botDifficulty) socket.data.playerID = userID;
       void socket.join(code);
 
-      if (game?.playerIDsThatLeftMidgame?.includes(userID)) {
+      const restoredSeat = game?.playerIDsThatLeftMidgame.includes(userID);
+      if (game && restoredSeat) {
         game.playerIDsThatLeftMidgame = game.playerIDsThatLeftMidgame.filter(
           (id) => id !== userID,
         );
@@ -45,15 +47,10 @@ export function rejoinRoomHandler(
         room.roomConfig.playersInRoom++;
         room.roomConfig.playerIDsInRoom.push(userID);
 
-        await prisma.room.update({
-          where: {
-            code,
-          },
-          data: {
-            playersInRoom: room.roomConfig.playersInRoom,
-            playerIDsInRoom: Object.keys(room.players),
-          },
-        });
+        io.in(code).emit("playerHasRejoinedRoom", {
+          roomConfig: room.roomConfig,
+          playerIDsThatLeftMidgame: game.playerIDsThatLeftMidgame,
+        } satisfies IPlayerHasRejoinedRoom);
       }
 
       const rejoinData: IRejoinData = {
@@ -64,9 +61,19 @@ export function rejoinRoomHandler(
         scoreboardMetadata: miscRoomDataObj.scoreboardMetadata,
       };
 
-      io.in(code).emit("rejoinData", rejoinData);
+      socket.emit("rejoinData", rejoinData);
 
       callback?.(room.roomConfig.gameStarted ? "gameStarted" : undefined);
+
+      if (restoredSeat) {
+        await prisma.room.update({
+          where: { code },
+          data: {
+            playersInRoom: room.roomConfig.playersInRoom,
+            playerIDsInRoom: Object.keys(room.players),
+          },
+        });
+      }
     },
   );
 }

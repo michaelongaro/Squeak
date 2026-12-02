@@ -46,7 +46,7 @@ function StaticCard({
           cardBackVariant,
         }).src
       }
-      alt={`${value}${suit} card`}
+      alt={showCardBack ? "Back of card" : `${value}${suit} card`}
       draggable="false"
     />
   );

@@ -1,34 +1,56 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useRoomContext } from "../context/RoomContext";
-import { type IGameMetadata } from "~/types/socket";
+import type { IDecksRotated, IGameMetadata } from "~/types/socket";
+import {
+  applyAnimatedGameUpdate,
+  sequenceGameUpdate,
+} from "~/utils/animatedGameUpdate";
 
 function useRotatePlayerDecks() {
   const { setGameData, setDecksAreBeingRotated } = useRoomContext();
 
-  const [dataFromBackend, setDataFromBackend] = useState<IGameMetadata | null>(
-    null,
-  );
-
   useEffect(() => {
-    socket.on("decksWereRotated", setDataFromBackend);
+    const timers = new Set<ReturnType<typeof setTimeout>>();
 
-    return () => {
-      socket.off("decksWereRotated", setDataFromBackend);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (dataFromBackend !== null) {
-      setDataFromBackend(null);
-
+    function receiveRotation(data: IDecksRotated | IGameMetadata) {
+      const { sequence } = sequenceGameUpdate(data);
+      const decks =
+        "decks" in data
+          ? data.decks
+          : Object.fromEntries(
+              Object.entries(data.players).map(([id, player]) => [
+                id,
+                player.deck,
+              ]),
+            );
       setDecksAreBeingRotated(true);
-
-      setTimeout(() => {
-        setGameData(dataFromBackend);
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        setGameData((current) => {
+          let next = current;
+          for (const [playerID, deck] of Object.entries(decks)) {
+            next = applyAnimatedGameUpdate(next, {
+              sequence,
+              data: {
+                currentRound: data.currentRound,
+                playerID,
+                piles: { deck, hand: [] },
+              },
+            });
+          }
+          return next;
+        });
       }, 1000);
+      timers.add(timer);
     }
-  }, [dataFromBackend, setGameData, setDecksAreBeingRotated]);
+
+    socket.on("decksWereRotated", receiveRotation);
+    return () => {
+      socket.off("decksWereRotated", receiveRotation);
+      timers.forEach((timer) => clearTimeout(timer));
+    };
+  }, [setDecksAreBeingRotated, setGameData]);
 }
 
 export default useRotatePlayerDecks;

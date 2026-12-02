@@ -3,7 +3,6 @@ import { type Server } from "socket.io";
 import {
   type IPlayerHasLeftRoom,
   type IGameData,
-  type IGameMetadata,
   type IRoomData,
   type IMiscRoomData,
 } from "~/types/socket";
@@ -145,7 +144,7 @@ export async function leaveRoom({
   const emitData: IPlayerHasLeftRoom = {
     roomConfig: room.roomConfig,
     players: room.players,
-    gameData: game ?? ({} as IGameMetadata),
+    playerIDsThatLeftMidgame,
     playerWhoLeftID: playerID,
     newHostID,
     playerWasKicked,

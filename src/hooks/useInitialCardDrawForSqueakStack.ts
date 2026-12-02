@@ -5,7 +5,7 @@ import { type IDrawFromSqueakDeck } from "~/types/socket";
 import { type IMoveCard } from "../components/Play/Card";
 import {
   applyAnimatedGameUpdate,
-  sequenceGameUpdate,
+  sequenceCardPacket,
   type GameUpdate,
 } from "../utils/animatedGameUpdate";
 
@@ -69,10 +69,7 @@ function useInitialCardDrawForSqueakStack({
         rotate: false,
         callbackFunction: () => {
           setGameData((current) =>
-            applyAnimatedGameUpdate(current, update, {
-              piles: ["deck"],
-              squeakStacks: [indexToDrawTo],
-            }),
+            applyAnimatedGameUpdate(current, update),
           );
         },
       });
@@ -88,7 +85,7 @@ function useInitialCardDrawForSqueakStack({
         data.newCard?.suit === suit &&
         data.newCard?.value === value
       ) {
-        animateDraw(sequenceGameUpdate(data));
+        animateDraw(sequenceCardPacket("initialCardDrawnForSqueakStack", data));
       }
     }
 

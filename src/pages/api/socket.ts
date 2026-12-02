@@ -55,7 +55,7 @@ export default function SocketHandler(
 
   const onConnection = (socket: Socket) => {
     // pregame/room handlers
-    gracefulReconnectHandler(io, socket, roomData, gameData);
+    gracefulReconnectHandler(io, socket, roomData, gameData, miscRoomData);
 
     createRoomHandler(io, socket, roomData, miscRoomData);
 

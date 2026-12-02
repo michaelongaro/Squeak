@@ -653,7 +653,7 @@ function JoinRoom() {
                       style={{
                         gridTemplateRows: "auto",
                       }}
-                      className={`grid grid-cols-2 !items-start !justify-start sm:flex sm:!flex-row`}
+                      className={`grid grid-cols-2 !items-start !justify-start sm:grid-cols-4`}
                     >
                       <AnimatePresence mode={"popLayout"}>
                         {Object.keys(playerMetadata)?.map((playerID) => (

@@ -4,6 +4,7 @@ import {
   type IRoomData,
   type IMiscRoomData,
   type IGameData,
+  type IDecksRotated,
 } from "~/types/socket";
 import { generateAndEmitScoreboard } from "./roundOverHandler";
 import { type ICard } from "~/utils/generateDeckAndSqueakCards";
@@ -145,18 +146,19 @@ function voteReceived({
 
         if (!players) return;
 
-        Object.keys(players).map((playerID) => {
-          const player = players[playerID];
-
-          if (!player) return;
-
+        const decks: IDecksRotated["decks"] = {};
+        for (const [playerID, player] of Object.entries(players)) {
           // merge all cards in hand back into deck + clear hand
           player.deck.unshift(...player.hand.reverse());
           player.hand = [];
 
           player.deck = rotateDeckByOneCard(player.deck);
-        });
-        io.in(roomCode).emit("decksWereRotated", gameData[roomCode]);
+          decks[playerID] = player.deck;
+        }
+        io.in(roomCode).emit("decksWereRotated", {
+          currentRound: game.currentRound,
+          decks,
+        } satisfies IDecksRotated);
       } else if (miscRoomDataObj.voteType === "endRound") {
         generateAndEmitScoreboard({
           io,

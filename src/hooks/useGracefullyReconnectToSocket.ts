@@ -1,14 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { acceptGameSnapshot } from "../utils/animatedGameUpdate";
 import { useRoomContext } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
 import type { IRoomConfig } from "~/types/room";
-import type { IGameMetadata, IRoomPlayersMetadata } from "~/types/socket";
+import type {
+  IGameMetadata,
+  IRoomPlayersMetadata,
+  IScoreboardMetadata,
+} from "~/types/socket";
 
 interface ICurrentRoomMetadata {
   roomConfig: IRoomConfig;
   playerMetadata: IRoomPlayersMetadata;
   gameData: IGameMetadata;
+  scoreboardMetadata: IScoreboardMetadata | null;
 }
 
 function useGracefullyReconnectToSocket() {
@@ -20,10 +26,9 @@ function useGracefullyReconnectToSocket() {
     setRoomConfig,
     setPlayerMetadata,
     setGameData,
+    setScoreboardMetadata,
+    setShowScoreboard,
   } = useRoomContext();
-
-  const [dataFromBackend, setDataFromBackend] =
-    useState<ICurrentRoomMetadata | null>(null);
 
   // by their nature, websocket connections close and reopen
   // on their own accord, so we need to listen for the "connect" event
@@ -57,7 +62,12 @@ function useGracefullyReconnectToSocket() {
 
   useEffect(() => {
     function handleCurrentRoomMetadata(data: ICurrentRoomMetadata) {
-      setDataFromBackend(data);
+      setRoomConfig(data.roomConfig);
+      setPlayerMetadata(data.playerMetadata);
+      setGameData(acceptGameSnapshot(data.gameData));
+      const scoreboard = data.scoreboardMetadata ?? null;
+      setScoreboardMetadata(scoreboard);
+      setShowScoreboard(scoreboard !== null);
     }
 
     socket.on("currentRoomMetadata", handleCurrentRoomMetadata);
@@ -65,22 +75,12 @@ function useGracefullyReconnectToSocket() {
     return () => {
       socket.off("currentRoomMetadata", handleCurrentRoomMetadata);
     };
-  }, []);
-
-  useEffect(() => {
-    if (dataFromBackend !== null) {
-      setDataFromBackend(null);
-
-      setRoomConfig(dataFromBackend.roomConfig);
-      setPlayerMetadata(dataFromBackend.playerMetadata);
-      setGameData(dataFromBackend.gameData);
-    }
   }, [
     setRoomConfig,
     setPlayerMetadata,
     setGameData,
-    dataFromBackend,
-    setDataFromBackend,
+    setScoreboardMetadata,
+    setShowScoreboard,
   ]);
 }
 

@@ -28,8 +28,10 @@ import generateDeckAndSqueakCards, {
 } from "../src/utils/generateDeckAndSqueakCards";
 import { calculateCardsPlayedDuringRound } from "../src/utils/calculateCardsPlayedDuringRound";
 import {
+  acceptGameSnapshot,
   applyAnimatedGameUpdate,
   applyBoardCellUpdate,
+  sequenceCardPacket,
   sequenceGameUpdate,
 } from "../src/utils/animatedGameUpdate";
 
@@ -400,29 +402,25 @@ void test("a remote play leaves cards in flight until their own animations finis
   player.squeakHand[1] = [three];
   current.players.remote = { ...player, hand: [ace] };
 
-  const server = structuredClone(current);
-  server.players.player!.deck = [];
-  server.players.player!.hand = [two];
   const draw = sequenceGameUpdate({
     playerID: "player",
-    gameData: structuredClone(server),
+    currentRound: 1,
+    piles: { deck: [], hand: [two] },
   });
-
-  server.players.remote!.hand = [];
-  server.board[0]![0] = ace;
-  const play = sequenceGameUpdate({ playerID: "remote", gameData: server });
-  const afterPlay = applyAnimatedGameUpdate(current, play, {
-    piles: ["hand"],
+  const play = sequenceGameUpdate({
+    playerID: "remote",
+    currentRound: 1,
+    piles: { hand: [] },
     boardEndLocation: { row: 0, col: 0 },
+    card: ace,
   });
+  const afterPlay = applyAnimatedGameUpdate(current, play);
   assert.strictEqual(afterPlay.players.player, player);
   assert.strictEqual(afterPlay.board[1], current.board[1]);
   assert.deepEqual(afterPlay.players.remote!.hand, []);
   assert.deepEqual(afterPlay.board[0]![0], ace);
 
-  const afterDraw = applyAnimatedGameUpdate(afterPlay, draw, {
-    piles: ["deck", "hand"],
-  });
+  const afterDraw = applyAnimatedGameUpdate(afterPlay, draw);
   assert.deepEqual(afterDraw.players.player!.hand, [two]);
   assert.deepEqual(afterDraw.players.player!.deck, []);
   assert.strictEqual(afterDraw.players.player!.squeakHand, player.squeakHand);
@@ -437,21 +435,21 @@ void test("a delayed move cannot undo a newer clear or refill", () => {
   player.squeakHand[0] = [king];
   player.squeakDeck = [two];
 
-  const server = structuredClone(current);
-  server.players.player!.squeakHand[0] = [];
-  server.board[0]![0] = king;
   const play = sequenceGameUpdate({
     playerID: "player",
-    gameData: structuredClone(server),
+    currentRound: 1,
+    piles: {},
+    squeakStacks: { 0: [] },
+    boardEndLocation: { row: 0, col: 0 },
+    card: king,
   });
-
-  server.players.player!.squeakHand[0] = [two];
-  server.players.player!.squeakDeck = [];
-  const refill = sequenceGameUpdate({ playerID: "player", gameData: server });
-  const afterRefill = applyAnimatedGameUpdate(current, refill, {
-    piles: ["squeakDeck"],
-    squeakStacks: [0],
+  const refill = sequenceGameUpdate({
+    playerID: "player",
+    currentRound: 1,
+    piles: { squeakDeck: [] },
+    squeakStacks: { 0: [two] },
   });
+  const afterRefill = applyAnimatedGameUpdate(current, refill);
   assert.strictEqual(afterRefill.board, current.board);
   assert.strictEqual(
     afterRefill.players.player!.squeakHand[1],
@@ -468,12 +466,53 @@ void test("a delayed move cannot undo a newer clear or refill", () => {
     null,
   );
   assert.strictEqual(
-    applyAnimatedGameUpdate(afterClear, play, {
-      squeakStacks: [0],
-      boardEndLocation: location,
-    }),
+    applyAnimatedGameUpdate(afterClear, play),
     afterClear,
   );
+});
+
+void test("a reconnect snapshot supersedes animations already in flight", () => {
+  const { gameData } = fixture();
+  const current = gameData.TEST!;
+  const move = sequenceGameUpdate({
+    playerID: "player",
+    currentRound: 1,
+    piles: {},
+    boardEndLocation: { row: 0, col: 0 },
+    card: ace,
+  });
+  const snapshot = acceptGameSnapshot(current);
+  assert.strictEqual(applyAnimatedGameUpdate(snapshot, move), snapshot);
+
+  const next = sequenceGameUpdate(move.data);
+  assert.deepEqual(applyAnimatedGameUpdate(snapshot, next).board[0]![0], ace);
+});
+
+void test("a card packet has one revision for the animation and its fallback", () => {
+  const { gameData } = fixture();
+  const game = gameData.TEST!;
+  const packet = { playerID: "player", currentRound: 1, piles: { deck: [], hand: [ace] } };
+  const animation = sequenceCardPacket("playerDrawnFromDeck", packet);
+  const fallback = sequenceCardPacket("playerDrawnFromDeck", packet);
+  assert.equal(animation.sequence, fallback.sequence);
+  const afterAnimation = applyAnimatedGameUpdate(game, animation);
+  assert.strictEqual(applyAnimatedGameUpdate(afterAnimation, fallback), afterAnimation);
+});
+
+void test("a legacy move decodes only its source and destination piles", () => {
+  const { gameData, player } = fixture();
+  const game = gameData.TEST!;
+  player.hand = [two];
+  player.squeakHand[0] = [ace];
+  const wire = {
+    playerID: "player",
+    gameData: structuredClone(game),
+    startingCardMetadata: { destinationSqueakStackIdx: 0, lengthOfStartStack: 1 },
+  };
+  const update = sequenceCardPacket("cardDropApproved", wire as unknown as Parameters<typeof sequenceCardPacket>[1]);
+  assert.deepEqual(update.data.piles, { hand: [two] });
+  assert.deepEqual(update.data.squeakStacks, { 0: [ace] });
+  assert.equal(update.data.currentRound, 1);
 });
 
 void test("delayed game work is ignored after deletion, replacement, or reset", (t) => {

@@ -138,7 +138,7 @@ function GeneralLayout({ children }: GeneralLayout) {
           <meta
             name="description"
             content="Welcome to Squeak! A fun, fast-paced multiplayer rendition of solitaire.
-                   Games can be played with 2-5 players, lasting around 20 minutes."
+                   Games can be played with 2–8 players, lasting around 20 minutes."
           />
 
           {/* PWA related */}
@@ -157,7 +157,7 @@ function GeneralLayout({ children }: GeneralLayout) {
           <meta
             property="og:description"
             content="Welcome to Squeak! A fun, fast-paced multiplayer rendition of solitaire.
-                   Games can be played with 2-5 players, lasting around 20 minutes."
+                   Games can be played with 2–8 players, lasting around 20 minutes."
           />
           <meta property="og:type" content="website" />
           <meta

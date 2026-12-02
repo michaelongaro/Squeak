@@ -38,7 +38,11 @@ import { avatarPaths } from "~/utils/avatarPaths";
 import { oklchToDeckHueRotations } from "~/utils/oklchToDeckHueRotations";
 import { cardBackVariants } from "~/utils/playerMetadataDefaults";
 import TutorialDialog from "~/components/dialogs/TutorialDialog";
-import type { IRoomConfig } from "~/types/room";
+import {
+  MAX_ROOM_PLAYERS,
+  MIN_ROOM_PLAYERS,
+  type IRoomConfig,
+} from "~/types/room";
 
 const obscenityMatcher = new RegExpMatcher({
   ...englishDataset.build(),
@@ -553,21 +557,41 @@ function CreateRoom() {
               </Button>
             </div>
 
-            <Label>Players:</Label>
-            <Radio
-              values={[2, 3, 4, 5]}
-              disabledIndicies={[0, 1, 2, 3].slice(
-                0,
-                Math.max(0, Object.keys(playerMetadata).length - 2),
-              )}
-              currentValueIndex={[2, 3, 4, 5, 6].indexOf(roomConfig.maxPlayers)}
-              onClickFunctions={[
-                () => updateRoomConfig("maxPlayers", 2),
-                () => updateRoomConfig("maxPlayers", 3),
-                () => updateRoomConfig("maxPlayers", 4),
-                () => updateRoomConfig("maxPlayers", 5),
-              ]}
-            />
+            <Label htmlFor="lobby-player-limit">Players:</Label>
+            <div className="baseFlex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label="Decrease player limit"
+                disabled={
+                  roomConfig.maxPlayers <= Math.max(MIN_ROOM_PLAYERS, roomConfig.playersInRoom)
+                }
+                onClick={() =>
+                  updateRoomConfig("maxPlayers", roomConfig.maxPlayers - 1)
+                }
+                className="size-12"
+              >
+                -1
+              </Button>
+              <output
+                id="lobby-player-limit"
+                className="w-7 text-center tabular-nums"
+              >
+                {roomConfig.maxPlayers}
+              </output>
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label="Increase player limit"
+                disabled={roomConfig.maxPlayers >= MAX_ROOM_PLAYERS}
+                onClick={() =>
+                  updateRoomConfig("maxPlayers", roomConfig.maxPlayers + 1)
+                }
+                className="size-12"
+              >
+                +1
+              </Button>
+            </div>
 
             <Label>Room visibility:</Label>
             <Radio
@@ -643,7 +667,7 @@ function CreateRoom() {
 
         {connectedToRoom ? (
           <div className="baseVertFlex gap-8 pt-4 text-lightGreen">
-            <fieldset className="w-[350px] rounded-md border-2 border-white p-4 sm:min-w-max">
+            <fieldset className="w-[350px] rounded-md border-2 border-white p-4 sm:w-auto sm:max-w-full">
               <legend className="baseFlex h-7 gap-4 px-2 sm:px-4">
                 <div className="baseFlex gap-2 text-lg">
                   <FaUsers size={"1.25rem"} className="ml-1" />
@@ -676,7 +700,7 @@ function CreateRoom() {
                   style={{
                     gridTemplateRows: "auto",
                   }}
-                  className={`grid w-full grid-cols-2 !items-start !justify-start overflow-hidden sm:flex sm:!flex-row sm:p-4 sm:pb-0`}
+                  className="grid w-full grid-cols-2 items-start gap-y-8 sm:grid-cols-4 sm:p-4 sm:pb-0"
                 >
                   <AnimatePresence mode="popLayout">
                     {Object.keys(playerMetadata)?.map((playerID) => (

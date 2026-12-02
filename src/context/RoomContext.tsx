@@ -18,6 +18,7 @@ import { type IScoreboardMetadata } from "~/types/socket";
 import { useUserIDContext } from "./UserIDContext";
 import { api } from "~/utils/api";
 import useGetViewportLabel from "~/hooks/useGetViewportLabel";
+import useCardUpdateFallback from "~/hooks/useCardUpdateFallback";
 import { sanitizeLocalStorage } from "~/utils/sanitizeLocalStorage";
 import {
   DEFAULT_COLOR,
@@ -256,6 +257,7 @@ export function RoomProvider(props: { children: React.ReactNode }) {
 
   // safe, because we are only ever accessing/mutating gameData when it is defined
   const [gameData, setGameData] = useState<IGameMetadata>({} as IGameMetadata);
+  useCardUpdateFallback(setGameData);
 
   const [resetPlayerStateUponPageLoad, setResetPlayerStateUponPageLoad] =
     useState<boolean>(false);

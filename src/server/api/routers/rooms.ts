@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MIN_ROOM_PLAYERS, MAX_ROOM_PLAYERS } from "~/types/room";
 import { createTRPCRouter, publicProcedure } from "../trpc";
 
 export const roomsRouter = createTRPCRouter({
@@ -6,7 +7,7 @@ export const roomsRouter = createTRPCRouter({
     .input(
       z.object({
         pointsToWin: z.number(),
-        maxPlayers: z.number(),
+        maxPlayers: z.number().int().min(MIN_ROOM_PLAYERS).max(MAX_ROOM_PLAYERS),
         playersInRoom: z.number(),
         isPublic: z.boolean(),
         code: z.string(),
@@ -87,7 +88,7 @@ export const roomsRouter = createTRPCRouter({
     .input(
       z.object({
         pointsToWin: z.number(),
-        maxPlayers: z.number(),
+        maxPlayers: z.number().int().min(MIN_ROOM_PLAYERS).max(MAX_ROOM_PLAYERS),
         playersInRoom: z.number(),
         isPublic: z.boolean(),
         code: z.string(),

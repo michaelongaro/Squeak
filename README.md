@@ -13,11 +13,12 @@ Visit the site and play for free: [Squeak](https://playsqueak.com/).
 
 Squeak is a recreation of the card game popularly known as ["Nerts"](https://en.wikipedia.org/wiki/Nerts) made with the [T3 Stack](https://create.t3.gg/). This project relies heavily on [Socket.io](https://socket.io/) to handle all transmission of realtime game and friend logic. Authentication is handled by [Clerk](https://clerk.com/). The Postgres database and server are both hosted on [Railway](https://railway.app/).
 
-Games can be played with 2-5 players and last roughly 20-40 minutes, depending on how many rounds there are. Sometime in the future I plan on creating native iOS and Android apps utilizing React Native with Expo.
+Games can be played with 2–8 players and last roughly 20-40 minutes, depending on how many rounds there are. Sometime in the future I plan on creating native iOS and Android apps utilizing React Native with Expo.
 
 ## Development checks
 
 - `npm test` runs regression tests for card moves, round timers, voting, room membership, scoring, and API guards. Database calls are mocked; tests do not use the project database.
+- `npm run test:browser` runs Chromium against the game components and a local Socket.IO test room. Run `npx playwright install chromium` once to install the browser.
 - `npm run typecheck` generates Next.js route types and checks TypeScript.
 - `npm run lint` runs ESLint directly (Next.js 16 removed `next lint`).
 - `npm run build` generates the Prisma client and creates a production build with type checking enabled.

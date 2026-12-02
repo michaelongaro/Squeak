@@ -5,7 +5,7 @@ import {
   type IRoomData,
   type IRoomPlayer,
 } from "~/types/socket";
-import { type IRoomConfig } from "~/types/room";
+import { isRoomCapacity, type IRoomConfig } from "~/types/room";
 import { prisma } from "~/server/db";
 import { recordAnalytics } from "~/server/analytics";
 
@@ -18,6 +18,13 @@ export function createRoomHandler(
   socket.on(
     "createRoom",
     async (roomConfig: IRoomConfig, playerMetadata: IRoomPlayer) => {
+      if (!isRoomCapacity(roomConfig.maxPlayers)) return;
+      roomConfig = {
+        ...roomConfig,
+        playersInRoom: 1,
+        playerIDsInRoom: [roomConfig.hostUserID],
+        gameStarted: false,
+      };
       if (!playerMetadata.cardBackVariant) {
         playerMetadata.cardBackVariant = "Standard";
       }

@@ -6,7 +6,7 @@ import { type IMoveCard } from "../components/Play/Card";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
   applyAnimatedGameUpdate,
-  sequenceGameUpdate,
+  sequenceCardPacket,
   type GameUpdate,
 } from "../utils/animatedGameUpdate";
 
@@ -103,9 +103,7 @@ function useCardDrawFromDeck({
           }
 
           setGameData((current) =>
-            applyAnimatedGameUpdate(current, update, {
-              piles: ["deck", "hand"],
-            }),
+            applyAnimatedGameUpdate(current, update),
           );
         },
       });
@@ -121,7 +119,7 @@ function useCardDrawFromDeck({
         data.cardBeingAnimated?.value === value &&
         data.cardBeingAnimated?.suit === suit
       ) {
-        animateDraw(sequenceGameUpdate(data));
+        animateDraw(sequenceCardPacket("playerDrawnFromDeck", data));
       }
     };
     socket.on("playerDrawnFromDeck", handleEvent);

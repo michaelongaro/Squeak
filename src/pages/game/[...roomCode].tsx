@@ -12,9 +12,10 @@ import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomContext } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
+import OffscreenPlayerMoves from "~/components/Play/OffscreenPlayerMoves";
 import OtherPlayerIcons from "~/components/Play/OtherPlayerIcons";
 import classes from "~/components/Play/Play.module.css";
-import useBoardPileClear from "../../hooks/useBoardPileClear";
+import useSharedBoardUpdates from "../../hooks/useSharedBoardUpdates";
 import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
 import { type Room } from "~/generated/browser";
 import { useRouter } from "next/router";
@@ -36,6 +37,7 @@ import {
   TbAntennaBars5,
 } from "react-icons/tb";
 import useRotatePlayerDecks from "~/hooks/useRotatePlayerDecks";
+import { VISIBLE_OPPONENT_SEATS } from "~/types/room";
 
 function Play() {
   const { isLoaded } = useAuth();
@@ -104,7 +106,7 @@ function Play() {
   useResetDeckFromCardDraw();
   useRotatePlayerDecks();
   useScoreboardData();
-  useBoardPileClear();
+  useSharedBoardUpdates();
 
   const dynamicallyHandleInitializationFlow = useCallback(() => {
     // player was a part of the room already, rejoining.
@@ -216,34 +218,31 @@ function Play() {
     };
   }, [setShowScoreboard]);
 
-  const boardContainerClass = useMemo(() => {
-    const playersThatLeftMidgame = gameData?.playerIDsThatLeftMidgame
-      ? gameData.playerIDsThatLeftMidgame.length
-      : 0;
-
-    return roomConfig.playersInRoom + playersThatLeftMidgame === 5
-      ? classes.fivePlayers
-      : classes.fourPlayers;
-  }, [roomConfig.playersInRoom, gameData.playerIDsThatLeftMidgame]);
-
-  const playerClassNames = useMemo(() => {
-    const playersThatLeftMidgame = gameData?.playerIDsThatLeftMidgame
-      ? gameData.playerIDsThatLeftMidgame.length
-      : 0;
-
-    return roomConfig.playersInRoom + playersThatLeftMidgame === 5
-      ? [
-          classes.topPlayerCard1,
-          classes.leftPlayerCards,
-          classes.rightPlayerCards,
-          classes.topPlayerCard2,
-        ]
-      : [
-          classes.topPlayerCards,
-          classes.leftPlayerCards,
-          classes.rightPlayerCards,
-        ];
-  }, [roomConfig.playersInRoom, gameData.playerIDsThatLeftMidgame]);
+  const otherPlayerIDs = useMemo(
+    () =>
+      Object.keys(gameData.players ?? {}).filter((playerID) => playerID !== userID),
+    [gameData.players, userID],
+  );
+  const visiblePlayerIDs = useMemo(
+    () => otherPlayerIDs.slice(0, VISIBLE_OPPONENT_SEATS),
+    [otherPlayerIDs],
+  );
+  const offscreenPlayerIDs = useMemo(
+    () => otherPlayerIDs.slice(VISIBLE_OPPONENT_SEATS),
+    [otherPlayerIDs],
+  );
+  const useFivePlayerLayout = visiblePlayerIDs.length === VISIBLE_OPPONENT_SEATS;
+  const boardContainerClass = useFivePlayerLayout
+    ? classes.fivePlayers
+    : classes.fourPlayers;
+  const playerClassNames = useFivePlayerLayout
+    ? [
+        classes.topPlayerCard1,
+        classes.leftPlayerCards,
+        classes.rightPlayerCards,
+        classes.topPlayerCard2,
+      ]
+    : [classes.topPlayerCards, classes.leftPlayerCards, classes.rightPlayerCards];
 
   if (
     showRoomNotFoundDialog ||
@@ -292,12 +291,18 @@ function Play() {
         {viewportLabel !== "desktop" ? (
           <div className={`${classes.boardContainer} ${boardContainerClass}`}>
             <Board />
-            <OtherPlayersCardContainers orderedClassNames={playerClassNames} />
+            <OtherPlayersCardContainers
+              orderedClassNames={playerClassNames}
+              otherPlayerIDs={visiblePlayerIDs}
+            />
           </div>
         ) : (
           <>
             <Board />
-            <OtherPlayersCardContainers orderedClassNames={playerClassNames} />
+            <OtherPlayersCardContainers
+              orderedClassNames={playerClassNames}
+              otherPlayerIDs={visiblePlayerIDs}
+            />
           </>
         )}
 
@@ -338,8 +343,15 @@ function Play() {
             </Tooltip>
           </TooltipProvider>
 
-          <OtherPlayerIcons />
+          <OtherPlayerIcons otherPlayerIDs={visiblePlayerIDs} />
         </>
+      )}
+
+      {offscreenPlayerIDs.length > 0 && (
+        <OffscreenPlayerMoves
+          key={gameData.currentRound}
+          playerIDs={offscreenPlayerIDs}
+        />
       )}
 
       <AnimatePresence mode={"wait"}>

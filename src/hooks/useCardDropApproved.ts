@@ -1,35 +1,13 @@
 import { useEffect, useEffectEvent } from "react";
 import { socket } from "~/lib/socket";
 import { useRoomContext } from "../context/RoomContext";
-import { type ICardDropProposal } from "~/types/socket";
+import { type ICardDropAccepted } from "~/types/socket";
 import { type IMoveCard } from "../components/Play/Card";
 import {
   applyAnimatedGameUpdate,
-  sequenceGameUpdate,
+  sequenceCardPacket,
   type GameUpdate,
 } from "../utils/animatedGameUpdate";
-
-interface ICardDropAccepted extends Pick<
-  ICardDropProposal,
-  | "card"
-  | "playerID"
-  | "gameData"
-  | "cardsInInitialPile"
-  | "cardsInTargetPile"
-  | "boardEndLocation"
-> {
-  startingCardMetadata: {
-    originSqueakStackIdx?: number; // if undefined -> origin is hand
-    destinationSqueakStackIdx?: number; // if undefined -> destination is board
-    lengthOfStartStack: number; // will just be 1 for a single card
-    lengthOfTargetStack: number;
-    indexWithinStartStack: number;
-  };
-  squeakEndCoords?: {
-    offsetHeight: number;
-  };
-  endID: string; // have this here or on main interface?
-}
 
 interface IUseCardDropApproved {
   value?: string;
@@ -86,11 +64,7 @@ function useCardDropApproved({
     ].filter((index) => index !== undefined);
     const commitDrop = () => {
       setGameData((current) =>
-        applyAnimatedGameUpdate(current, update, {
-          piles: originSqueakStackIdx === undefined ? ["hand"] : [],
-          squeakStacks,
-          boardEndLocation,
-        }),
+        applyAnimatedGameUpdate(current, update),
       );
     };
 
@@ -145,9 +119,9 @@ function useCardDropApproved({
             destinationSqueakStackIdx !== undefined
               ? {
                   length: lengthOfStartStack,
-                  lengthOfTargetStack,
+                  lengthOfTargetStack: lengthOfTargetStack ?? 0,
                   squeakStackIdx: originSqueakStackIdx,
-                  indexWithinStartStack,
+                  indexWithinStartStack: indexWithinStartStack ?? 0,
                 }
               : undefined,
         },
@@ -263,7 +237,7 @@ function useCardDropApproved({
         data.card?.value === value &&
         data.card?.suit === suit
       ) {
-        animateDrop(sequenceGameUpdate(data));
+        animateDrop(sequenceCardPacket("cardDropApproved", data));
       }
     };
     socket.on("cardDropApproved", handleEvent);

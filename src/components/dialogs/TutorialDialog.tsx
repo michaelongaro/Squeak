@@ -70,7 +70,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
                   Nerts
                   <HiOutlineExternalLink className="mt-[2px] size-[15px] lg:mt-0 lg:size-4" />
                 </a>
-                . Games can be played with 2-5 players, where each player starts
+                . Games can be played with 2–8 players, where each player starts
                 with a regular deck of cards. After shuffling, each player
                 places 13 cards in their &quot;Squeak deck&quot;, with an
                 additional four cards from their deck face up beside it. These

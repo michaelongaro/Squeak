@@ -31,6 +31,10 @@ const { castVoteHandler } =
   await import("../src/server/socket/handlers/castVoteHandler");
 const { joinRoomHandler } =
   await import("../src/server/socket/handlers/joinRoomHandler");
+const { updateRoomConfigHandler } =
+  await import("../src/server/socket/handlers/updateRoomConfigHandler");
+const { proposedCardDropHandler } =
+  await import("../src/server/socket/handlers/proposedCardDropHandler");
 const { leaveRoom } =
   await import("../src/server/socket/handlers/leaveRoomHandler");
 const { rejoinRoomHandler } =
@@ -115,17 +119,19 @@ function fixture() {
   } as unknown as Server;
   function socket(playerID: string) {
     const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    const received: string[] = [];
     const value = {
       data: { playerID },
       rooms: new Set(["TEST"]),
       join: () => undefined,
       leave: () => undefined,
-      emit: () => undefined,
+      emit: (event: string) => received.push(event),
       on: (event: string, callback: (...args: unknown[]) => unknown) =>
         handlers.set(event, callback),
     } as unknown as PlayerSocket;
     return {
       value,
+      received,
       send: (event: string, ...args: unknown[]) =>
         handlers.get(event)!(...args),
     };
@@ -237,6 +243,65 @@ void test("repeated joins do not consume another slot and started games reject n
   assert.equal(f.roomData.TEST!.players.new, undefined);
 });
 
+void test("an eight-seat room fills, rejects a ninth seat, and deals to all eight", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(prisma.room, "update", async () => ({}));
+  const f = fixture();
+  const room = f.roomData.TEST!;
+  room.roomConfig.gameStarted = false;
+  const host = f.socket("a");
+  updateRoomConfigHandler(f.io, host.value, f.roomData);
+  await host.send("updateRoomConfig", { ...room.roomConfig, maxPlayers: 8 });
+  for (const playerID of ["c", "d", "e", "f", "g", "h"]) {
+    const player = f.socket(playerID);
+    joinRoomHandler(f.io, player.value, f.roomData);
+    await player.send("joinRoom", {
+      code: "TEST",
+      userID: playerID,
+      playerMetadata: { ...room.players.a },
+    });
+  }
+  assert.equal(room.roomConfig.playersInRoom, 8);
+  await host.send("updateRoomConfig", { ...room.roomConfig, maxPlayers: 7 });
+  await host.send("updateRoomConfig", { ...room.roomConfig, maxPlayers: 9 });
+  assert.equal(room.roomConfig.maxPlayers, 8);
+
+  const ninth = f.socket("i");
+  joinRoomHandler(f.io, ninth.value, f.roomData);
+  let response: unknown;
+  await ninth.send(
+    "joinRoom",
+    { code: "TEST", userID: "i", playerMetadata: { ...room.players.a } },
+    (value: unknown) => { response = value; },
+  );
+  assert.equal(response, "roomIsFull");
+
+  startGameHandler(f.io, host.value, f.roomData, f.gameData, f.miscRoomData);
+  await host.send("startGame", { roomCode: "TEST", firstRound: true });
+  t.mock.timers.tick(5200);
+  const game = f.gameData.TEST!;
+  assert.equal(Object.keys(game.players).length, 8);
+  for (const player of Object.values(game.players)) {
+    assert.equal(player.deck.length, 35);
+    assert.deepEqual(player.squeakHand.map((stack) => stack.length), [1, 1, 1, 1]);
+  }
+});
+
+void test("a rejected drop is returned only to the proposing socket", () => {
+  const f = fixture();
+  const player = f.socket("a");
+  proposedCardDropHandler(f.io, player.value, f.gameData, f.miscRoomData);
+  player.send("proposedCardDrop", {
+    roomCode: "TEST",
+    playerID: "a",
+    handStart: true,
+    boardEndLocation: { row: 0, col: 0 },
+    card: { value: "A", suit: "H" },
+  });
+  assert.deepEqual(player.received, ["cardDropDenied"]);
+  assert.deepEqual(f.events, []);
+});
+
 void test("leaving twice midgame decrements room occupancy only once", async (t) => {
   t.mock.method(prisma.room, "update", async () => ({}));
   const f = fixture();
@@ -266,6 +331,8 @@ void test("a midgame rejoin persists restored occupancy and is idempotent", asyn
   await a.send("rejoinRoom", { code: "TEST", userID: "a" });
   await a.send("rejoinRoom", { code: "TEST", userID: "a" });
   assert.equal(update.mock.callCount(), 1);
+  assert.deepEqual(f.events, ["playerHasRejoinedRoom"]);
+  assert.deepEqual(a.received, ["rejoinData", "rejoinData"]);
   assert.equal(f.roomData.TEST!.roomConfig.playersInRoom, 2);
   assert.deepEqual(f.gameData.TEST!.playerIDsThatLeftMidgame, []);
 });

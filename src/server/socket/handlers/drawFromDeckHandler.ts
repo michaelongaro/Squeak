@@ -1,6 +1,11 @@
 import type { PlayerSocket as Socket } from "~/types/socket";
 import { type Server } from "socket.io";
-import { type IGameData, type IMiscRoomData } from "~/types/socket";
+import {
+  type IDrawFromDeck,
+  type IGameCardUpdate,
+  type IGameData,
+  type IMiscRoomData,
+} from "~/types/socket";
 import { type ICard } from "~/utils/generateDeckAndSqueakCards";
 
 interface IDrawFromDeckBackendVersion {
@@ -59,8 +64,9 @@ export function drawFromDeck({
 
     io.in(roomCode).emit("resetDeckFromCardDraw", {
       playerID,
-      gameData: gameData[roomCode],
-    });
+      currentRound: gameData[roomCode]!.currentRound,
+      piles: { deck: playerCards.deck, hand: playerCards.hand },
+    } satisfies IGameCardUpdate);
     return;
   }
 
@@ -104,6 +110,7 @@ export function drawFromDeck({
     playerID,
     cardsInInitialPile: deck.length,
     cardsInTargetPile: hand.length,
-    gameData: gameData[roomCode],
-  });
+    currentRound: gameData[roomCode]!.currentRound,
+    piles: { deck: playerCards.deck, hand: playerCards.hand },
+  } satisfies IDrawFromDeck);
 }

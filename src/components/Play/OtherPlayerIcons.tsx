@@ -1,5 +1,4 @@
 import { useState, useLayoutEffect, useRef, useMemo, useCallback } from "react";
-import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomContext } from "../../context/RoomContext";
 import PlayerIcon from "../playerIcons/PlayerIcon";
 import { AnimatePresence, motion } from "framer-motion";
@@ -7,9 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 // This component was previously rerendering/reinitalizing the resize event listener on every render
 // so below is (maybe an overkill?) conservative implementation
 
-function OtherPlayerIcons() {
-  const userID = useUserIDContext();
-
+function OtherPlayerIcons({ otherPlayerIDs }: { otherPlayerIDs: string[] }) {
   const { gameData, playerMetadata, viewportLabel } = useRoomContext();
 
   const firstTopPlayerIconRef = useRef<HTMLDivElement>(null);
@@ -28,12 +25,6 @@ function OtherPlayerIcons() {
     { top: "-9999px", left: "-9999px" },
     { top: "-9999px", left: "-9999px" },
   ]);
-
-  const otherPlayerIDs = useMemo(
-    () =>
-      Object.keys(gameData.players).filter((playerID) => playerID !== userID),
-    [gameData.players, userID],
-  );
 
   const playerIDsShowingSqueakButton = useMemo(() => {
     const result: { [playerID: string]: boolean } = {};

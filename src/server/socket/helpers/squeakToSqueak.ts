@@ -1,7 +1,7 @@
 import { scheduleRoundTask } from "./scheduleRoundTask";
 import { type Server } from "socket.io";
 import { type ICard } from "../../../utils/generateDeckAndSqueakCards";
-import { type IGameData } from "~/types/socket";
+import { type ICardDropAccepted, type IGameData } from "~/types/socket";
 import { drawFromSqueakDeck } from "./drawFromSqueakDeck";
 import cardPlacementIsValid from "~/utils/cardPlacementIsValid";
 
@@ -56,7 +56,6 @@ export function squeakToSqueak({
       false,
     )
   ) {
-    io.in(roomCode).emit("cardDropDenied", { playerID, card });
     return false;
   }
 
@@ -112,6 +111,12 @@ export function squeakToSqueak({
         indexWithinTargetSqueakStack * (20 - targetSqueakStackLength),
     },
     endID: `${playerID}squeakStack${squeakStackEndIndex}0`,
-    gameData: gameData[roomCode],
-  });
+    currentRound: gameData[roomCode]!.currentRound,
+    piles: {},
+    squeakStacks: {
+      [squeakStackStartIndex]: startSqueakStack,
+      [squeakStackEndIndex]: player.squeakHand[squeakStackEndIndex]!,
+    },
+  } satisfies ICardDropAccepted);
+  return true;
 }

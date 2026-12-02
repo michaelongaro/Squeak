@@ -1,5 +1,5 @@
 import { type Server } from "socket.io";
-import { type IGameData } from "~/types/socket";
+import { type IDrawFromSqueakDeck, type IGameData } from "~/types/socket";
 
 interface IInitDrawFromSqueakDeck {
   roomCode: string;
@@ -35,7 +35,9 @@ export function drawFromSqueakDeck({
       cardsInTargetPile: 0,
       indexToDrawTo,
       newCard: card,
-      gameData: gameData[roomCode],
-    });
+      currentRound: gameData[roomCode]!.currentRound,
+      piles: { squeakDeck: player.squeakDeck },
+      squeakStacks: { [indexToDrawTo]: target },
+    } satisfies IDrawFromSqueakDeck);
   }
 }

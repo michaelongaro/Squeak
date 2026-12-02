@@ -205,11 +205,17 @@ function Card({
     }: IMoveCard) => {
       if (!cardRef.current || !imageRef.current) return;
 
+      const returningToOrigin = newPosition.x === 0 && newPosition.y === 0;
+      const source = returningToOrigin ? null : document.getElementById(startID);
+      if (!returningToOrigin && !source) return;
+
       const playContainer = cardRef.current.closest("#playContainer");
       let start: number | undefined;
       let done = false;
+      let flipTimer: ReturnType<typeof setTimeout> | undefined;
 
       function animationEndHandler() {
+        clearTimeout(flipTimer);
         if (playContainer && !playContainer.isConnected) return;
 
         const squeakStackContainerIndex =
@@ -281,6 +287,7 @@ function Card({
         }
 
         callbackFunction?.();
+        if (flip) setForceShowCardFront(false);
 
         if (origin === "deck") {
           setCardOffsetPosition({
@@ -401,7 +408,7 @@ function Card({
         setHoldingASqueakCard(false);
       }
 
-      if (newPosition.x === 0 && newPosition.y === 0) {
+      if (returningToOrigin) {
         if (hoveredCell) {
           setProposedCardBoxShadow({
             id: `cell${hoveredCell[0]}${hoveredCell[1]}`,
@@ -432,13 +439,8 @@ function Card({
             };
           });
         }
-      } else {
-        const currentCard = document.getElementById(startID);
-
-        if (!currentCard) return;
-
-        const { x: currentX, y: currentY } =
-          currentCard.getBoundingClientRect();
+      } else if (source) {
+        const { x: currentX, y: currentY } = source.getBoundingClientRect();
 
         const { x: endXCoordinate, y: endYCoordinate } =
           adjustCoordinatesByRotation(
@@ -493,7 +495,7 @@ function Card({
         imageRef.current.style.transform =
           currentImageTransform + " rotateY(90deg)";
 
-        setTimeout(() => {
+        flipTimer = setTimeout(() => {
           if (!imageRef.current) return;
 
           setForceShowCardFront(true);

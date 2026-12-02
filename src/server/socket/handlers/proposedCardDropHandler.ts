@@ -38,8 +38,9 @@ export function proposedCardDropHandler(
     )
       return;
 
+    let accepted: boolean | undefined;
     if (handStart && boardEndLocation) {
-      handToBoard({
+      accepted = handToBoard({
         gameData,
         miscRoomData,
         card,
@@ -49,7 +50,7 @@ export function proposedCardDropHandler(
         io,
       });
     } else if (handStart && squeakStackEndIndex != null) {
-      handToSqueak({
+      accepted = handToSqueak({
         gameData,
         card,
         squeakStackEndIndex,
@@ -58,7 +59,7 @@ export function proposedCardDropHandler(
         io,
       });
     } else if (squeakStackStartIndex != null && boardEndLocation) {
-      squeakToBoard({
+      accepted = squeakToBoard({
         gameData,
         miscRoomData,
         card,
@@ -69,7 +70,7 @@ export function proposedCardDropHandler(
         io,
       });
     } else if (squeakStackStartIndex != null && squeakStackEndIndex != null) {
-      squeakToSqueak({
+      accepted = squeakToSqueak({
         gameData,
         card,
         squeakStackStartIndex,
@@ -79,6 +80,8 @@ export function proposedCardDropHandler(
         io,
       });
     }
+
+    if (!accepted) socket.emit("cardDropDenied", { playerID, card });
   }
 
   socket.on("proposedCardDrop", proposedCardDrop);

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomContext } from "../../context/RoomContext";
 import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
 import Card from "./Card";
@@ -12,6 +11,7 @@ import StaticCard from "~/components/Play/StaticCard";
 
 interface IOtherPlayersCardContainers {
   orderedClassNames: (string | undefined)[];
+  otherPlayerIDs: string[];
 }
 
 const internalOrderedGridClassNames = [
@@ -32,9 +32,8 @@ const rotationOrder = [180, 90, 270, 180];
 
 function OtherPlayersCardContainers({
   orderedClassNames,
+  otherPlayerIDs,
 }: IOtherPlayersCardContainers) {
-  const userID = useUserIDContext();
-
   const {
     playerMetadata,
     gameData,
@@ -47,10 +46,6 @@ function OtherPlayersCardContainers({
     otherPlayerIDsDrawingFromDeck,
   } = useRoomContext();
 
-  const otherPlayerIDs = Object.keys(gameData.players).filter(
-    (playerID) => playerID !== userID,
-  );
-
   const [topOffsetsFromBoard, setTopOffsetsFromBoard] = useState([
     -9999, -9999, -9999, -9999,
   ]); // making sure that the inital render doesn't for a brief moment show
@@ -59,11 +54,7 @@ function OtherPlayersCardContainers({
   useEffect(() => {
     function updateOffsets() {
       const boardElement = document.getElementById("board");
-      if (!boardElement) {
-        // recursively call function again until boardElement is rendered
-        updateOffsets();
-        return;
-      }
+      if (!boardElement) return;
 
       const { top, left } = boardElement.getBoundingClientRect();
       setTopOffsetsFromBoard([top + 10, left + 10, left + 10, top + 10]);

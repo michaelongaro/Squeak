@@ -3,7 +3,11 @@ import cardPlacementIsValid from "../../../utils/cardPlacementIsValid";
 
 import { type Server } from "socket.io";
 import { type ICard } from "../../../utils/generateDeckAndSqueakCards";
-import { type IMiscRoomData, type IGameData } from "~/types/socket";
+import {
+  type IMiscRoomData,
+  type ICardDropAccepted,
+  type IGameData,
+} from "~/types/socket";
 import { cardsMatch } from "./cardsMatch";
 
 interface IDeckToBoard {
@@ -43,7 +47,6 @@ export function handToBoard({
   if (cell === undefined) return;
 
   if (!cardsMatch(player.hand.at(-1), card)) {
-    io.in(roomCode).emit("cardDropDenied", { playerID, card });
     return false;
   }
 
@@ -76,9 +79,9 @@ export function handToBoard({
       },
       endID: `cell${row}${col}`,
       boardEndLocation,
-      gameData: gameData[roomCode],
-      updatedPlayerCards: player,
-    });
+      currentRound: gameData[roomCode]!.currentRound,
+      piles: { hand: player.hand },
+    } satisfies ICardDropAccepted);
 
     if (card.value === "K") {
       scheduleBoardPileClear(io, gameData, roomCode, boardEndLocation);
@@ -86,7 +89,6 @@ export function handToBoard({
 
     return true;
   } else {
-    io.in(roomCode).emit("cardDropDenied", { playerID, card });
     return false;
   }
 }
