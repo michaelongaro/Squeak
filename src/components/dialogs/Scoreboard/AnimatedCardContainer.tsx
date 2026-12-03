@@ -27,7 +27,7 @@ function AnimatedCardContainer({
       id={`scoreboardAnimatedCardContainer${playerID}`}
       data-round-card
       style={{ perspective: "450px", transformStyle: "preserve-3d" }}
-      className="relative z-[2] h-[115px] w-full tablet:h-[165px]"
+      className="relative z-[2] min-h-[115px] w-full tablet:h-[165px]"
     >
       {cards.map((card, index) => {
         const offset = (cards.length - 1) / 2 - index;

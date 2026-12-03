@@ -1671,6 +1671,90 @@ void test(
   },
 );
 
+void test("scoreboard panes align on mobile and card counts fit in the horizontal layout", async () => {
+  const table = await openTable(5, { width: 390, height: 760 });
+  try {
+    const { page, roomCode } = table;
+    const snapshot = sendSnapshot(roomCode);
+    const cardsPlayed = createDeck().slice(0, 12);
+    const playerRoundDetails = Object.fromEntries(
+      Object.keys(snapshot.players).map((playerID, index) => [
+        playerID,
+        {
+          playerID,
+          cardsPlayed,
+          oldScore: 30 - index,
+          newScore: 42 - index,
+          squeakModifier: 0,
+          oldRanking: index + 1,
+          newRanking: index + 1,
+        },
+      ]),
+    );
+    tableClients.get(roomCode)!.emit("fixtureScoreboard", {
+      gameWinnerID: null,
+      roundWinnerID: "host",
+      playerRoundDetails,
+    } satisfies IScoreboardMetadata);
+
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("Score breakdown", { exact: true }).waitFor();
+    const hostCards = dialog.locator("#scoreboardAnimatedCardContainerhost");
+    const mobileFontSize = await page.addStyleTag({
+      content: "html { font-size: 20px; }",
+    });
+    const edges = await hostCards.evaluate((cards) => {
+      const animation = cards.getBoundingClientRect();
+      const scores = cards.previousElementSibling!.getBoundingClientRect();
+      return {
+        top: scores.top - animation.top,
+        bottom: scores.bottom - animation.bottom,
+      };
+    });
+    assert.ok(
+      Math.abs(edges.top) < 1 && Math.abs(edges.bottom) < 1,
+      "The score panel should share the animation's top and bottom edges",
+    );
+    await mobileFontSize.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+
+    const hostBreakdown = dialog.getByRole("group", {
+      name: "host score breakdown",
+    });
+    for (const width of [1024, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await hostBreakdown.waitFor();
+      const plus = hostBreakdown.getByText("+", { exact: true });
+      await page.waitForFunction(
+        (element) => getComputedStyle(element).opacity === "1",
+        await plus.elementHandle(),
+      );
+      const counts = dialog.getByText("Cards played");
+      assert.equal(await counts.count(), 5);
+      for (const count of await counts.all()) {
+        const { lines, fits } = await count.evaluate((element) => {
+          const text = document.createRange();
+          text.selectNode(element.firstChild!);
+          const row = element.getBoundingClientRect();
+          const number = element.lastElementChild!.getBoundingClientRect();
+          return {
+            lines: text.getClientRects().length,
+            fits:
+              text.getBoundingClientRect().right <= number.left &&
+              number.right <=
+                row.right - parseFloat(getComputedStyle(element).paddingRight) + 1,
+          };
+        });
+        assert.equal(lines, 1, `Cards played should fit at ${width}px`);
+        assert.ok(fits, `The card count should fit at ${width}px`);
+      }
+    }
+  } finally {
+    await table.close();
+  }
+});
+
 for (const [device, viewport] of [
   ["mobile", { width: 390, height: 760 }],
   ["desktop", { width: 1600, height: 900 }],

@@ -423,7 +423,7 @@ function Scoreboard({
   };
   const desktopWidth = useSplitScoreboard
     ? "max-w-[42rem]"
-    : ["max-w-[34rem]", "max-w-[46rem]", "max-w-[56rem]", "max-w-5xl"][
+    : ["max-w-[34rem]", "max-w-[46rem]", "max-w-[56rem]", "max-w-[70rem]"][
         Math.max(0, rankedPlayers.length - 2)
       ];
 
@@ -536,13 +536,13 @@ function Scoreboard({
                 </motion.div>
               </div>
 
-              <div className="baseFlex h-full max-h-72 w-full max-w-md">
+              <div className="w-full max-w-md">
                 <div
                   key={
                     scoreboardMetadata.playerRoundDetails[selectedPlayerID]
                       ?.playerID
                   }
-                  className="baseVertFlex h-full w-full"
+                  className="baseVertFlex w-full"
                 >
                   {/* avatar + username */}
                   <div
@@ -581,7 +581,7 @@ function Scoreboard({
                           ]!.playerID
                         ]?.textColor ?? "black",
                     }}
-                    className="baseFlex relative z-[1] h-full w-full overflow-hidden"
+                    className="relative z-[1] flex w-full overflow-hidden"
                   >
                     <div
                       style={{
@@ -592,9 +592,9 @@ function Scoreboard({
                             ]!.playerID
                           ]?.pointsBackgroundColor ?? "white",
                       }}
-                      className="baseVertFlex z-[3] min-h-[115px] w-full gap-2 bg-black bg-opacity-30 p-2"
+                      className="baseVertFlex z-[3] w-full gap-2 bg-black bg-opacity-30 p-2"
                     >
-                      <div className="align-center flex w-full justify-between gap-4 text-nowrap px-3 text-sm leading-5">
+                      <div className="flex w-full items-center justify-between gap-4 px-3 text-sm leading-5 whitespace-nowrap">
                         Cards played
                         <div className="baseFlex w-10 !justify-end">
                           <div
@@ -1128,7 +1128,7 @@ function Scoreboard({
               className={
                 useSplitScoreboard
                   ? "grid w-full grid-cols-[minmax(0,1fr)_18rem] gap-4"
-                  : "baseFlex h-full max-h-[400px] w-full gap-4"
+                  : "baseFlex h-full max-h-[400px] w-full gap-2 xl:gap-4"
               }
             >
               {useSplitScoreboard && (
@@ -1252,11 +1252,11 @@ function Scoreboard({
                           playerColorVariants[player.playerID]
                             ?.pointsBackgroundColor ?? "white",
                       }}
-                      className="baseVertFlex z-[3] w-full bg-black bg-opacity-30 p-2"
+                      className="baseVertFlex z-[3] w-full bg-black bg-opacity-30 p-2 xl:px-3 2xl:px-5"
                     >
-                      <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
+                      <div className="flex w-full items-center justify-between gap-1 text-lg leading-6 whitespace-nowrap">
                         Cards played
-                        <div className="baseFlex">
+                        <div className="baseFlex shrink-0">
                           <div
                             style={{
                               opacity: animateCardsPlayedValue ? 1 : 0,
@@ -1277,7 +1277,7 @@ function Scoreboard({
                         </div>
                       </div>
 
-                      <div className="flex w-full items-center justify-between gap-1 px-1 text-sm leading-6 whitespace-nowrap 2xl:pr-4">
+                      <div className="flex w-full items-center justify-between gap-1 text-sm leading-6 whitespace-nowrap">
                         <span>{squeakModifierLabel(player.squeakModifier)}</span>
                         <div className="baseFlex">
                           <div
@@ -1300,7 +1300,7 @@ function Scoreboard({
                         </div>
                       </div>
 
-                      <div className="align-center mt-1 flex w-full justify-between px-1 text-xl font-medium 2xl:px-4">
+                      <div className="mt-1 flex w-full items-center justify-between text-xl font-medium">
                         Total
                         <AnimatedNumbers
                           value={
