@@ -7,22 +7,22 @@ function usePostSignUpRegistration() {
   const { isSignedIn } = useAuth();
   const ctx = api.useUtils();
 
-  const { data: isUserRegistered, isLoading: isLoadingQuery } =
+  const { data: isUserRegistered, isPending: isRegistrationPending } =
     api.users.isUserRegistered.useQuery(user?.id ?? "", {
       enabled: Boolean(user?.id && isSignedIn),
     });
 
   const { mutate: addNewUser } = api.users.create.useMutation({
     onSuccess: () => {
-      ctx.users.getUserByID.invalidate();
+      void ctx.users.getUserByID.invalidate();
     },
   });
 
   useEffect(() => {
-    if (isLoadingQuery || !isSignedIn || isUserRegistered || !user) return;
+    if (isRegistrationPending || !isSignedIn || isUserRegistered || !user) return;
 
     addNewUser(user.id);
-  }, [isLoadingQuery, isSignedIn, isUserRegistered, user, addNewUser]);
+  }, [isRegistrationPending, isSignedIn, isUserRegistered, user, addNewUser]);
 
   return null;
 }

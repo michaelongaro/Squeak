@@ -85,17 +85,18 @@ function App({ Component, pageProps }: ComponentWithPageLayout) {
     <ClerkProvider
       publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
       appearance={{
+        options: { showOptionalFields: true },
         variables: {
           colorPrimary: "rgb(0, 92, 0)",
-          colorInputBackground: "#f5f5f4",
-          colorTextSecondary: "rgb(0, 41, 0)",
+          colorInput: "#f5f5f4",
+          colorMutedForeground: "rgb(0, 41, 0)",
           fontFamily: "'Montserrat', sans-serif",
           borderRadius: "0.375rem",
           colorDanger: "rgb(220, 38, 38)",
           colorSuccess: "rgb(0, 92, 0)",
-          colorInputText: "rgb(0, 71, 0)",
+          colorInputForeground: "rgb(0, 71, 0)",
           colorBackground: "#f5f5f4",
-          colorText: "rgb(0, 71, 0)",
+          colorForeground: "rgb(0, 71, 0)",
         },
       }}
       {...pageProps}

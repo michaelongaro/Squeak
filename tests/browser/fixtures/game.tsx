@@ -7,7 +7,21 @@ import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContai
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
 import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
-import { Dialog } from "~/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "~/components/ui/dialog";
 import classes from "~/components/Play/Play.module.css";
 import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
@@ -24,13 +38,36 @@ import type {
 } from "~/types/socket";
 import { acceptGameSnapshot } from "~/utils/animatedGameUpdate";
 
-const roomCode = new URLSearchParams(location.search).get("room")!;
+const params = new URLSearchParams(location.search);
+const roomCode = params.get("room")!;
 localStorage.setItem("squeak-userID", "host");
 
 interface FixtureSnapshot {
   gameData: IGameMetadata;
   roomConfig: IRoomConfig;
   players: IRoomPlayersMetadata;
+}
+
+function DialogFixture() {
+  return (
+    <>
+      <Dialog>
+        <DialogTrigger>Open dialog</DialogTrigger>
+        <DialogContent className="max-w-sm">
+          <DialogTitle>Dialog</DialogTitle>
+          <DialogDescription>Dialog content</DialogDescription>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog>
+        <AlertDialogTrigger>Open alert dialog</AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogTitle>Alert dialog</AlertDialogTitle>
+          <AlertDialogDescription>Alert dialog content</AlertDialogDescription>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 }
 
 function GameFixture() {
@@ -188,9 +225,13 @@ function GameFixture() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <UserIDProvider>
-    <RoomProvider>
-      <GameFixture />
-    </RoomProvider>
-  </UserIDProvider>,
+  params.has("dialogs") ? (
+    <DialogFixture />
+  ) : (
+    <UserIDProvider>
+      <RoomProvider>
+        <GameFixture />
+      </RoomProvider>
+    </UserIDProvider>
+  ),
 );

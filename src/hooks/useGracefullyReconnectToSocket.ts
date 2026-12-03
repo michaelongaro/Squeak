@@ -55,6 +55,7 @@ function useGracefullyReconnectToSocket() {
 
     function handleRedirectToHomepage(userIDBeingRedirected: string) {
       if (userID === userIDBeingRedirected) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload to clear stale room state after a failed reconnect.
         window.location.href = "/";
       }
     }

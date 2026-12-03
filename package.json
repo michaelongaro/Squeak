@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
   "scripts": {
     "build": "prisma generate && next build",
     "dev": "next dev",
@@ -17,84 +20,82 @@
     "test:browser": "tsx --test tests/browser/*.test.ts"
   },
   "dependencies": {
-    "@clerk/nextjs": "^6.39.6",
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@clerk/nextjs": "^7.10.12",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@t3-oss/env-nextjs": "^0.13.11",
-    "@tanstack/react-query": "^4.44.0",
-    "@trpc/client": "^10.45.4",
-    "@trpc/next": "^10.45.4",
-    "@trpc/react-query": "^10.45.4",
-    "@trpc/server": "^10.45.4",
+    "@tanstack/react-query": "^5.108.4",
+    "@trpc/client": "^11.36.0",
+    "@trpc/next": "^11.36.0",
+    "@trpc/react-query": "^11.36.0",
+    "@trpc/server": "^11.36.0",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "crypto-random-string": "^5.0.0",
+    "crypto-random-string": "^6.0.0",
+    "dotenv": "^18.0.10",
     "embla-carousel-react": "^8.6.0",
-    "framer-motion": "^12.42.2",
-    "lucide-react": "^0.577.0",
-    "next": "^16.4.6",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.86.0",
+    "next": "^16.5.0",
     "next-progress": "^2.3.1",
     "obscenity": "^0.4.6",
-    "radix-ui": "^1.6.2",
-    "react": "^19.2.7",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
     "react-countup": "^6.5.3",
-    "react-dom": "^19.2.7",
-    "react-hot-toast": "^2.6.0",
+    "react-dom": "^19.3.1",
+    "react-hot-toast": "^2.6.1",
     "react-icons": "^5.7.0",
     "react-range": "^1.10.0",
-    "sharp": "^0.35.5",
-    "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3",
-    "superjson": "^2.2.6",
-    "tailwind-merge": "^2.6.1",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "superjson": "^2.2.7",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.25.76",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/eslint": "^9.6.1",
-    "@types/node": "^24.13.3",
-    "@types/prettier": "^2.7.3",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@typescript-eslint/eslint-plugin": "^8.64.0",
-    "@typescript-eslint/parser": "^8.64.0",
-    "autoprefixer": "^10.5.3",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.6",
-    "playwright": "^1.65.1",
-    "postcss": "^8.5.23",
-    "prettier": "^3.9.5",
+    "eslint-config-next": "^16.5.0",
+    "playwright": "^1.65.2",
+    "postcss": "^8.5.34",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "prisma": "^7.8.0",
-    "tailwindcss": "^3.4.19",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.64.0"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
   },
   "ct3aMetadata": {
     "initVersion": "6.11.6"
   },
-  "optionalDependencies": {
-    "bufferutil": "^4.1.0",
-    "utf-8-validate": "^6.0.6"
-  },
   "allowScripts": {
-    "bufferutil@4.1.0": true,
-    "prisma@7.8.0": true,
-    "unrs-resolver@1.12.2": true,
-    "utf-8-validate@6.0.6": true,
-    "@clerk/shared@3.47.8": true,
-    "@prisma/engines@7.8.0": true,
-    "sharp@0.34.5": true
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true
   },
   "overrides": {
-    "eslint-plugin-react-hooks": {
-      "zod-validation-error": "^4.0.2"
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    },
+    "standardwebhooks": {
+      "@stablelib/ed25519": "^2.1.1"
     }
   }
 }

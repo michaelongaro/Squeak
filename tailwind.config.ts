@@ -1,15 +1,9 @@
 import type { Config } from "tailwindcss";
 import defaultTheme from "tailwindcss/defaultTheme";
+import animate from "tailwindcss-animate";
 
 const config = {
-  darkMode: ["class"],
-  content: [
-    "./pages/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./app/**/*.{ts,tsx}",
-    "./src/**/*.{ts,tsx}",
-  ],
-  prefix: "",
+  darkMode: "class",
   theme: {
     container: {
       center: true,
@@ -24,11 +18,6 @@ const config = {
       ...defaultTheme.screens,
     },
     extend: {
-      screens: {
-        mobileLarge: { raw: "(min-height: 667px)" },
-        tablet: { raw: "(min-height: 700px) and (min-width: 1024px)" },
-        desktop: { raw: "(min-height: 800px) and (min-width: 1500px)" },
-      },
       colors: {
         lightGreen: "hsl(120deg, 100%, 86%)",
         darkGreen: "hsl(120deg, 100%, 18%)",
@@ -97,10 +86,7 @@ const config = {
       DEFAULT: "linear",
     },
   },
-  // future: {
-  //   hoverOnlyWhenSupported: true,
-  // },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 } satisfies Config;
 
 export default config;

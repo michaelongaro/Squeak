@@ -1,6 +1,9 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source("..");
+@config "../../tailwind.config.ts";
+
+@custom-variant mobileLarge (@media (min-height: 667px));
+@custom-variant tablet (@media (min-height: 700px) and (min-width: 1024px));
+@custom-variant desktop (@media (min-height: 800px) and (min-width: 1500px));
 
 .baseFlex {
   @apply flex items-center justify-center;
@@ -144,8 +147,20 @@
 }
 
 @layer base {
-  * {
+  *,
+  ::before,
+  ::after {
     @apply border-border;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
   }
 }
 

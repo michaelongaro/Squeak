@@ -15,6 +15,7 @@
     "checkJs": true,
     /* Bundled projects */
     "lib": ["dom", "dom.iterable", "ESNext"],
+    "types": ["node"],
     "noEmit": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
@@ -26,8 +27,8 @@
     ],
     "incremental": true,
     /* Path Aliases */
-    "baseUrl": ".",
     "paths": {
+      "public/*": ["./public/*"],
       "~/*": ["./src/*"]
     }
   },

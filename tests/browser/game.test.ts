@@ -4,12 +4,12 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import tailwindcss from "@tailwindcss/postcss";
 import { build } from "esbuild";
 import { chromium, type Browser, type Page } from "playwright";
 import postcss from "postcss";
 import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
-import tailwindcss from "tailwindcss";
 import { broadcastRoomActionCountdownHandler } from "../../src/server/socket/handlers/broadcastRoomActionCountdownHandler";
 import {
   drawFromDeck,
@@ -110,7 +110,7 @@ before(async () => {
     ]),
   );
   const globalStyles = await readFile("src/styles/globals.css", "utf8");
-  const css = await postcss([tailwindcss("./tailwind.config.ts")]).process(
+  const css = await postcss([tailwindcss()]).process(
     globalStyles,
     { from: "src/styles/globals.css" },
   );
@@ -169,6 +169,59 @@ before(async () => {
 after(async () => {
   await browser?.close();
   await io?.close();
+});
+
+void test("dialogs stay centered while opening and closing", async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?dialogs`);
+
+    for (const [role, trigger] of [
+      ["dialog", "Open dialog"],
+      ["alertdialog", "Open alert dialog"],
+    ] as const) {
+      const pause = await page.addStyleTag({
+        content: `[role="${role}"] { animation-play-state: paused !important; }`,
+      });
+      await page.getByRole("button", { name: trigger }).click();
+      const panel = page.locator(`[role="${role}"]`);
+
+      for (const state of ["open", "closed"] as const) {
+        const offsets = await panel
+          .and(page.locator(`[data-state="${state}"]`))
+          .evaluate((element) => {
+            const [animation] = element.getAnimations();
+            if (!animation?.effect) throw new Error("Missing dialog animation");
+            const duration = Number(animation.effect.getTiming().duration);
+            const frames = [0, 0.5, 0.99].map((progress) => {
+              animation.currentTime = progress * duration;
+              const { left, top, width, height } = element.getBoundingClientRect();
+              return {
+                x: left + width / 2 - window.innerWidth / 2,
+                y: top + height / 2 - window.innerHeight / 2,
+              };
+            });
+            animation.currentTime = 0;
+            return frames;
+          });
+
+        assert.ok(
+          offsets.every(({ x, y }) => Math.abs(x) <= 1 && y >= -1 && y <= 5),
+          `${role} shifted away from the center when ${state}: ${JSON.stringify(offsets)}`,
+        );
+
+        if (state === "open") await page.keyboard.press("Escape");
+      }
+
+      await pause.evaluate((style) => {
+        style.parentNode?.removeChild(style);
+      });
+      await panel.waitFor({ state: "detached" });
+    }
+  } finally {
+    await page.close();
+  }
 });
 
 function makeGame(seats: number, currentRound = 1): IGameMetadata {
