@@ -73,6 +73,8 @@ interface BoardPlay {
   style: CSSProperties;
   offscreenEntry?: (typeof offscreenEntries)[number];
   endID: string;
+  hasLanded?: boolean;
+  scoreFinished?: boolean;
 }
 
 type Landing = Pick<
@@ -198,6 +200,17 @@ function BoardPlayLayer({
     );
   }
 
+  function playMoveSound(isLocal: boolean) {
+    const buffer = isLocal ? successfulMoveBuffer : otherPlayerCardMoveBuffer;
+    if (!audioContext || !masterVolumeGainNode || !buffer) return;
+
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    if (!isLocal) source.detune.value = Math.random() * 400 - 200;
+    source.connect(masterVolumeGainNode);
+    source.start();
+  }
+
   const handlePlay = useEffectEvent((packet: ICardDropAccepted) => {
     const { playerID, card, boardEndLocation } = packet;
     if (!boardEndLocation) return;
@@ -216,14 +229,7 @@ function BoardPlayLayer({
       }));
     }
 
-    const buffer = isLocal ? successfulMoveBuffer : otherPlayerCardMoveBuffer;
-    if (audioContext && masterVolumeGainNode && buffer) {
-      const source = audioContext.createBufferSource();
-      source.buffer = buffer;
-      if (!isLocal) source.detune.value = Math.random() * 400 - 200;
-      source.connect(masterVolumeGainNode);
-      source.start();
-    }
+    if (!isLocal) playMoveSound(false);
 
     const target = document.getElementById(data.endID)?.getBoundingClientRect();
     if (isLocal) {
@@ -238,6 +244,7 @@ function BoardPlayLayer({
       }
     }
     if (!target?.width || !target.height) {
+      if (isLocal) playMoveSound(true);
       setGameData((current) =>
         applyAnimatedGameUpdate(current, { data, sequence }),
       );
@@ -266,13 +273,15 @@ function BoardPlayLayer({
       });
     }
     setPlays((current) => {
-      // Give consecutive plays along the same path enough room to be seen.
-      const previous = current.findLast(
-        (play) =>
-          play.playerID === playerID &&
-          play.boardEndLocation.row === row &&
-          play.boardEndLocation.col === col,
-      );
+      // Give consecutive remote plays along the same path room to be seen.
+      const previous = isLocal
+        ? undefined
+        : current.findLast(
+            (play) =>
+              play.playerID === playerID &&
+              play.boardEndLocation.row === row &&
+              play.boardEndLocation.col === col,
+          );
       const startsAt = previous
         ? Math.max(receivedAt, previous.startsAt + repeatPlayIntervalMs)
         : receivedAt;
@@ -342,31 +351,67 @@ function BoardPlayLayer({
           endID,
           style,
           offscreenEntry,
-        }) => (
-          <div
-            key={sequence}
-            aria-hidden="true"
-            data-remote-board-play={playerID === userID ? undefined : sequence}
-            data-board-play={sequence}
-            data-board-target={endID}
-            data-offscreen-entry={offscreenEntry}
-            className={`${classes.remoteBoardPlay} absolute`}
-            style={style}
-            onAnimationEnd={(event) => {
-              if (event.currentTarget !== event.target) return;
-              pendingLandings.current.delete(sequence);
-              settlePlay({ sequence, currentRound, boardEndLocation, card });
-              if (playerID === userID) {
-                restartScoreEffect(boardEndLocation, card.value === "K");
-              }
-              setPlays((current) =>
-                current.filter((play) => play.sequence !== sequence),
-              );
-            }}
-          >
-            <StaticCard {...card} deckVariant={deckVariant} />
-          </div>
-        ),
+          hasLanded,
+          scoreFinished,
+        }) => {
+          const isLocal = playerID === userID;
+          const { row, col } = boardEndLocation;
+          const hideScore =
+            clearingRoundCards ||
+            (hasLanded && gameData.board?.[row]?.[col] !== card);
+
+          return (
+            <div
+              key={sequence}
+              aria-hidden="true"
+              data-remote-board-play={isLocal ? undefined : sequence}
+              data-board-play={hasLanded ? undefined : sequence}
+              data-board-target={endID}
+              data-offscreen-entry={offscreenEntry}
+              className={`${classes.remoteBoardPlay} cardDimensions absolute`}
+              style={style}
+              onAnimationEnd={(event) => {
+                if (
+                  event.currentTarget !== event.target ||
+                  !pendingLandings.current.delete(sequence)
+                ) {
+                  return;
+                }
+
+                settlePlay({ sequence, currentRound, boardEndLocation, card });
+                // Keep the score over the landed card until its own animation ends.
+                setPlays((current) =>
+                  current.flatMap((play) => {
+                    if (play.sequence !== sequence) return [play];
+                    return isLocal && !play.scoreFinished
+                      ? [{ ...play, hasLanded: true }]
+                      : [];
+                  }),
+                );
+              }}
+            >
+              {!hasLanded && <StaticCard {...card} deckVariant={deckVariant} />}
+              {isLocal && !scoreFinished ? (
+                <div
+                  className={`${classes.boardPlayScore} baseFlex absolute inset-0 select-none rounded-[0.2rem] text-xl tracking-wider text-lightGreen [text-shadow:_0_1px_3px_rgb(0_0_0)] desktop:text-[26px] ${hideScore ? "invisible" : ""}`}
+                  onAnimationStart={() => playMoveSound(true)}
+                  onAnimationEnd={() => {
+                    setPlays((current) =>
+                      current.flatMap((play) => {
+                        if (play.sequence !== sequence) return [play];
+                        return play.hasLanded
+                          ? []
+                          : [{ ...play, scoreFinished: true }];
+                      }),
+                    );
+                  }}
+                >
+                  +1
+                </div>
+              ) : null}
+            </div>
+          );
+        },
       )}
       {offscreenPlayerIDs.length > 0 && (
         <div className={classes.moveToasts} aria-hidden={showScoreboard}>
@@ -446,21 +491,4 @@ function OffscreenMoveToast({
       </span>
     </div>
   );
-}
-
-function restartScoreEffect(
-  { row, col }: Landing["boardEndLocation"],
-  king: boolean,
-) {
-  const background = document.getElementById(
-    `cell${row}${col}PlusOneBackground`,
-  );
-  const plusOne = document.getElementById(`cell${row}${col}PlusOne`);
-  if (!background || !plusOne) return;
-  background.classList.remove("plusOneBackground", "kingScaleDown");
-  plusOne.classList.remove("springPlusOne");
-  void background.offsetWidth;
-  background.classList.add("plusOneBackground");
-  if (king) background.classList.add("kingScaleDown");
-  plusOne.classList.add("springPlusOne");
 }

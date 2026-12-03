@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { socket } from "~/lib/socket";
 import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
@@ -14,11 +14,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "~/components/ui/popover";
 import { Sheet, SheetTrigger, SheetContent } from "~/components/ui/sheet";
 import { FiMail } from "react-icons/fi";
 
@@ -72,13 +67,14 @@ function PlayerIcon({
   }));
 
   const [friendInviteSent, setFriendInviteSent] = useState(false);
-  const [popoverOpen, setPopoverOpen] = useState(false);
-  const [kickPlayerSheetOpen, setKickPlayerSheetOpen] = useState(false);
+  const [kickTooltip, setKickTooltip] = useState<"hint" | "confirm" | null>(null);
+  const kickButtonRef = useRef<HTMLButtonElement>(null);
   const [sendFriendInviteSheetOpen, setSendFriendInviteSheetOpen] =
     useState(false);
 
+  const isMobile = viewportLabel.includes("mobile");
   const expandedMargin = animatePresence
-    ? viewportLabel.includes("mobile")
+    ? isMobile
       ? "1rem"
       : "0 1rem"
     : "0";
@@ -171,7 +167,7 @@ function PlayerIcon({
 
               {showAddFriendButton && (
                 <>
-                  {viewportLabel.includes("mobile") ? (
+                  {isMobile ? (
                     <div className="absolute left-0 top-0 h-0 w-0">
                       <Sheet
                         open={sendFriendInviteSheetOpen}
@@ -268,120 +264,78 @@ function PlayerIcon({
                 </>
               )}
 
-              {showRemovePlayerFromRoomButton && (
-                <>
-                  {viewportLabel.includes("mobile") ? (
-                    <div className="absolute left-0 top-0 h-0 w-0">
-                      <Sheet
-                        open={kickPlayerSheetOpen}
-                        onOpenChange={(open) => {
-                          if (!open) setKickPlayerSheetOpen(false);
-                        }}
-                      >
-                        <SheetTrigger asChild>
-                          <Button
-                            variant={"destructive"}
-                            className="absolute right-[-2rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
-                            onClick={() => {
-                              setKickPlayerSheetOpen(true);
-                            }}
-                          >
-                            <AiOutlineClose size={"1rem"} />
-                          </Button>
-                        </SheetTrigger>
-                        <SheetContent>
-                          <div className="baseVertFlex gap-4 p-6">
-                            <p className="max-w-64 text-center text-lg text-darkGreen">
-                              Are you sure you want to kick &ldquo;{username}
-                              &rdquo;
-                              <span className="ml-1">?</span>
-                            </p>
-                            <Button
-                              variant={"destructive"}
-                              onClick={() => {
-                                setKickPlayerSheetOpen(false);
+              {showRemovePlayerFromRoomButton && playerID ? (
+                <div
+                  className={`absolute top-[-0.75rem] h-0 w-0 ${isMobile ? "left-8" : "right-4"}`}
+                  onBlur={() => setKickTooltip(null)}
+                  onPointerLeave={(event) => {
+                    if (event.pointerType === "mouse") setKickTooltip(null);
+                  }}
+                >
+                  <TooltipProvider delayDuration={500} disableHoverableContent>
+                    <Tooltip
+                      open={kickTooltip !== null}
+                      onOpenChange={(open) => {
+                        // Radix closes tooltips on trigger presses. Confirm stays
+                        // visible until the next press or an explicit dismissal.
+                        setKickTooltip((current) => {
+                          if (current === "confirm") return current;
+                          return open ? "hint" : null;
+                        });
+                      }}
+                    >
+                      <TooltipTrigger asChild>
+                        <Button
+                          ref={kickButtonRef}
+                          type="button"
+                          variant="destructive"
+                          disabled={!isMobile && friendInviteSent}
+                          includeMouseEvents={!isMobile}
+                          aria-label={
+                            kickTooltip === "confirm"
+                              ? "Confirm kick"
+                              : "Kick player"
+                          }
+                          className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
+                          onClick={() => {
+                            if (kickTooltip !== "confirm") {
+                              setKickTooltip("confirm");
+                              return;
+                            }
 
-                                setTimeout(() => {
-                                  if (!playerID) return;
-                                  socket.emit("leaveRoom", {
-                                    playerID,
-                                    roomCode: roomConfig.code,
-                                    playerWasKicked: true,
-                                  });
-                                }, 350);
-                              }}
-                            >
-                              Kick
-                            </Button>
-                          </div>
-                        </SheetContent>
-                      </Sheet>
-                    </div>
-                  ) : (
-                    <div className="absolute right-[1rem] top-[-0.75rem] h-0 w-0">
-                      <Popover
-                        open={popoverOpen}
-                        onOpenChange={(open) => {
-                          if (!open) setPopoverOpen(false);
-                        }}
-                      >
-                        <PopoverTrigger>
-                          <TooltipProvider>
-                            <Tooltip delayDuration={500}>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant={"destructive"}
-                                  disabled={friendInviteSent}
-                                  includeMouseEvents
-                                  className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
-                                  onClick={() => setPopoverOpen(true)}
-                                >
-                                  <AiOutlineClose size={"1rem"} />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent
-                                side={"bottom"}
-                                className="border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
-                              >
-                                <p>Kick player</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          redArrow
-                          className="text-[hsl(0,84%,40%) border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100"
+                            setKickTooltip(null);
+                            socket.emit("leaveRoom", {
+                              playerID,
+                              roomCode: roomConfig.code,
+                              playerWasKicked: true,
+                            });
+                          }}
                         >
-                          <div className="baseVertFlex w-64 gap-3 p-2">
-                            <p className="text-center font-semibold text-[hsl(0,84%,40%)]">
-                              Are you sure you want to kick &ldquo;{username}
-                              &rdquo;
-                              <span className="ml-1">?</span>
-                            </p>
-                            <Button
-                              variant={"destructive"}
-                              onClick={() => {
-                                setPopoverOpen(false);
-
-                                setTimeout(() => {
-                                  if (!playerID) return;
-                                  socket.emit("leaveRoom", {
-                                    playerID,
-                                    roomCode: roomConfig.code,
-                                    playerWasKicked: true,
-                                  });
-                                }, 175);
-                              }}
-                            >
-                              Kick
-                            </Button>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  )}
-                </>
-              )}
+                          <AiOutlineClose size="1rem" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent
+                        side="bottom"
+                        className="pointer-events-none border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
+                        onEscapeKeyDown={() => setKickTooltip(null)}
+                        onPointerDownOutside={(event) => {
+                          const target = event.detail.originalEvent.target;
+                          if (
+                            !(target instanceof Node) ||
+                            !kickButtonRef.current?.contains(target)
+                          ) {
+                            setKickTooltip(null);
+                          }
+                        }}
+                      >
+                        <p>
+                          {kickTooltip === "confirm" ? "Confirm?" : "Kick player"}
+                        </p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+              ) : null}
 
               {onlineStatus !== undefined && (
                 <div

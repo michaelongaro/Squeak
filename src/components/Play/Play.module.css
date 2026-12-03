@@ -301,8 +301,35 @@
 .remoteBoardPlay {
   left: var(--play-target-x);
   top: var(--play-target-y);
+}
+
+.remoteBoardPlay[data-board-play] {
   visibility: hidden;
   animation: remoteBoardPlay 375ms ease-out forwards;
+}
+
+.boardPlayScore {
+  background-color: hsl(120deg 100% 18% / 55%);
+  animation: boardPlayScore 1150ms ease-out both;
+  animation-delay: inherit;
+}
+
+@keyframes boardPlayScore {
+  0% {
+    animation-timing-function: ease-in-out;
+    opacity: 0;
+    scale: var(--board-score-start-scale, 0.9);
+  }
+  25% {
+    scale: 1;
+  }
+  40%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .remoteBoardPlay[data-offscreen-entry] {
@@ -340,9 +367,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .remoteBoardPlay {
+  .remoteBoardPlay[data-board-play] {
     animation-name: remoteBoardPlayFade;
     animation-duration: 150ms;
+  }
+
+  .boardPlayScore {
+    --board-score-start-scale: 1;
   }
 }
 

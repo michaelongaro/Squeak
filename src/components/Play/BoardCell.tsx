@@ -29,29 +29,6 @@ function BoardCell({ card, rowIdx, colIdx, deckVariant }: IBoardCell) {
           </div>
         </motion.div>
       )}
-
-      <div
-        id={`cell${rowIdx}${colIdx}PlusOneBackground`}
-        onAnimationEnd={(event) => {
-          if (event.target === event.currentTarget) {
-            event.currentTarget.classList.remove(
-              "plusOneBackground",
-              "kingScaleDown",
-            );
-          }
-        }}
-        className={`baseFlex absolute left-0 top-0 z-[500] h-full w-full select-none rounded-sm bg-darkGreen/[0.55] text-xl tracking-wider text-lightGreen opacity-0 [text-shadow:_0_1px_3px_rgb(0_0_0)] desktop:text-[26px]`}
-      >
-        <div
-          id={`cell${rowIdx}${colIdx}PlusOne`}
-          onAnimationEnd={(event) => {
-            event.currentTarget.classList.remove("springPlusOne");
-          }}
-          className={`baseFlex h-full w-full select-none opacity-0`}
-        >
-          +1
-        </div>
-      </div>
     </AnimatePresence>
   );
 }

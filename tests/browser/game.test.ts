@@ -287,10 +287,11 @@ function sendSnapshot(roomCode: string) {
 async function openTable(
   seats: number,
   viewport: { width: number; height: number },
+  lobby?: { hasTouch: boolean },
 ) {
   const roomCode = `GAME${++nextRoom}`;
   gameData[roomCode] = makeGame(seats);
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, hasTouch: lobby?.hasTouch });
   page.setDefaultTimeout(5000);
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
@@ -301,7 +302,7 @@ async function openTable(
     throw error;
   });
   const [, socket] = await Promise.all([
-    page.goto(`${address}/?room=${roomCode}`),
+    page.goto(`${address}/?room=${roomCode}${lobby ? "&lobby" : ""}`),
     Promise.race([connected, scriptError]),
   ]);
   roomReady.delete(roomCode);
@@ -324,6 +325,52 @@ async function openTable(
     },
   };
 }
+
+void test("kick confirmation uses the same button for mouse and touch", async () => {
+  for (const hasTouch of [false, true]) {
+    const viewport = hasTouch
+      ? { width: 390, height: 844 }
+      : { width: 1600, height: 900 };
+    const table = await openTable(2, viewport, { hasTouch });
+    try {
+      const { page, roomCode } = table;
+      const socket = tableClients.get(roomCode)!;
+      const requests: unknown[] = [];
+      socket.on("leaveRoom", (payload: unknown) => requests.push(payload));
+      const kickButton = page.getByRole("button", { name: "Kick player" });
+      const confirmButton = page.getByRole("button", { name: "Confirm kick" });
+      const tooltip = page.getByRole("tooltip");
+
+      if (!hasTouch) {
+        await kickButton.hover();
+        await tooltip.getByText("Kick player").waitFor();
+      }
+      await (hasTouch ? kickButton.tap() : kickButton.click());
+      await tooltip.getByText("Confirm?", { exact: true }).waitFor();
+      assert.equal(requests.length, 0);
+
+      if (hasTouch) await page.touchscreen.tap(8, 200);
+      else await page.keyboard.press("Escape");
+      await kickButton.waitFor();
+      await tooltip.waitFor({ state: "hidden" });
+
+      await (hasTouch ? kickButton.tap() : kickButton.click());
+      await tooltip.getByText("Confirm?", { exact: true }).waitFor();
+      assert.equal(requests.length, 0);
+
+      const request = once(socket, "leaveRoom", {
+        signal: AbortSignal.timeout(5000),
+      });
+      await (hasTouch ? confirmButton.tap() : confirmButton.click());
+      await request;
+      assert.deepEqual(requests, [
+        { playerID: "guest1", roomCode, playerWasKicked: true },
+      ]);
+    } finally {
+      await table.close();
+    }
+  }
+});
 
 function deal(
   roomCode: string,
@@ -704,8 +751,75 @@ void test(
           assert.equal(await page.locator("[data-move-toast]").count(), 0);
         }
       }
+      await page.mouse.click(1, 1);
+      await page.locator('[data-success-sound-ready="true"]').waitFor();
+      await page.evaluate(() => {
+        const start = Reflect.get(AudioBufferSourceNode.prototype, "start");
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          start.apply(this, args);
+          const flight = document.querySelector(
+            "[data-board-play]:not([data-remote-board-play])",
+          );
+          const score = flight?.lastElementChild;
+          const scoreStarted =
+            score?.textContent === "+1" &&
+            getComputedStyle(score).visibility === "visible" &&
+            score.getAnimations().length > 0;
+          const { dataset } = document.documentElement;
+          dataset.scoreStartedWithSound = String(scoreStarted);
+          dataset.scoreSoundCount = String(
+            Number(dataset.scoreSoundCount ?? 0) + 1,
+          );
+        };
+      });
       await dragStackToFirstCell(page, 0);
+      await page
+        .locator('html[data-score-sound-count="1"]')
+        .waitFor({ state: "attached" });
+      const score = page
+        .locator('[data-board-target="cell00"]')
+        .getByText("+1", { exact: true });
+      const { duration, startOpacity, midOpacity, fullOpacity } =
+        await score.evaluate((node) => {
+          const [animation] = node.getAnimations();
+          if (!animation) throw new Error("Expected a score animation");
+          animation.pause();
+          const [startOpacity, midOpacity, fullOpacity] = [0, 230, 460].map(
+            (time) => {
+              animation.currentTime = time;
+              return Number(getComputedStyle(node).opacity);
+            },
+          );
+          return {
+            duration: animation.effect?.getTiming().duration,
+            startOpacity,
+            midOpacity,
+            fullOpacity,
+          };
+        });
+      assert.equal(duration, 1150);
+      assert.equal(startOpacity, 0);
+      assert.equal(midOpacity, 0.5);
+      assert.equal(fullOpacity, 1);
       await expectLanding("3H card", "4H card");
+      await score.waitFor({ state: "visible" });
+      assert.ok(
+        await score.evaluate((node) => Number(getComputedStyle(node).opacity) > 0),
+      );
+      assert.equal(
+        await page.locator("html").getAttribute("data-score-started-with-sound"),
+        "true",
+      );
+      assert.equal(
+        await page.locator("html").getAttribute("data-score-sound-count"),
+        "1",
+      );
+      assert.equal(
+        await page.locator("#board").getByText("+1", { exact: true }).count(),
+        0,
+      );
+      await score.evaluate((node) => node.getAnimations()[0]?.finish());
+      await score.waitFor({ state: "detached" });
     } finally {
       await table.close();
     }

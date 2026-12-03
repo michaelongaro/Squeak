@@ -7,6 +7,7 @@ import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContai
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
 import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
+import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -83,6 +84,7 @@ function GameFixture() {
     showShufflingCountdown,
     viewportLabel,
     otherPlayerCardMoveBuffer,
+    successfulMoveBuffer,
   } = useRoomStoreFields((state) => ({
     gameData: state.gameData,
     setGameData: state.setGameData,
@@ -94,6 +96,7 @@ function GameFixture() {
     showShufflingCountdown: state.showShufflingCountdown,
     viewportLabel: state.viewportLabel,
     otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
+    successfulMoveBuffer: state.successfulMoveBuffer,
   }));
   const [mounted, setMounted] = useState(false);
   const { clearRoundCards, roundCardPhase } = useStartAnotherRoundHandler();
@@ -156,6 +159,18 @@ function GameFixture() {
         >
           Start game
         </button>
+        {params.has("lobby") && (
+          <div className="p-12">
+            <PlayerIcon
+              avatarPath="/avatars/rabbit.svg"
+              borderColor="green"
+              size="3rem"
+              playerID="guest1"
+              username="guest1"
+              showRemovePlayerFromRoomButton
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -183,6 +198,7 @@ function GameFixture() {
             key={gameData.currentRound}
             id="playContainer"
             data-remote-sound-ready={Boolean(otherPlayerCardMoveBuffer)}
+            data-success-sound-ready={Boolean(successfulMoveBuffer)}
             data-round-card-phase={roundCardPhase}
             className={`${classes.roundCards} ${classes.fullBoardGrid} ${boardLayout} relative`}
           >
