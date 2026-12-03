@@ -114,7 +114,7 @@ function Play() {
   const [showGameAlreadyStartedDialog, setShowGameAlreadyStartedDialog] =
     useState(false);
 
-  useStartAnotherRoundHandler();
+  const { clearRoundCards, roundCardPhase } = useStartAnotherRoundHandler();
   useReturnToRoomHandler();
   useResetDeckFromCardDraw();
   useRotatePlayerDecks();
@@ -295,8 +295,10 @@ function Play() {
       className="baseVertFlex relative h-dvh w-screen select-none desktop:block"
     >
       <div
+        key={gameData.currentRound}
         id={"playContainer"}
-        className={`${classes.fullBoardGrid} ${boardContainerClass} relative z-[150]`}
+        data-round-card-phase={roundCardPhase}
+        className={`${classes.roundCards} ${classes.fullBoardGrid} ${boardContainerClass} relative z-[150]`}
         onClick={() => {
           if (showVotingDialog && voteType === null) setShowVotingDialog(false);
         }}
@@ -324,7 +326,10 @@ function Play() {
 
       {!viewportLabel.includes("mobile") && <PlayerPingIndicator />}
 
-      <BoardPlays offscreenPlayerIDs={offscreenPlayerIDs} />
+      <BoardPlays
+        offscreenPlayerIDs={offscreenPlayerIDs}
+        clearingRoundCards={roundCardPhase === "clearing"}
+      />
 
       <AnimatePresence mode={"wait"}>
         {voteType !== null && viewportLabel === "mobileLarge" && (
@@ -339,7 +344,14 @@ function Play() {
       </Dialog>
 
       <Dialog open={showScoreboard}>
-        <AnimatePresence>{showScoreboard && <Scoreboard />}</AnimatePresence>
+        <AnimatePresence>
+          {showScoreboard && (
+            <Scoreboard
+              onStartNextRound={clearRoundCards}
+              clearingRoundCards={roundCardPhase === "clearing"}
+            />
+          )}
+        </AnimatePresence>
       </Dialog>
     </motion.div>
   );

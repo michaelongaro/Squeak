@@ -10,6 +10,7 @@ import postcss from "postcss";
 import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
 import tailwindcss from "tailwindcss";
+import { broadcastRoomActionCountdownHandler } from "../../src/server/socket/handlers/broadcastRoomActionCountdownHandler";
 import {
   drawFromDeck,
   drawFromDeckHandler,
@@ -886,6 +887,177 @@ void test(
   },
 );
 
+void test(
+  "a refreshed round snapshot reveals the decks after a missed round-start event",
+  { timeout: 15_000 },
+  async () => {
+    const table = await openTable(2, { width: 390, height: 760 });
+    try {
+      const { page, roomCode } = table;
+      const client = tableClients.get(roomCode)!;
+      await table.mount();
+      client.emit("fixtureScoreboard", {
+        gameWinnerID: null,
+        roundWinnerID: "host",
+        playerRoundDetails: {},
+      } satisfies IScoreboardMetadata);
+      await page.getByRole("dialog", { name: "Round over!" }).waitFor();
+      client.emit("startRoundCountdown", "guest1");
+      const tableRoot = page.locator("#playContainer");
+      await tableRoot.and(page.locator("[data-round-card-phase='clearing']")).waitFor();
+
+      gameData[roomCode] = makeGame(2, 2);
+      sendSnapshot(roomCode);
+      await page.waitForFunction(() => {
+        const table = document.getElementById("playContainer");
+        return (
+          table &&
+          !table.dataset.roundCardPhase &&
+          [...table.querySelectorAll("[data-round-deck]")].every(
+            (deck) => getComputedStyle(deck).opacity === "1",
+          )
+        );
+      });
+    } finally {
+      await table.close();
+    }
+  },
+);
+
+void test(
+  "starting the next round clears every old card before revealing the new decks",
+  { timeout: 25_000 },
+  async () => {
+    const table = await openTable(3, { width: 1600, height: 900 });
+    try {
+      const { page, roomCode } = table;
+      const client = tableClients.get(roomCode)!;
+      const previousRound = gameData[roomCode]!;
+      previousRound.board[0]![0] = openingAce;
+      previousRound.players.host!.hand = [{ value: "K", suit: "H" }];
+      previousRound.players.guest1!.squeakHand[0] = [{ value: "Q", suit: "H" }];
+      previousRound.players.guest2!.deck = [];
+      const { players } = sendSnapshot(roomCode);
+      await table.mount();
+
+      broadcastRoomActionCountdownHandler(io, client);
+      client.once("resetGame", () => {
+        gameData[roomCode] = makeGame(3, 2);
+        io.in(roomCode).emit("startNewRound", {
+          roomCode,
+          gameData: gameData[roomCode],
+        });
+      });
+      const startGame = once(client, "startGame");
+      client.emit("fixtureScoreboard", {
+        gameWinnerID: null,
+        roundWinnerID: "host",
+        playerRoundDetails: Object.fromEntries(
+          Object.keys(players).map((playerID, index) => [
+            playerID,
+            {
+              playerID,
+              cardsPlayed: [openingAce],
+              squeakModifier: 0,
+              oldScore: 0,
+              newScore: 1,
+              oldRanking: index + 1,
+              newRanking: index + 1,
+            },
+          ]),
+        ),
+      } satisfies IScoreboardMetadata);
+
+      const oldDecks = await page
+        .locator("#playContainer [data-round-deck]")
+        .elementHandles();
+      assert.equal(oldDecks.length, 6);
+
+      const start = page.getByRole("button", { name: "Start next round" });
+      await Promise.all([
+        page.waitForFunction(
+          () => {
+            const piles = document.querySelectorAll(
+              "#playContainer [data-round-card]:has(img), #playContainer [data-round-deck], #scoreboardAnimatedCardContainerhost",
+            );
+            return (
+              piles.length === 10 &&
+              [...piles].every((pile) => {
+                const { opacity, scale } = getComputedStyle(pile);
+                return (
+                  Number(opacity) > 0 &&
+                  Number(opacity) < 1 &&
+                  Number(scale) < 1
+                );
+              })
+            );
+          },
+          undefined,
+          { timeout: 12_000 },
+        ),
+        start.click({ timeout: 12_000 }),
+      ]);
+
+      const fadedAt = await page.waitForFunction(() => {
+        const decks = document.querySelectorAll(
+          "#playContainer[data-round-card-phase='clearing'] [data-round-deck]",
+        );
+        if (
+          decks.length === 6 &&
+          [...decks].every((deck) => getComputedStyle(deck).opacity === "0")
+        ) {
+          return performance.now();
+        }
+      });
+      const revealAt = await page.waitForFunction(() => {
+        const piles = document.querySelectorAll(
+          "#playContainer[data-round-card-phase='dealing'] [data-round-deck]",
+        );
+        if (
+          piles.length === 6 &&
+          [...piles].every((pile) => {
+            const { opacity, scale } = getComputedStyle(pile);
+            return (
+              Number(opacity) > 0 && Number(opacity) < 1 && Number(scale) < 1
+            );
+          })
+        ) {
+          return performance.now();
+        }
+      });
+      const gapMs =
+        Number(await revealAt.jsonValue()) - Number(await fadedAt.jsonValue());
+      assert.ok(
+        gapMs >= 750 && gapMs <= 1600,
+        `Decks were hidden for ${gapMs}ms`,
+      );
+
+      const shuffle = page.getByRole("dialog", {
+        name: "Shuffling deck for round 2",
+      });
+      await shuffle.waitFor();
+      assert.equal(
+        await page.locator("#playContainer [data-round-card] img").count(),
+        0,
+      );
+      assert.equal(
+        await page.locator("[id^='scoreboardAnimatedCardContainer'] img").count(),
+        0,
+      );
+      for (const oldDeck of oldDecks) {
+        assert.equal(await oldDeck.evaluate((deck) => deck.isConnected), false);
+      }
+      assert.equal(
+        await page.locator("#playContainer [data-round-deck]:has(img)").count(),
+        6,
+      );
+      assert.deepEqual(await startGame, [{ roomCode, firstRound: false }]);
+    } finally {
+      await table.close();
+    }
+  },
+);
+
 for (const [device, viewport] of [
   ["desktop", { width: 1600, height: 900 }],
   ["mobile", { width: 390, height: 760 }],
@@ -1368,12 +1540,24 @@ for (const [device, viewport] of [
             36,
           );
           await page.locator("canvas").waitFor();
-          assert.equal(
-            await banner
-              .getByRole("img", { name: /celebratory confetti cannon/ })
-              .count(),
-            2,
-          );
+          for (const [side, direction] of [
+            ["left", 1],
+            ["right", -1],
+          ] as const) {
+            const cannon = banner.getByRole("img", {
+              name: `${side} celebratory confetti cannon`,
+            });
+            assert.equal(
+              await cannon.evaluate((image, inward) => {
+                const { c, d } = new DOMMatrixReadOnly(
+                  getComputedStyle(image).transform,
+                );
+                // The mouth points down in the unrotated SVG.
+                return inward * c > 0 && d < 0;
+              }, direction),
+              true,
+            );
+          }
           const [title, round] = await Promise.all([
             dialog.getByText("Scoreboard", { exact: true }).boundingBox(),
             dialog.getByText("Round 1", { exact: true }).boundingBox(),

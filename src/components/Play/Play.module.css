@@ -85,6 +85,42 @@
   max-width: 750px;
 }
 
+.roundCards[data-round-card-phase="clearing"]
+  :is([data-round-card], [data-round-deck], [data-board-play] > img) {
+  opacity: 0;
+  scale: 0.75;
+  transition:
+    opacity 350ms ease-in-out,
+    scale 350ms ease-in-out;
+}
+
+.roundCards[data-round-card-phase="dealing"] [data-round-deck] {
+  animation: roundDeckEnter 350ms ease-in-out both;
+}
+
+@keyframes roundDeckEnter {
+  from {
+    opacity: 0;
+    scale: 0.75;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roundCards[data-round-card-phase="clearing"]
+    :is([data-round-card], [data-round-deck], [data-board-play] > img) {
+    scale: none;
+    transition: none;
+  }
+
+  .roundCards[data-round-card-phase="dealing"] [data-round-deck] {
+    animation: none;
+  }
+}
+
 .moveToasts {
   position: absolute;
   inset: 0;

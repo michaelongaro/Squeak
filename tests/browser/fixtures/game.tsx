@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AnimatePresence } from "framer-motion";
 import Board from "~/components/Play/Board";
 import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
+import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
 import { Dialog } from "~/components/ui/dialog";
 import classes from "~/components/Play/Play.module.css";
 import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
@@ -12,6 +14,7 @@ import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
 import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
+import useStartAnotherRoundHandler from "~/hooks/useStartAnotherRoundHandler";
 import { socket } from "~/lib/socket";
 import { VISIBLE_OPPONENT_SEATS, type IRoomConfig } from "~/types/room";
 import type {
@@ -37,8 +40,10 @@ function GameFixture() {
     setGameData,
     setPlayerMetadata,
     setRoomConfig,
-    scoreboardMetadata,
+    showScoreboard,
+    setShowScoreboard,
     setScoreboardMetadata,
+    showShufflingCountdown,
     viewportLabel,
     otherPlayerCardMoveBuffer,
   } = useRoomStoreFields((state) => ({
@@ -46,12 +51,15 @@ function GameFixture() {
     setGameData: state.setGameData,
     setPlayerMetadata: state.setPlayerMetadata,
     setRoomConfig: state.setRoomConfig,
-    scoreboardMetadata: state.scoreboardMetadata,
+    showScoreboard: state.showScoreboard,
+    setShowScoreboard: state.setShowScoreboard,
     setScoreboardMetadata: state.setScoreboardMetadata,
+    showShufflingCountdown: state.showShufflingCountdown,
     viewportLabel: state.viewportLabel,
     otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
   }));
   const [mounted, setMounted] = useState(false);
+  const { clearRoundCards, roundCardPhase } = useStartAnotherRoundHandler();
   useInitializeAudioContext();
   useResetDeckFromCardDraw();
   useSharedBoardUpdates();
@@ -72,17 +80,21 @@ function GameFixture() {
       setMounted(true);
     };
     const ready = () => socket.emit("fixtureReady", roomCode);
+    const showScores = (scores: IScoreboardMetadata) => {
+      setScoreboardMetadata(scores);
+      setShowScoreboard(true);
+    };
     socket.on("fixtureSnapshot", snapshot);
     socket.on("fixtureMountTable", mountTable);
     socket.on("navigateToPlayScreen", startGame);
-    socket.on("fixtureScoreboard", setScoreboardMetadata);
+    socket.on("fixtureScoreboard", showScores);
     socket.on("connect", ready);
     socket.connect();
     return () => {
       socket.off("fixtureSnapshot", snapshot);
       socket.off("fixtureMountTable", mountTable);
       socket.off("navigateToPlayScreen", startGame);
-      socket.off("fixtureScoreboard", setScoreboardMetadata);
+      socket.off("fixtureScoreboard", showScores);
       socket.off("connect", ready);
       socket.disconnect();
     };
@@ -92,17 +104,11 @@ function GameFixture() {
     setPlayerMetadata,
     setRoomConfig,
     setScoreboardMetadata,
+    setShowScoreboard,
   ]);
 
   if (!gameData.players) return null;
-  if (scoreboardMetadata) {
-    return (
-      <Dialog open>
-        <Scoreboard />
-      </Dialog>
-    );
-  }
-  if (!mounted) {
+  if (!mounted && !showScoreboard) {
     return (
       <div data-testid="waiting-for-table">
         <button
@@ -134,27 +140,49 @@ function GameFixture() {
   );
   return (
     <div className="baseVertFlex relative h-dvh w-screen desktop:block">
-      <main
-        id="playContainer"
-        data-remote-sound-ready={Boolean(otherPlayerCardMoveBuffer)}
-        className={`${classes.fullBoardGrid} ${boardLayout} relative`}
-      >
-        {viewportLabel === "desktop" ? (
-          <>
-            <Board />
-            {opponents}
-          </>
-        ) : (
-          <div className={`${classes.boardContainer} ${boardLayout}`}>
-            <Board />
-            {opponents}
-          </div>
-        )}
-        <PlayerCardContainer cardContainerClass={classes.currentPlayerCards} />
-      </main>
-      <BoardPlays
-        offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
-      />
+      {mounted && (
+        <>
+          <main
+            key={gameData.currentRound}
+            id="playContainer"
+            data-remote-sound-ready={Boolean(otherPlayerCardMoveBuffer)}
+            data-round-card-phase={roundCardPhase}
+            className={`${classes.roundCards} ${classes.fullBoardGrid} ${boardLayout} relative`}
+          >
+            {viewportLabel === "desktop" ? (
+              <>
+                <Board />
+                {opponents}
+              </>
+            ) : (
+              <div className={`${classes.boardContainer} ${boardLayout}`}>
+                <Board />
+                {opponents}
+              </div>
+            )}
+            <PlayerCardContainer
+              cardContainerClass={classes.currentPlayerCards}
+            />
+          </main>
+          <BoardPlays
+            offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
+            clearingRoundCards={roundCardPhase === "clearing"}
+          />
+        </>
+      )}
+      <Dialog open={showScoreboard}>
+        <AnimatePresence>
+          {showScoreboard && (
+            <Scoreboard
+              onStartNextRound={clearRoundCards}
+              clearingRoundCards={roundCardPhase === "clearing"}
+            />
+          )}
+        </AnimatePresence>
+      </Dialog>
+      <Dialog open={showShufflingCountdown}>
+        {showShufflingCountdown && <ShufflingCountdownDialog />}
+      </Dialog>
     </div>
   );
 }

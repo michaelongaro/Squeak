@@ -25,6 +25,7 @@ function AnimatedCardContainer({
     <div
       key={playerID}
       id={`scoreboardAnimatedCardContainer${playerID}`}
+      data-round-card
       style={{ perspective: "450px", transformStyle: "preserve-3d" }}
       className="relative z-[2] h-[115px] w-full tablet:h-[165px]"
     >

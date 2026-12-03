@@ -162,6 +162,7 @@ function OtherPlayersCardContainers({
                     >
                       <div
                         id={`${playerID}squeakHand${squeakStackIdx}`}
+                        data-round-card
                         style={{
                           height:
                             cards.length === 0 || cards.length === 1
@@ -203,6 +204,7 @@ function OtherPlayersCardContainers({
 
                 <div
                   id={`${playerID}squeakDeck`}
+                  data-round-deck
                   className={`${classes.squeakDeck} baseFlex h-full w-full select-none`}
                 >
                   {gameData.players[playerID]!.squeakDeck.length > 0 && (
@@ -262,6 +264,7 @@ function OtherPlayersCardContainers({
 
                 <div
                   id={`${playerID}hand`}
+                  data-round-card
                   style={{
                     zIndex: cardsBeingMovedProgrammatically.hand.includes(
                       playerID,
@@ -296,7 +299,11 @@ function OtherPlayersCardContainers({
                 </div>
 
                 <div className={`${classes.playerDeck} select-none`}>
-                  <div id={`${playerID}deck`} className="h-full w-full">
+                  <div
+                    id={`${playerID}deck`}
+                    data-round-deck
+                    className="h-full w-full"
+                  >
                     {gameData?.players[playerID]?.deck.length ? (
                       <div className="relative h-full w-full select-none">
                         {gameData?.players[playerID]?.deck.map((card) => (
@@ -396,6 +403,7 @@ function OtherPlayersCardContainers({
                 >
                   <div
                     id={`${playerID}squeakHand${squeakStackIdx}`}
+                    data-round-card
                     style={{
                       height:
                         cards.length === 0 || cards.length === 1
@@ -444,6 +452,7 @@ function OtherPlayersCardContainers({
 
             <div
               id={`${playerID}squeakDeck`}
+              data-round-deck
               className={`${classes.squeakDeck} baseFlex h-full w-full select-none`}
             >
               {gameData.players[playerID]!.squeakDeck.length > 0 && (
@@ -496,6 +505,7 @@ function OtherPlayersCardContainers({
 
             <div
               id={`${playerID}hand`}
+              data-round-card
               style={{
                 zIndex:
                   cardsBeingMovedProgrammatically.hand.includes(playerID) ===
@@ -552,6 +562,7 @@ function OtherPlayersCardContainers({
             >
               <div
                 id={`${playerID}deck`}
+                data-round-deck
                 style={{
                   zIndex: gameData.players[playerID]?.deck?.length
                     ? cardsBeingMovedProgrammatically.deck.includes(playerID) ||

@@ -84,8 +84,10 @@ type MoveToast = Pick<BoardPlay, "sequence" | "playerID" | "card">;
 
 export default function BoardPlays({
   offscreenPlayerIDs,
+  clearingRoundCards = false,
 }: {
   offscreenPlayerIDs: string[];
+  clearingRoundCards?: boolean;
 }) {
   const { gameData, roomConfig } = useRoomStoreFields((state) => ({
     gameData: state.gameData,
@@ -95,14 +97,17 @@ export default function BoardPlays({
     <BoardPlayLayer
       key={`${roomConfig.code}:${gameData.currentRound}:${getGameSnapshotOrder(gameData)}`}
       offscreenPlayerIDs={offscreenPlayerIDs}
+      clearingRoundCards={clearingRoundCards}
     />
   );
 }
 
 function BoardPlayLayer({
   offscreenPlayerIDs,
+  clearingRoundCards,
 }: {
   offscreenPlayerIDs: string[];
+  clearingRoundCards: boolean;
 }) {
   const userID = useUserIDContext();
   const {
@@ -324,7 +329,8 @@ function BoardPlayLayer({
   return (
     <div
       ref={layerRef}
-      className="pointer-events-none fixed inset-0 z-[300] overflow-hidden"
+      data-round-card-phase={clearingRoundCards ? "clearing" : undefined}
+      className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[300] overflow-hidden`}
     >
       {plays.map(
         ({

@@ -20,11 +20,13 @@ function BoardCell({ card, rowIdx, colIdx, deckVariant }: IBoardCell) {
           transition={{ duration: 0.55 }}
           className="relative h-full w-full select-none"
         >
-          <StaticCard
-            suit={card.suit}
-            value={card.value}
-            deckVariant={deckVariant}
-          />
+          <div data-round-card className="h-full w-full">
+            <StaticCard
+              suit={card.suit}
+              value={card.value}
+              deckVariant={deckVariant}
+            />
+          </div>
         </motion.div>
       )}
 

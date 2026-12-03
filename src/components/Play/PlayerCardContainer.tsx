@@ -228,6 +228,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
             (cards, squeakStackIdx) => (
               <div
                 key={`${userID}squeakStack${squeakStackIdx}`}
+                data-round-card
                 // @ts-expect-error asdf
                 className={`${cardClassMap[squeakStackIdx]} relative h-full w-[50px] select-none mobileLarge:w-[54px] tablet:w-[57px] desktop:w-[67px]`}
               >
@@ -307,6 +308,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
 
           <div
             id={`${userID}squeakDeck`}
+            data-round-deck
             className={`${classes.squeakDeck} baseFlex h-full w-[50px] select-none mobileLarge:w-[54px] tablet:w-[57px] desktop:w-[67px]`}
           >
             {gameData.players[userID]!.squeakDeck.length > 0 && (
@@ -372,6 +374,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                 card !== null && (
                   <div
                     key={`${userID}handCard${card.suit}${card.value}`}
+                    data-round-card
                     style={{
                       bottom: `${handIdx * (viewportLabel.includes("mobile") ? 0.15 : 0.3)}px`,
                     }}
@@ -409,6 +412,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
           </div>
 
           <div
+            data-round-deck
             className={`${classes.playerDeck} cardDimensions relative select-none ${currentPlayerIsDrawingFromDeck ? "z-[100]" : ""}`}
           >
             <AnimatePresence>

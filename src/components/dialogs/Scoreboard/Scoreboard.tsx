@@ -12,6 +12,8 @@ import {
   useRoomStoreFields,
 } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
+import playClasses from "~/components/Play/Play.module.css";
+import { roundCardTransitionMs } from "~/hooks/useStartAnotherRoundHandler";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
 import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
@@ -39,7 +41,10 @@ const ranking: IRanking = {
   8: "8th",
 };
 
-const desktopConfettiAngles = { left: 65, right: 115 };
+const confettiAngles = {
+  mobile: { left: 45, right: 135 },
+  desktop: { left: 65, right: 115 },
+};
 
 function formatPlace(rank: number) {
   const ordinal = ranking[rank];
@@ -57,7 +62,13 @@ interface IPlayerColorVariants {
 
 // FYI: Highly dislike how this component is structured. It's a mess.
 
-function Scoreboard() {
+function Scoreboard({
+  onStartNextRound,
+  clearingRoundCards,
+}: {
+  onStartNextRound: () => number;
+  clearingRoundCards: boolean;
+}) {
   const userID = useUserIDContext();
   const getRoomState = useGetRoomState();
   const reducedMotion = useReducedMotion();
@@ -178,15 +189,16 @@ function Scoreboard() {
         }
 
         const mobile = getRoomState().viewportLabel.includes("mobile");
+        const angles = confettiAngles[mobile ? "mobile" : "desktop"];
         const cannons = [
           {
             image: leftConfettiCannonRef.current,
-            angle: mobile ? 45 : desktopConfettiAngles.left,
+            angle: angles.left,
             drift: 0.25,
           },
           {
             image: rightConfettiCannonRef.current,
-            angle: mobile ? 135 : desktopConfettiAngles.right,
+            angle: angles.right,
             drift: -0.25,
           },
         ];
@@ -195,14 +207,13 @@ function Scoreboard() {
           if (!image) continue;
 
           const bounds = image.getBoundingClientRect();
-          let { x, y } = bounds;
-          if (!mobile) {
-            // The SVG tip sits 40% of the image height from its center.
-            const radians = (angle * Math.PI) / 180;
-            const tipDistance = image.offsetHeight * 0.4;
-            x += bounds.width / 2 + tipDistance * Math.cos(radians);
-            y += bounds.height / 2 - tipDistance * Math.sin(radians);
-          }
+          // The mouth of the cannon sits 40% of the image height from its center.
+          const radians = (angle * Math.PI) / 180;
+          const mouthDistance = image.offsetHeight * 0.4;
+          const x =
+            bounds.x + bounds.width / 2 + mouthDistance * Math.cos(radians);
+          const y =
+            bounds.y + bounds.height / 2 - mouthDistance * Math.sin(radians);
 
           void confetti({
             origin: { x: x / window.innerWidth, y: y / window.innerHeight },
@@ -212,7 +223,7 @@ function Scoreboard() {
             startVelocity: mobile ? 40 : 30,
             particleCount: mobile ? 100 : 64,
             scalar: mobile ? 1 : 0.8,
-            zIndex: 500,
+            zIndex: 501,
           });
         }
       }, 800); // waiting for the motion.divs to be rendered with +150ms of delay
@@ -233,34 +244,26 @@ function Scoreboard() {
     userID,
   ]);
 
-  // TODO: can combine together into one emit/effect for sure
   useEffect(() => {
+    let startRoundTimer: ReturnType<typeof setTimeout> | undefined;
+
     function handleStartRoundCountdown(hostUserID: string) {
+      if (startRoundTimer !== undefined) return;
+
+      const fadeStartedAt = onStartNextRound();
       setShowCountdown(true);
       setCountdownType("startRound");
+      setCountdownValue(1);
 
-      setTimeout(() => {
-        setCountdownValue(3);
-
-        setTimeout(() => {
-          setCountdownValue(2);
-
-          setTimeout(() => {
-            setCountdownValue(1);
-
-            setTimeout(() => {
-              setPlayerIDWhoSqueaked(null);
-
-              if (userID === hostUserID) {
-                socket.emit("resetGame", {
-                  roomCode: roomConfig.code,
-                  gameIsFinished: false,
-                });
-              }
-            }, 500);
-          }, 1000);
-        }, 1000);
-      }, 500);
+      if (userID === hostUserID) {
+        const revealAt = fadeStartedAt + roundCardTransitionMs + 1000;
+        startRoundTimer = setTimeout(() => {
+          socket.emit("resetGame", {
+            roomCode: roomConfig.code,
+            gameIsFinished: false,
+          });
+        }, Math.max(0, revealAt - performance.now()));
+      }
     }
 
     function handleReturnToRoomCountdown(hostUserID: string) {
@@ -297,8 +300,28 @@ function Scoreboard() {
     return () => {
       socket.off("startRoundCountdown", handleStartRoundCountdown);
       socket.off("returnToRoomCountdown", handleReturnToRoomCountdown);
+      clearTimeout(startRoundTimer);
     };
-  }, [roomConfig.code, setPlayerIDWhoSqueaked, userID]);
+  }, [onStartNextRound, roomConfig.code, setPlayerIDWhoSqueaked, userID]);
+
+  function handleHostAction() {
+    if (!scoreboardMetadata) return;
+
+    setHostActionButtonText("Loading");
+    const action = {
+      code: roomConfig.code,
+      hostUserID: userID,
+      type:
+        scoreboardMetadata.gameWinnerID === null ? "startRound" : "returnToRoom",
+    };
+    const broadcast = () => socket.emit("broadcastRoomActionCountdown", action);
+    if (action.type === "startRound") {
+      onStartNextRound();
+      broadcast();
+    } else {
+      setTimeout(broadcast, 1000);
+    }
+  }
 
   const playerColorVariants = useMemo(() => {
     const newPlayerColorVariants: IPlayerColorVariants = {};
@@ -353,6 +376,12 @@ function Scoreboard() {
   }, [scoreboardMetadata, showNewRankings]);
   const useSplitScoreboard = rankedPlayers.length > 5;
   const useMobileScoreboard = viewportLabel.includes("mobile");
+  const cannonAngles = confettiAngles[useMobileScoreboard ? "mobile" : "desktop"];
+  const cannonScale = confettiPopperShrink ? 0.75 : 1;
+  // The SVG opens downward and canvas-confetti measures angles counterclockwise.
+  const leftCannonTransform = `rotate(${270 - cannonAngles.left}deg) scale(${cannonScale})`;
+  const rightCannonTransform = `rotate(${270 - cannonAngles.right}deg) scale(${cannonScale})`;
+  const roundCardPhase = clearingRoundCards ? "clearing" : undefined;
   const initialSlidesFinished =
     reducedMotion ||
     rankedPlayers.every(
@@ -401,7 +430,10 @@ function Scoreboard() {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        <DialogContent className="max-h-[95dvh] w-[95%] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md">
+        <DialogContent
+          data-round-card-phase={roundCardPhase}
+          className={`${playClasses.roundCards} max-h-[95dvh] w-[95%] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md`}
+        >
           <VisuallyHidden>
             <DialogTitle>
               {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
@@ -730,9 +762,7 @@ function Scoreboard() {
                         style={{
                           filter:
                             "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                          transform: confettiPopperShrink
-                            ? "scale(0.75) rotate(225deg)"
-                            : "scale(1) rotate(225deg)",
+                          transform: leftCannonTransform,
                         }}
                         className="h-6 w-6 transition-all"
                         src={confettiPopper}
@@ -794,9 +824,7 @@ function Scoreboard() {
                         style={{
                           filter:
                             "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                          transform: confettiPopperShrink
-                            ? "scale(0.75) rotate(135deg)"
-                            : "scale(1) rotate(135deg)",
+                          transform: rightCannonTransform,
                         }}
                         className="h-6 w-6 transition-all"
                         src={confettiPopper}
@@ -836,20 +864,7 @@ function Scoreboard() {
                       >
                         <Button
                           disabled={hostActionButtonText === "Loading"}
-                          onClick={() => {
-                            setHostActionButtonText("Loading");
-
-                            setTimeout(() => {
-                              socket.emit("broadcastRoomActionCountdown", {
-                                code: roomConfig.code,
-                                hostUserID: userID,
-                                type:
-                                  scoreboardMetadata.gameWinnerID === null
-                                    ? "startRound"
-                                    : "returnToRoom",
-                              });
-                            }, 1000);
-                          }}
+                          onClick={handleHostAction}
                           className="h-11 w-[14rem] text-sm font-medium"
                         >
                           <AnimatePresence mode={"popLayout"} initial={false}>
@@ -992,7 +1007,7 @@ function Scoreboard() {
               ref={leftConfettiCannonRef}
               style={{
                 filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                transform: `rotate(${90 - desktopConfettiAngles.left}deg) scale(${confettiPopperShrink ? 0.75 : 1})`,
+                transform: leftCannonTransform,
               }}
               className="size-6 transition-transform"
               src={confettiPopper}
@@ -1047,7 +1062,7 @@ function Scoreboard() {
               ref={rightConfettiCannonRef}
               style={{
                 filter: "drop-shadow(rgba(0,0,0, 0.10) 0px 0px 0.5rem)",
-                transform: `rotate(${90 - desktopConfettiAngles.right}deg) scale(${confettiPopperShrink ? 0.75 : 1})`,
+                transform: rightCannonTransform,
               }}
               className="size-6 transition-transform"
               src={confettiPopper}
@@ -1067,7 +1082,8 @@ function Scoreboard() {
       exit={{ opacity: 0 }}
     >
       <DialogContent
-        className={`max-h-[95dvh] w-[95%] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
+        data-round-card-phase={roundCardPhase}
+        className={`${playClasses.roundCards} max-h-[95dvh] w-[95%] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
       >
         <VisuallyHidden>
           <DialogTitle>
@@ -1359,20 +1375,7 @@ function Scoreboard() {
                     >
                       <Button
                         disabled={hostActionButtonText === "Loading"}
-                        onClick={() => {
-                          setHostActionButtonText("Loading");
-
-                          setTimeout(() => {
-                            socket.emit("broadcastRoomActionCountdown", {
-                              code: roomConfig.code,
-                              hostUserID: userID,
-                              type:
-                                scoreboardMetadata.gameWinnerID === null
-                                  ? "startRound"
-                                  : "returnToRoom",
-                            });
-                          }, 1000);
-                        }}
+                        onClick={handleHostAction}
                         className="h-11 w-[14rem] font-medium"
                       >
                         <AnimatePresence mode={"popLayout"} initial={false}>
