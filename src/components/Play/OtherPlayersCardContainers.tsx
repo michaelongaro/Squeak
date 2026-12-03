@@ -246,20 +246,6 @@ function OtherPlayersCardContainers({
                       )}
                     </div>
                   )}
-
-                  {viewportLabel !== "tablet" &&
-                    gameData.players[playerID]!.squeakDeck.length === 0 && (
-                      <div
-                        className="absolute left-0"
-                        style={{ top: -(topOffsetsFromBoard[idx] ?? 0) }}
-                      >
-                        <Buzzer
-                          playerID={playerID}
-                          roomCode={roomConfig.code}
-                          interactive={false}
-                        />
-                      </div>
-                    )}
                 </div>
 
                 <div

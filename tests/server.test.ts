@@ -416,12 +416,18 @@ void test("Squeak stats credit the button presser even when another player score
   const f = fixture();
   f.gameData.TEST!.players.b!.deck = [];
   f.gameData.TEST!.players.b!.squeakDeck = [{ value: "A", suit: "H" }];
+  const emit = t.mock.fn((_event: string, _payload: unknown) => undefined);
   const result = generateAndEmitScoreboard({
     ...f,
+    io: { in: () => ({ emit }) } as unknown as Server,
     roomCode: "TEST",
     playerWhoSqueakedID: "a",
   });
   assert.equal(result?.roundWinnerID, "b");
+  assert.deepEqual(emit.mock.calls[0]?.arguments, [
+    "scoreboardMetadata",
+    { ...result, playSqueakSound: true, playerWhoSqueakedID: "a" },
+  ]);
   await new Promise<void>((resolve) => setImmediate(resolve));
   const calls = update.mock.calls as unknown as {
     arguments: [{ where: { id: string }; data: { squeaks: number } }];

@@ -65,7 +65,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "~/components/ui/accordion";
-import { BsFillVolumeUpFill } from "react-icons/bs";
 import DisconnectIcon from "~/components/ui/DisconnectIcon";
 import {
   Sheet,
@@ -895,7 +894,7 @@ function MainSheet({
       case "back":
         return "570px";
       default:
-        return "388px";
+        return "288px";
     }
   }
 
@@ -963,11 +962,6 @@ function MainSheet({
                 </div>
               </Button>
             ))}
-
-            <div className="baseVertFlex w-full !items-start gap-2 border-y-[1px] border-darkGreen px-2 py-4">
-              <Label className="pl-1">Volume</Label>
-              <AudioLevelSlider forMobile />
-            </div>
 
             <div className="baseFlex my-2 h-8 w-full max-w-sm !justify-around">
               {user && (
@@ -1698,7 +1692,7 @@ function WhilePlayingSheet({
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);
 
   return (
-    <div className="baseVertFlex h-[410px] w-full !justify-start overflow-y-auto">
+    <div className="baseVertFlex max-h-[410px] w-full !justify-start overflow-y-auto">
       <div className="baseFlex absolute left-[9px] top-1.5 z-[500] gap-2 text-xs text-darkGreen">
         {playerPing === null && <TbAntennaBarsOff className="size-5" />}
 
@@ -1721,15 +1715,7 @@ function WhilePlayingSheet({
         <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
       </div>
 
-      <div className="baseVertFlex w-full !items-start gap-2 border-darkGreen px-2 py-4">
-        <Label className="baseFlex gap-2 pl-1 text-base">
-          <BsFillVolumeUpFill className="size-5 shrink-0" />
-          Volume
-        </Label>
-        <AudioLevelSlider forMobile />
-      </div>
-
-      <div className="baseVertFlex w-full !items-start gap-2 border-t-[1px] border-darkGreen px-2 py-4">
+      <div className="baseVertFlex w-full !items-start gap-2 px-2 py-4">
         <Label className="baseFlex gap-2 pl-1 text-base">
           <MdHowToVote className="size-5" />
           Voting

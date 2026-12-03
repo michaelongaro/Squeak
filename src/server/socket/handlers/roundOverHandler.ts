@@ -279,6 +279,7 @@ export function generateAndEmitScoreboard({
 
   io.in(roomCode).emit("scoreboardMetadata", {
     playSqueakSound: playerWhoSqueakedID !== "",
+    playerWhoSqueakedID,
     roundWinnerID,
     gameWinnerID,
     playerRoundDetails,

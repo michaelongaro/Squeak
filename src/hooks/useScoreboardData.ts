@@ -1,121 +1,71 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomStoreFields } from "../context/RoomContext";
+import { useGetRoomState } from "../context/RoomContext";
 import { type IScoreboardMetadata } from "~/types/socket";
 import toast from "react-hot-toast";
 
 interface IScoreboardMetadataWithSqueakSound extends IScoreboardMetadata {
   playSqueakSound: boolean;
+  playerWhoSqueakedID?: string;
 }
 
 function useScoreboardData() {
   const userID = useUserIDContext();
-
-  const {
-    audioContext,
-    masterVolumeGainNode,
-    squeakButtonPressBuffer,
-    roomConfig,
-    setGameData,
-    setScoreboardMetadata,
-    setShowScoreboard,
-    setPlayerIDWhoSqueaked,
-  } = useRoomStoreFields((state) => ({
-    audioContext: state.audioContext,
-    masterVolumeGainNode: state.masterVolumeGainNode,
-    squeakButtonPressBuffer: state.squeakButtonPressBuffer,
-    roomConfig: state.roomConfig,
-    setGameData: state.setGameData,
-    setScoreboardMetadata: state.setScoreboardMetadata,
-    setShowScoreboard: state.setShowScoreboard,
-    setPlayerIDWhoSqueaked: state.setPlayerIDWhoSqueaked,
-  }));
-
-  const [dataFromBackend, setDataFromBackend] =
-    useState<IScoreboardMetadataWithSqueakSound | null>(null);
-  const scoreboardTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const getRoomState = useGetRoomState();
 
   useEffect(() => {
-    function handleScoreboardMetadata(
-      data: IScoreboardMetadataWithSqueakSound,
-    ) {
-      setDataFromBackend(data);
-    }
+    let scoreboardTimeout: ReturnType<typeof setTimeout> | undefined;
 
-    socket.on("scoreboardMetadata", handleScoreboardMetadata);
-
-    return () => {
-      socket.off("scoreboardMetadata", handleScoreboardMetadata);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (dataFromBackend !== null) {
-      setDataFromBackend(null);
-
+    function handleScoreboardMetadata({
+      playSqueakSound,
+      playerWhoSqueakedID,
+      ...scores
+    }: IScoreboardMetadataWithSqueakSound) {
       const {
-        playSqueakSound,
-        gameWinnerID,
-        roundWinnerID,
-        playerRoundDetails,
-      } = dataFromBackend;
+        audioContext,
+        masterVolumeGainNode,
+        squeakButtonPressBuffer,
+        setPlayerIDWhoSqueaked,
+        setScoreboardMetadata,
+        setShowScoreboard,
+      } = getRoomState();
+      const squeakerID = playSqueakSound
+        ? (playerWhoSqueakedID ?? scores.roundWinnerID)
+        : null;
 
       if (
-        playSqueakSound &&
-        userID !== roundWinnerID &&
-        userID !== gameWinnerID &&
+        squeakerID &&
+        userID !== squeakerID &&
         audioContext &&
         masterVolumeGainNode
       ) {
         const squeakButtonPressSoundSource = audioContext.createBufferSource();
         squeakButtonPressSoundSource.buffer = squeakButtonPressBuffer;
-
         squeakButtonPressSoundSource.connect(masterVolumeGainNode);
         squeakButtonPressSoundSource.start();
       }
 
-      setPlayerIDWhoSqueaked(roundWinnerID);
+      setPlayerIDWhoSqueaked(squeakerID);
+      toast.dismiss(); // Clear any active voting toast.
 
-      toast.dismiss(); // in case there is voting toast still up
-
-      if (scoreboardTimeoutRef.current) {
-        clearTimeout(scoreboardTimeoutRef.current);
-      }
-
-      scoreboardTimeoutRef.current = setTimeout(
+      clearTimeout(scoreboardTimeout);
+      scoreboardTimeout = setTimeout(
         () => {
-          setScoreboardMetadata({
-            gameWinnerID,
-            roundWinnerID,
-            playerRoundDetails,
-          });
-
+          setScoreboardMetadata(scores);
           setShowScoreboard(true);
         },
         playSqueakSound ? 1000 : 0,
-      ); // waiting for pulsing animation to finish
+      );
     }
-  }, [
-    dataFromBackend,
-    roomConfig,
-    userID,
-    setGameData,
-    setPlayerIDWhoSqueaked,
-    setScoreboardMetadata,
-    setShowScoreboard,
-    audioContext,
-    masterVolumeGainNode,
-    squeakButtonPressBuffer,
-  ]);
 
-  useEffect(() => {
+    socket.on("scoreboardMetadata", handleScoreboardMetadata);
     return () => {
-      if (scoreboardTimeoutRef.current) {
-        clearTimeout(scoreboardTimeoutRef.current);
-      }
+      socket.off("scoreboardMetadata", handleScoreboardMetadata);
+      clearTimeout(scoreboardTimeout);
+      getRoomState().setPlayerIDWhoSqueaked(null);
     };
-  }, []);
+  }, [getRoomState, userID]);
 }
 
 export default useScoreboardData;

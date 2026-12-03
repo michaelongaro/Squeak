@@ -41,6 +41,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     audioContext,
     masterVolumeGainNode,
     currentVolume,
+    viewportLabel,
     roomConfig,
     friendData,
     currentPlayer,
@@ -51,6 +52,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       audioContext: state.audioContext,
       masterVolumeGainNode: state.masterVolumeGainNode,
       currentVolume: state.currentVolume,
+      viewportLabel: state.viewportLabel,
       roomConfig: state.roomConfig,
       friendData: state.friendData,
       currentPlayer: state.playerMetadata[userID],
@@ -130,27 +132,35 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
-    if (currentVolume === null || !masterVolumeGainNode) return;
+    const storedVolume = Number(
+      localStorage.getItem("squeak-volume")?.trim() || "25",
+    );
+    setCurrentVolume(
+      Number.isFinite(storedVolume)
+        ? Math.min(100, Math.max(0, Math.round(storedVolume)))
+        : 25,
+    );
+  }, [setCurrentVolume]);
 
-    localStorage.setItem("squeak-volume", currentVolume.toString());
+  useEffect(() => {
+    if (currentVolume !== null) {
+      localStorage.setItem("squeak-volume", currentVolume.toString());
+    }
+  }, [currentVolume]);
 
-    const fixedVolume = currentVolume * 0.005;
+  const effectiveVolume = viewportLabel.includes("mobile")
+    ? 100
+    : currentVolume;
+
+  useEffect(() => {
+    if (effectiveVolume === null || !masterVolumeGainNode) return;
+
+    const fixedVolume = effectiveVolume * 0.005;
     masterVolumeGainNode.gain.setValueAtTime(
       Number(fixedVolume.toFixed(2)),
       masterVolumeGainNode.context.currentTime,
     );
-  }, [currentVolume, masterVolumeGainNode]);
-
-  useEffect(() => {
-    const storedVolume = localStorage.getItem("squeak-volume");
-
-    if (storedVolume) {
-      setCurrentVolume(parseFloat(storedVolume));
-    } else {
-      localStorage.setItem("squeak-volume", "25");
-      setCurrentVolume(25);
-    }
-  }, [setCurrentVolume]);
+  }, [effectiveVolume, masterVolumeGainNode]);
 
   useEffect(() => {
     if (isSignedIn && userID && friendData === undefined) {

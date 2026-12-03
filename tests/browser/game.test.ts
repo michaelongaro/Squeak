@@ -59,12 +59,20 @@ before(async () => {
         name: "test-environment",
         setup(builder) {
           builder.onResolve(
-            { filter: /^(@clerk\/nextjs|next\/image|~\/utils\/api)$/ },
+            { filter: /^(@clerk\/nextjs|next\/(image|router)|~\/utils\/api)$/ },
             ({ path }) => ({ path, namespace: "test-services" }),
           );
           builder.onLoad(
             { filter: /.*/, namespace: "test-services" },
             ({ path }) => {
+              if (path === "next/router") {
+                return {
+                  contents: `export const useRouter = () => {
+                    const path = new URLSearchParams(location.search).has("in-game") ? "/game/TEST" : "/";
+                    return { asPath: path, route: path };
+                  };`,
+                };
+              }
               if (path === "next/image") {
                 return {
                   contents: `import { createElement } from "react";
@@ -83,7 +91,7 @@ before(async () => {
             },
           );
           builder.onResolve(
-            { filter: /\.(webp|png|svg)$/ },
+            { filter: /\.(webp|png|svg|jpg)$/ },
             ({ path, resolveDir }) => ({
               path: resolve(resolveDir, path),
               namespace: "test-images",
@@ -224,6 +232,95 @@ void test("dialogs stay centered while opening and closing", async () => {
   }
 });
 
+void test("the desktop volume panel reveals a stationary slider and keeps its preference on mobile", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.addInitScript(() => {
+      if (localStorage.getItem("squeak-volume") === null) {
+        localStorage.setItem("squeak-volume", "100");
+      }
+      window.AudioContext = class extends AudioContext {
+        override createGain() {
+          const node = super.createGain();
+          const setValueAtTime = node.gain.setValueAtTime.bind(node.gain);
+          node.gain.setValueAtTime = (value, time) => {
+            document.documentElement.dataset.testGain = String(value);
+            return setValueAtTime(value, time);
+          };
+          return node;
+        }
+      };
+    });
+    await page.goto(`${address}/?volume`);
+    await page.getByRole("button", { name: "Enable audio" }).click();
+
+    const slider = page.getByRole("slider", { name: "Volume slider" });
+    const track = slider.locator("xpath=..");
+    const panel = slider.locator("xpath=../../..");
+    const trigger = panel.locator("xpath=..");
+    await panel.evaluate((element) => (element.style.transitionDuration = "2s"));
+    await trigger.hover();
+
+    const frames = await panel.evaluate((element) => {
+      const thumb = element.querySelector('[role="slider"]')!;
+      const icon = element.querySelector("svg")!;
+      const transition = element.getAnimations().find(
+        (animation): animation is CSSTransition =>
+          animation instanceof CSSTransition && animation.transitionProperty === "width",
+      );
+      if (!transition) throw new Error("Volume panel did not animate its width");
+
+      const frames = [0, 1000, 2000].map((time) => {
+        transition.currentTime = time;
+        return {
+          width: element.getBoundingClientRect().width,
+          track: thumb.parentElement!.getBoundingClientRect().width,
+          thumb: thumb.getBoundingClientRect().left,
+          icon: icon.getBoundingClientRect().left,
+        };
+      });
+      transition.finish();
+      return frames;
+    });
+    assert.equal(frames[0]!.width, 44);
+    assert.ok(frames[1]!.width > 44 && frames[1]!.width < frames[2]!.width);
+    assert.equal(frames[2]!.width, 244);
+    for (const frame of frames) {
+      assert.equal(frame.track, frames[0]!.track);
+      assert.equal(frame.thumb, frames[0]!.thumb);
+      assert.equal(frame.icon, frames[0]!.icon);
+    }
+
+    await slider.press("ArrowLeft");
+    assert.equal(await slider.getAttribute("aria-valuenow"), "99");
+    await track.click({ position: { x: 72, y: 12 } });
+    assert.equal(await slider.getAttribute("aria-valuenow"), "50");
+    await page.waitForFunction(() => document.documentElement.dataset.testGain === "0.25");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.documentElement.dataset.testGain === "0.5");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByText("Made by").waitFor();
+    assert.equal(await slider.count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("squeak-volume")), "50");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => document.documentElement.dataset.testGain === "0.25");
+    assert.equal(await slider.getAttribute("aria-valuenow"), "50");
+
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto(`${address}/?volume&in-game`);
+    await page.getByRole("button", { name: "Enable audio" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByText("Voting", { exact: true }).waitFor();
+    assert.equal(await slider.count(), 0);
+    await page.waitForFunction(() => document.documentElement.dataset.testGain === "0.5");
+  } finally {
+    await page.close();
+  }
+});
+
 function makeGame(seats: number, currentRound = 1): IGameMetadata {
   const players: IGameMetadata["players"] = {};
   for (let index = 0; index < seats; index++) {
@@ -325,6 +422,69 @@ async function openTable(
     },
   };
 }
+
+void test("squeak pulses follow the buzzer or a visible edge and use the squeaker's color", async () => {
+  const cases = [
+    { width: 390, height: 844, squeaker: "guest2", origin: "left" },
+    { width: 390, height: 640, squeaker: "host", origin: "buzzer" },
+    { width: 1280, height: 800, squeaker: "guest1", origin: "buzzer" },
+    { width: 1600, height: 900, squeaker: "guest5", origin: "top" },
+  ];
+  for (const { width, height, squeaker, origin } of cases) {
+    const table = await openTable(6, { width, height });
+    try {
+      const makeReady = gameData[table.roomCode]!.players[squeaker]!;
+      makeReady.squeakDeck = [];
+      const snapshot = sendSnapshot(table.roomCode);
+      snapshot.players[squeaker]!.color = "#1256ab";
+      const socket = tableClients.get(table.roomCode)!;
+      socket.emit("fixtureSnapshot", snapshot);
+      await table.mount();
+
+      socket.emit("scoreboardMetadata", {
+        playSqueakSound: true,
+        playerWhoSqueakedID: squeaker,
+        roundWinnerID: "guest3",
+        gameWinnerID: null,
+        playerRoundDetails: {},
+      });
+      const pulse = table.page.locator(`[data-squeak-pulse="${squeaker}"]`);
+      const actual = await pulse.evaluate(async (element, buzzerID) => {
+        const start = element.getBoundingClientRect().width;
+        while (element.isConnected && element.getBoundingClientRect().width < 200) {
+          await new Promise(requestAnimationFrame);
+        }
+        const circle = element.getBoundingClientRect();
+        const buzzer = document.getElementById(buzzerID)?.getBoundingClientRect();
+        return {
+          start,
+          diameter: circle.width,
+          centerX: circle.left + circle.width / 2,
+          centerY: circle.top + circle.height / 2,
+          buzzerX: buzzer && buzzer.left + buzzer.width / 2,
+          buzzerY: buzzer && buzzer.top + buzzer.height / 2,
+          opacity: Number(getComputedStyle(element).opacity),
+          color: getComputedStyle(element).backgroundColor,
+        };
+      }, `${squeaker}Buzzer`);
+
+      assert.ok(actual.diameter > actual.start && actual.diameter >= 200);
+      assert.ok(actual.opacity > 0.25, JSON.stringify(actual));
+      assert.equal(actual.color, "rgb(18, 86, 171)");
+      if (origin === "buzzer") {
+        assert.ok(Math.abs(actual.centerX - actual.buzzerX!) < 2);
+        assert.ok(Math.abs(actual.centerY - actual.buzzerY!) < 2);
+      } else if (origin === "left") {
+        assert.ok(actual.centerX < 0 && actual.centerX + actual.diameter / 2 > 0);
+      } else {
+        assert.ok(actual.centerY < 0 && actual.centerY + actual.diameter / 2 > 0);
+      }
+      await pulse.waitFor({ state: "detached" });
+    } finally {
+      await table.close();
+    }
+  }
+});
 
 void test("kick confirmation uses the same button for mouse and touch", async () => {
   for (const hasTouch of [false, true]) {

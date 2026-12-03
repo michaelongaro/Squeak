@@ -6,7 +6,6 @@ export function sanitizeLocalStorage() {
 
   const username = localStorage.getItem("squeak-username");
   const metadata = localStorage.getItem("squeak-playerMetadata");
-  const volume = localStorage.getItem("squeak-volume");
 
   if (username) {
     try {
@@ -27,18 +26,4 @@ export function sanitizeLocalStorage() {
     "squeak-playerMetadata",
     JSON.stringify(normalizedMetadata),
   );
-
-  if (volume) {
-    try {
-      const parsedVolume = JSON.parse(volume);
-
-      if (typeof parsedVolume !== "number") {
-        throw new Error("Invalid volume format");
-      }
-    } catch (e) {
-      localStorage.setItem("squeak-volume", "25");
-    }
-  } else {
-    localStorage.setItem("squeak-volume", "25");
-  }
 }

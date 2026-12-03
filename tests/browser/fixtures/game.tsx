@@ -5,6 +5,8 @@ import Board from "~/components/Play/Board";
 import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
+import SqueakPulse from "~/components/Play/SqueakPulse";
+import TopRightControls from "~/components/TopRightControls/TopRightControls";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
 import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
@@ -28,6 +30,7 @@ import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
 import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
+import useScoreboardData from "~/hooks/useScoreboardData";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
 import useStartAnotherRoundHandler from "~/hooks/useStartAnotherRoundHandler";
 import { socket } from "~/lib/socket";
@@ -71,6 +74,30 @@ function DialogFixture() {
   );
 }
 
+function VolumeFixture() {
+  const { setConnectedToRoom, setGameData } = useRoomStoreFields((state) => ({
+    setConnectedToRoom: state.setConnectedToRoom,
+    setGameData: state.setGameData,
+  }));
+  useInitializeAudioContext();
+  useEffect(() => {
+    setConnectedToRoom(true);
+    setGameData({
+      players: {},
+      playerIDsThatLeftMidgame: [],
+      currentRound: 1,
+      board: [],
+    });
+  }, [setConnectedToRoom, setGameData]);
+
+  return (
+    <>
+      <button type="button" className="m-16">Enable audio</button>
+      <TopRightControls />
+    </>
+  );
+}
+
 function GameFixture() {
   const userID = useUserIDContext();
   const {
@@ -102,6 +129,7 @@ function GameFixture() {
   const { clearRoundCards, roundCardPhase } = useStartAnotherRoundHandler();
   useInitializeAudioContext();
   useResetDeckFromCardDraw();
+  useScoreboardData();
   useSharedBoardUpdates();
 
   useEffect(() => {
@@ -177,11 +205,12 @@ function GameFixture() {
   const opponentIDs = Object.keys(gameData.players).filter(
     (id) => id !== userID,
   );
+  const visiblePlayerIDs = opponentIDs.slice(0, VISIBLE_OPPONENT_SEATS);
   const fullTable = opponentIDs.length >= VISIBLE_OPPONENT_SEATS;
   const boardLayout = fullTable ? classes.fivePlayers : classes.fourPlayers;
   const opponents = (
     <OtherPlayersCardContainers
-      otherPlayerIDs={opponentIDs.slice(0, VISIBLE_OPPONENT_SEATS)}
+      otherPlayerIDs={visiblePlayerIDs}
       orderedClassNames={[
         fullTable ? classes.topPlayerCard1 : classes.topPlayerCards,
         classes.leftPlayerCards,
@@ -216,6 +245,7 @@ function GameFixture() {
             <PlayerCardContainer
               cardContainerClass={classes.currentPlayerCards}
             />
+            <SqueakPulse visiblePlayerIDs={visiblePlayerIDs} />
           </main>
           <BoardPlays
             offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
@@ -246,7 +276,7 @@ createRoot(document.getElementById("root")!).render(
   ) : (
     <UserIDProvider>
       <RoomProvider>
-        <GameFixture />
+        {params.has("volume") ? <VolumeFixture /> : <GameFixture />}
       </RoomProvider>
     </UserIDProvider>
   ),

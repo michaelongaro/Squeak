@@ -3,6 +3,7 @@ import { socket } from "~/lib/socket";
 import Board from "~/components/Play/Board";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
+import SqueakPulse from "~/components/Play/SqueakPulse";
 import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
 import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
 import useStartAnotherRoundHandler from "../../hooks/useStartAnotherRoundHandler";
@@ -322,6 +323,7 @@ function Play() {
         )}
 
         <PlayerCardContainer cardContainerClass={classes.currentPlayerCards} />
+        <SqueakPulse visiblePlayerIDs={visiblePlayerIDs} />
       </div>
 
       {!viewportLabel.includes("mobile") && <PlayerPingIndicator />}
