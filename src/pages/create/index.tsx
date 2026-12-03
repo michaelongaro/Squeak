@@ -12,6 +12,7 @@ import {
 } from "~/types/socket";
 import { IoSettingsSharp } from "react-icons/io5";
 import { FaRobot } from "react-icons/fa6";
+import PlayerName from "~/components/playerIcons/PlayerName";
 import { FaUsers } from "react-icons/fa";
 import { Dialog, DialogTrigger } from "~/components/ui/dialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
@@ -75,6 +76,10 @@ const botNames = [
   "Bot Lili",
   "Bot Lilly",
 ];
+
+const roomStepperClassName =
+  "baseFlex w-full gap-4 sm:!justify-between sm:gap-2 sm:px-4";
+const roomStepperValueClassName = "w-8 shrink-0 text-center tabular-nums";
 
 function CreateRoom() {
   const { isSignedIn } = useAuth();
@@ -341,7 +346,8 @@ function CreateRoom() {
           <Button
             variant={"secondary"}
             disabled={showExitRoomSpinner}
-            className="size-9"
+            aria-label={connectedToRoom ? "Leave room" : "Home"}
+            className="size-9 shrink-0"
             onClick={() => {
               if (connectedToRoom) setShowExitRoomSpinner(true);
 
@@ -405,13 +411,16 @@ function CreateRoom() {
             style={{
               filter: "drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.2))",
             }}
-            className="text-xl font-medium text-lightGreen"
+            className="mr-6 min-w-0 truncate text-xl font-medium text-lightGreen tablet:mr-0"
           >
-            {`${
-              connectedToRoom
-                ? `${Object.values(playerMetadata)[0]?.username}'s room`
-                : "Create room"
-            }`}
+            {connectedToRoom ? (
+              <>
+                <PlayerName player={playerMetadata[roomConfig.hostUserID]} />
+                {"'s room"}
+              </>
+            ) : (
+              "Create room"
+            )}
           </div>
 
           <Dialog
@@ -421,11 +430,12 @@ function CreateRoom() {
             <DialogTrigger asChild>
               <Button
                 variant={"text"}
+                aria-label="How to play"
                 includeMouseEvents
                 onClick={() => setShowTutorialDialog(true)}
-                className="baseFlex z-[500] mr-11 ml-auto !p-0 tablet:hidden"
+                className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
               >
-                <MdQuestionMark size={"1.35rem"} />
+                <MdQuestionMark className="size-5" />
               </Button>
             </DialogTrigger>
 
@@ -549,7 +559,7 @@ function CreateRoom() {
 
           <div className="grid grid-cols-[0.42fr_0.58fr] grid-rows-4 items-center gap-y-4 p-1 text-lightGreen sm:grid-cols-2 sm:p-2">
             <Label>Points to win:</Label>
-            <div className="baseFlex w-full gap-4 sm:!justify-between sm:gap-2 sm:px-4">
+            <div className={roomStepperClassName}>
               <Button
                 variant={"secondary"}
                 disabled={roomConfig.pointsToWin <= 25}
@@ -561,7 +571,7 @@ function CreateRoom() {
                 -25
               </Button>
 
-              <div className="w-7 text-center text-lightGreen">
+              <div className={roomStepperValueClassName}>
                 {roomConfig.pointsToWin}
               </div>
 
@@ -578,7 +588,7 @@ function CreateRoom() {
             </div>
 
             <Label htmlFor="lobby-player-limit">Players:</Label>
-            <div className="baseFlex gap-2">
+            <div className={roomStepperClassName}>
               <Button
                 type="button"
                 variant="secondary"
@@ -596,9 +606,9 @@ function CreateRoom() {
               </Button>
               <output
                 id="lobby-player-limit"
-                className="w-7 text-center tabular-nums"
+                className={roomStepperValueClassName}
               >
-                {roomConfig.maxPlayers}
+                {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
               </output>
               <Button
                 type="button"
@@ -735,7 +745,6 @@ function CreateRoom() {
                           playerMetadata[playerID]?.color ||
                           "oklch(64.02% 0.171 15.38)"
                         }
-                        username={playerMetadata[playerID]?.username}
                         playerID={playerID}
                         size={"3rem"}
                         playerIsHost={playerID === roomConfig.hostUserID}
@@ -752,6 +761,7 @@ function CreateRoom() {
                         }
                         showRemovePlayerFromRoomButton={userID !== playerID}
                         playerMetadata={playerMetadata[playerID]}
+                        showBotDifficulty
                         roomHostIsRendering={true}
                         animatePresence={true}
                       />

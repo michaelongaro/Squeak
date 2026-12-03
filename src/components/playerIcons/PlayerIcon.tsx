@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/tooltip";
 import { Sheet, SheetTrigger, SheetContent } from "~/components/ui/sheet";
 import { FiMail } from "react-icons/fi";
+import PlayerName, { getPlayerDisplayName } from "./PlayerName";
 
 const SIZE_DUR = 0.2;
 const FADE_DUR = 0.2;
@@ -31,6 +32,7 @@ interface IPlayerIcon {
   showRemovePlayerFromRoomButton?: boolean;
   onlineStatus?: boolean;
   playerMetadata?: IRoomPlayer;
+  showBotDifficulty?: boolean;
   roomHostIsRendering?: boolean;
   playerIsHost?: boolean;
   style?: CSSProperties;
@@ -44,13 +46,14 @@ function PlayerIcon({
   avatarPath,
   borderColor,
   size,
-  username,
   truncateUsername,
   showAddFriendButton,
   playerID,
   showRemovePlayerFromRoomButton,
   onlineStatus,
   playerMetadata,
+  username = playerMetadata?.username ?? "",
+  showBotDifficulty,
   roomHostIsRendering,
   playerIsHost,
   style,
@@ -60,6 +63,7 @@ function PlayerIcon({
   animateLayout = true,
 }: IPlayerIcon) {
   const userID = useUserIDContext();
+  const namedPlayer = { username, botDifficulty: playerMetadata?.botDifficulty };
 
   const { roomConfig, viewportLabel } = useRoomStoreFields((state) => ({
     roomConfig: state.roomConfig,
@@ -194,7 +198,8 @@ function PlayerIcon({
                         <SheetContent>
                           <div className="baseVertFlex gap-4 p-4">
                             <p className="max-w-64 text-center text-lg text-darkGreen">
-                              Send friend invite to &ldquo;{username}&rdquo;?
+                              Send friend invite to &ldquo;
+                              <PlayerName player={namedPlayer} />&rdquo;?
                             </p>
                             <Button
                               variant={"secondary"}
@@ -356,22 +361,22 @@ function PlayerIcon({
                   <FaCrown size={"0.9rem"} className="mb-[0.1rem] shrink-0" />
                 )}
                 {truncateUsername ? (
-                  <span className="relative max-w-28 truncate" title={username}>
-                    <span
-                      aria-hidden="true"
-                      data-username-baseline
-                      className="inline-block size-0 align-baseline"
-                    />
-                    {username}
+                  <span
+                    className="relative max-w-28 truncate"
+                    title={getPlayerDisplayName(namedPlayer)}
+                  >
+                    <PlayerName player={namedPlayer} trackBaseline />
                   </span>
                 ) : (
-                  username
+                  <span>
+                    <PlayerName player={namedPlayer} />
+                  </span>
                 )}
               </div>
             )}
 
             {/* difficulty toggle button that rotates through easy, medium, hard, and expert */}
-            {!forWhilePlayingSheet && playerMetadata?.botDifficulty && (
+            {showBotDifficulty && playerMetadata?.botDifficulty && (
               <div className="baseVertFlex relative mt-2 w-24 gap-1">
                 <div className="baseFlex w-full gap-2">
                   <div

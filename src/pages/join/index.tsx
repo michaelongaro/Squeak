@@ -98,10 +98,10 @@ function JoinRoom() {
         code: roomCode,
         playerMetadata: playerMetadata[userID],
       },
-      (response?: "roomIsFull" | "gameStarted") => {
-        if (response === undefined) {
-          push(`join/${roomCode}`);
+      (response?: "roomIsFull" | "gameStarted" | null) => {
+        if (!response) {
           setConnectedToRoom(true);
+          void push(`/join/${roomCode}`);
         }
       },
     );
@@ -213,7 +213,8 @@ function JoinRoom() {
         <div className="baseFlex sticky left-0 top-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
           <Button
             variant={"secondary"}
-            className="size-9"
+            aria-label="Home"
+            className="size-9 shrink-0"
             onClick={() => leaveRoom()}
           >
             <IoHome className="size-5" />
@@ -223,7 +224,7 @@ function JoinRoom() {
             style={{
               filter: "drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.2))",
             }}
-            className="text-xl font-medium text-lightGreen"
+            className="mr-6 min-w-0 truncate text-xl font-medium text-lightGreen tablet:mr-0"
           >
             Join room
           </div>
@@ -235,11 +236,12 @@ function JoinRoom() {
             <DialogTrigger asChild>
               <Button
                 variant={"text"}
+                aria-label="How to play"
                 includeMouseEvents
                 onClick={() => setShowTutorialDialog(true)}
-                className="baseFlex z-[500] ml-auto mr-11 !p-0 tablet:hidden"
+                className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
               >
-                <MdQuestionMark size={"1.35rem"} />
+                <MdQuestionMark className="size-5" />
               </Button>
             </DialogTrigger>
 

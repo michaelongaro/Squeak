@@ -10,6 +10,7 @@ import { MdCopyAll } from "react-icons/md";
 import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
 import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
+import PlayerName from "~/components/playerIcons/PlayerName";
 import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
 import { Dialog, DialogTrigger } from "~/components/ui/dialog";
 import { MdQuestionMark } from "react-icons/md";
@@ -27,7 +28,7 @@ import {
 import { useUserIDContext } from "../../context/UserIDContext";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
 import { type IGameMetadata, type IRoomPlayersMetadata } from "~/types/socket";
-import { type IRoomConfig } from "~/types/room";
+import { MAX_ROOM_PLAYERS, type IRoomConfig } from "~/types/room";
 import { Label } from "~/components/ui/label";
 import { Input } from "~/components/ui/input";
 import UnableToJoinRoom from "~/components/Play/UnableToJoinRoom";
@@ -498,7 +499,8 @@ function JoinRoom() {
                 <Button
                   variant={"secondary"}
                   disabled={showExitRoomSpinner}
-                  className="size-9"
+                  aria-label="Leave room"
+                  className="size-9 shrink-0"
                   onClick={() => {
                     setShowExitRoomSpinner(true);
 
@@ -546,13 +548,18 @@ function JoinRoom() {
                   style={{
                     filter: "drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.2))",
                   }}
-                  className="text-xl font-medium text-lightGreen"
+                  className="mr-6 min-w-0 truncate text-xl font-medium text-lightGreen tablet:mr-0"
                 >
-                  {`${
-                    connectedToRoom
-                      ? `${Object.values(playerMetadata)[0]?.username}'s room`
-                      : "Join room"
-                  }`}
+                  {connectedToRoom ? (
+                    <>
+                      <PlayerName
+                        player={playerMetadata[roomConfig.hostUserID]}
+                      />
+                      {"'s room"}
+                    </>
+                  ) : (
+                    "Join room"
+                  )}
                 </div>
 
                 <Dialog
@@ -562,11 +569,12 @@ function JoinRoom() {
                   <DialogTrigger asChild>
                     <Button
                       variant={"text"}
+                      aria-label="How to play"
                       includeMouseEvents
                       onClick={() => setShowTutorialDialog(true)}
-                      className="baseFlex z-[500] ml-auto mr-11 !p-0 tablet:hidden"
+                      className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
                     >
-                      <MdQuestionMark size={"1.35rem"} />
+                      <MdQuestionMark className="size-5" />
                     </Button>
                   </DialogTrigger>
 
@@ -585,7 +593,9 @@ function JoinRoom() {
                     {roomConfig?.pointsToWin}
 
                     <div>Players:</div>
-                    {roomConfig?.maxPlayers}
+                    <div className="tabular-nums">
+                      {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
+                    </div>
 
                     <div>Room visibility:</div>
                     {roomConfig?.isPublic ? "Public" : "Private"}
@@ -690,9 +700,9 @@ function JoinRoom() {
                                   ) !== -1
                                 : false
                             }
-                            username={playerMetadata[playerID]?.username}
                             size={"3rem"}
                             playerMetadata={playerMetadata[playerID]}
+                            showBotDifficulty
                             animatePresence={true}
                           />
                         ))}

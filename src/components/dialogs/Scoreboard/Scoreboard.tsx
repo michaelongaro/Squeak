@@ -12,6 +12,7 @@ import {
   useRoomStoreFields,
 } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
+import PlayerName from "../../playerIcons/PlayerName";
 import playClasses from "~/components/Play/Play.module.css";
 import { roundCardTransitionMs } from "~/hooks/useStartAnotherRoundHandler";
 import { FaTrophy } from "react-icons/fa6";
@@ -49,6 +50,10 @@ const confettiAngles = {
 function formatPlace(rank: number) {
   const ordinal = ranking[rank];
   return ordinal ? `${ordinal} Place` : "-";
+}
+
+function squeakModifierLabel(modifier: number) {
+  return modifier < 0 ? "Squeak penalty" : "Squeak bonus";
 }
 
 interface IPlayerColorVariants {
@@ -508,7 +513,9 @@ function Scoreboard({
                       </div>
 
                       <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
-                        {playerMetadata[player.playerID]?.username}
+                        <span>
+                          <PlayerName player={playerMetadata[player.playerID]} />
+                        </span>
                       </div>
 
                       <div className="baseFlex h-8 w-[50px]">
@@ -612,8 +619,13 @@ function Scoreboard({
                         </div>
                       </div>
 
-                      <div className="align-center flex w-full justify-between gap-4 px-3 text-sm leading-5">
-                        Squeak
+                      <div className="flex w-full items-center justify-between gap-4 px-3 text-sm leading-5 whitespace-nowrap">
+                        <span>
+                          {squeakModifierLabel(
+                            scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
+                              .squeakModifier,
+                          )}
+                        </span>
                         <div className="baseFlex w-10 !justify-end">
                           <div
                             style={{
@@ -798,11 +810,14 @@ function Scoreboard({
                     }}
                     className="text-center text-sm"
                   >
-                    {scoreboardMetadata.gameWinnerID
-                      ? playerMetadata[scoreboardMetadata.gameWinnerID]
-                          ?.username
-                      : playerMetadata[scoreboardMetadata.roundWinnerID]
-                          ?.username}
+                    <PlayerName
+                      player={
+                        playerMetadata[
+                          scoreboardMetadata.gameWinnerID ??
+                            scoreboardMetadata.roundWinnerID
+                        ]
+                      }
+                    />
                     {` won the ${
                       scoreboardMetadata.gameWinnerID ? "game" : "round"
                     }!`}
@@ -1042,9 +1057,13 @@ function Scoreboard({
           useSplitScoreboard ? "min-w-0 break-words text-sm" : "text-lg"
         }
       >
-        {scoreboardMetadata.gameWinnerID
-          ? playerMetadata[scoreboardMetadata.gameWinnerID]?.username
-          : playerMetadata[scoreboardMetadata.roundWinnerID]?.username}
+        <PlayerName
+          player={
+            playerMetadata[
+              scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
+            ]
+          }
+        />
         {` won the ${scoreboardMetadata.gameWinnerID ? "game" : "round"}!`}
       </div>
 
@@ -1154,7 +1173,7 @@ function Scoreboard({
                           ] ?? "-"}
                         </span>
                         <span className="truncate">
-                          {playerMetadata[player.playerID]?.username}
+                          <PlayerName player={playerMetadata[player.playerID]} />
                         </span>
                         <span className="text-right tabular-nums">
                           {animateTotalValue
@@ -1211,7 +1230,7 @@ function Scoreboard({
                           "black",
                       }}
                     >
-                      {playerMetadata[player.playerID]?.username}
+                      <PlayerName player={playerMetadata[player.playerID]} />
                     </div>
                   </div>
 
@@ -1258,8 +1277,8 @@ function Scoreboard({
                         </div>
                       </div>
 
-                      <div className="align-center flex w-full justify-between px-1 text-lg leading-6 2xl:px-4">
-                        Squeak
+                      <div className="flex w-full items-center justify-between gap-1 px-1 text-sm leading-6 whitespace-nowrap 2xl:pr-4">
+                        <span>{squeakModifierLabel(player.squeakModifier)}</span>
                         <div className="baseFlex">
                           <div
                             style={{

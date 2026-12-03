@@ -43,7 +43,7 @@ export function joinRoomHandler(
         void socket.join(code);
         socket.emit("playerMetadataUpdated", players);
         socket.emit("roomConfigUpdated", room.roomConfig);
-        callback?.(undefined);
+        callback?.();
         return;
       }
 
@@ -90,8 +90,7 @@ export function joinRoomHandler(
 
       io.in(code).emit("roomConfigUpdated", room.roomConfig);
 
-      // TODO: this prob errors out if not defined in inital socket.emit("joinRoom") right?
-      callback?.(undefined);
+      callback?.();
 
       await prisma.room.update({
         where: {

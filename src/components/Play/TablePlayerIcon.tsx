@@ -17,9 +17,10 @@ function trimUsernameLineBox(
 
   let visibleName = username;
   if (label.scrollWidth > label.clientWidth) {
+    const availableTextWidth = label.clientWidth - baseline.offsetLeft;
     let prefix = "";
     for (const { segment } of new Intl.Segmenter().segment(username)) {
-      if (context.measureText(`${prefix}${segment}…`).width > label.clientWidth)
+      if (context.measureText(`${prefix}${segment}…`).width > availableTextWidth)
         break;
       prefix += segment;
     }
@@ -92,7 +93,7 @@ export default function TablePlayerIcon({
       window.removeEventListener("resize", keepEdgeVisible);
       document.fonts.removeEventListener("loadingdone", keepEdgeVisible);
     };
-  }, [alignWith, player?.username]);
+  }, [alignWith, player?.username, player?.botDifficulty]);
 
   return (
     <div
@@ -104,7 +105,7 @@ export default function TablePlayerIcon({
       <PlayerIcon
         avatarPath={player?.avatarPath || "/avatars/rabbit.svg"}
         borderColor={player?.color || "oklch(64.02% 0.171 15.38)"}
-        username={player?.username}
+        playerMetadata={player}
         size={size}
         animateLayout={false}
         truncateUsername

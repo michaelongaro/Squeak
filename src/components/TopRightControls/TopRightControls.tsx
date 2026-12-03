@@ -189,14 +189,23 @@ function TopRightControls() {
   ]);
 
   if (viewportLabel.includes("mobile")) {
+    const hasLobbyHeader =
+      route === "/create" ||
+      route === "/join" ||
+      (route === "/join/[...roomCode]" && connectedToRoom);
+
     return (
       <Sheet
         open={showSettingsSheet}
         onOpenChange={(isOpen) => setShowSettingsSheet(isOpen)}
       >
         <div
-          className={`baseFlex fixed right-2 !z-[150] h-8 w-8 ${
-            !asPath.includes("/game") ? "top-3" : "top-1.5"
+          className={`baseFlex fixed !z-[150] size-8 ${
+            hasLobbyHeader
+              ? "top-2.5 right-12"
+              : asPath.includes("/game")
+                ? "top-1.5 right-2"
+                : "top-3 right-2"
           }`}
         >
           <SheetTrigger
@@ -1775,7 +1784,6 @@ function WhilePlayingSheet({
                       playerID={playerID}
                       playerIsHost={playerID === roomConfig.hostUserID}
                       showAddFriendButton={false}
-                      username={playerMetadata[playerID]?.username}
                       size={"3rem"}
                       playerMetadata={playerMetadata[playerID]}
                       forWhilePlayingSheet

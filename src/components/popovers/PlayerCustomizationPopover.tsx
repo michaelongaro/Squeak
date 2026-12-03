@@ -37,7 +37,7 @@ function PlayerCustomizationPopover({
           forCreateAndJoin
         />
       </PopoverTrigger>
-      <PopoverContent>
+      <PopoverContent className={type === "back" ? "p-0" : undefined}>
         <PlayerCustomizationPicker
           type={type}
           localPlayerMetadata={localPlayerMetadata}

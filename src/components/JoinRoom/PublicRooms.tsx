@@ -12,10 +12,10 @@ import {
 import { Button } from "~/components/ui/button";
 import { FaUsers } from "react-icons/fa";
 import { BiArrowBack } from "react-icons/bi";
-import { type IRoomConfig } from "~/types/room";
 import { TbCards } from "react-icons/tb";
 import { useRouter } from "next/router";
 import { AnimatePresence, motion } from "framer-motion";
+import toast from "react-hot-toast";
 
 const obscenityMatcher = new RegExpMatcher({
   ...englishDataset.build(),
@@ -29,13 +29,11 @@ function PublicRooms() {
   const {
     playerMetadata,
     setConnectedToRoom,
-    setRoomConfig,
     friendData,
     viewportLabel,
   } = useRoomStoreFields((state) => ({
     playerMetadata: state.playerMetadata,
     setConnectedToRoom: state.setConnectedToRoom,
-    setRoomConfig: state.setRoomConfig,
     friendData: state.friendData,
     viewportLabel: state.viewportLabel,
   }));
@@ -57,38 +55,54 @@ function PublicRooms() {
   const [showExitRoomSpinnerIndex, setShowExitRoomSpinnerIndex] =
     useState<number>(-1);
 
-  function joinRoom(roomConfig: IRoomConfig) {
-    setRoomConfig(roomConfig);
+  const player = playerMetadata[userID];
 
-    socket.emit(
+  function joinRoom(code: string) {
+    if (!player?.username) {
+      setShowExitRoomSpinnerIndex(-1);
+      return;
+    }
+
+    socket.timeout(5000).emit(
       "joinRoom",
       {
         userID,
-        code: roomConfig.code,
-        playerMetadata: playerMetadata[userID],
+        code,
+        playerMetadata: player,
       },
-      (response?: "roomIsFull" | "gameStarted") => {
-        if (response === undefined) {
-          setConnectedToRoom(true);
-          push(`join/${roomConfig.code}`);
+      (error: Error | null, response?: "roomIsFull" | "gameStarted" | null) => {
+        if (error || response) {
+          setShowExitRoomSpinnerIndex(-1);
+          const message =
+            response === "roomIsFull"
+              ? "Room is full."
+              : response === "gameStarted"
+                ? "Game has already started."
+                : "Couldn't join the room. Try again.";
+          toast.error(message, { duration: 4000 });
+          void refetch();
+          return;
         }
-      },
-    );
 
-    // if player has invite(s) to this room, remove them
-    if (roomInviteIDs) {
-      for (const friend of roomInviteIDs) {
-        if (friend.roomCode === roomConfig.code) {
+        setConnectedToRoom(true);
+        for (const friend of roomInviteIDs ?? []) {
+          if (friend.roomCode !== code) continue;
           socket.emit("modifyFriendData", {
             action: "acceptRoomInvite",
             initiatorID: userID,
             targetID: friend.id,
-            roomCode: roomConfig.code,
+            roomCode: code,
             currentRoomIsPublic: true,
           });
         }
-      }
-    }
+
+        void push(`/join/${code}`)
+          .catch(() => {
+            toast.error("Couldn't open the room. Try again.", { duration: 4000 });
+          })
+          .finally(() => setShowExitRoomSpinnerIndex(-1));
+      },
+    );
   }
 
   return (
@@ -105,7 +119,7 @@ function PublicRooms() {
             setFetchingNewRooms(true);
             setTimeout(() => {
               setFetchingNewRooms(false);
-              refetch();
+              void refetch();
             }, 500);
           }}
           className="absolute -top-2 -mb-4 gap-2 !px-4 text-sm !font-medium"
@@ -177,11 +191,10 @@ function PublicRooms() {
                       <div className="absolute right-2 sm:right-4">
                         <Button
                           variant={"secondary"}
+                          aria-label={`Join ${room.hostUsername}'s room`}
                           disabled={
-                            playerMetadata[userID]?.username.length === 0 ||
-                            obscenityMatcher.hasMatch(
-                              playerMetadata[userID]?.username ?? "",
-                            ) ||
+                            !player?.username ||
+                            obscenityMatcher.hasMatch(player.username) ||
                             showExitRoomSpinnerIndex !== -1
                           }
                           className="w-[40px] !px-2 text-sm tablet:w-[49px]"
@@ -189,7 +202,7 @@ function PublicRooms() {
                             setShowExitRoomSpinnerIndex(index);
 
                             setTimeout(() => {
-                              joinRoom(room);
+                              joinRoom(room.code);
                             }, 500);
                           }}
                         >

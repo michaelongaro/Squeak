@@ -1,8 +1,11 @@
 import type { ICard } from "../src/utils/generateDeckAndSqueakCards";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import test from "node:test";
 import type { NextApiRequest, NextApiResponse } from "next";
-import type { Server } from "socket.io";
+import { Server } from "socket.io";
+import { io as connectSocket } from "socket.io-client";
 import type {
   IGameData,
   IMiscRoomData,
@@ -241,6 +244,43 @@ void test("repeated joins do not consume another slot and started games reject n
   );
   assert.equal(response, "gameStarted");
   assert.equal(f.roomData.TEST!.players.new, undefined);
+});
+
+void test("successful lobby joins acknowledge with no value over Socket.IO", async (t) => {
+  t.mock.method(prisma.room, "update", async () => ({}));
+  const { roomData } = fixture();
+  const room = roomData.TEST!;
+  room.roomConfig.gameStarted = false;
+  const httpServer = createServer();
+  const server = new Server(httpServer);
+  server.on("connection", (socket: PlayerSocket) => {
+    joinRoomHandler(server, socket, roomData);
+  });
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+  const client = connectSocket(`http://127.0.0.1:${address.port}`);
+
+  try {
+    const request = {
+      code: "TEST",
+      userID: "guest",
+      playerMetadata: { ...room.players.a, username: "Guest" },
+    };
+    assert.equal(
+      await client.timeout(3000).emitWithAck("joinRoom", request),
+      undefined,
+    );
+    assert.equal(
+      await client.timeout(3000).emitWithAck("joinRoom", request),
+      undefined,
+    );
+    assert.equal(room.roomConfig.playersInRoom, 3);
+  } finally {
+    client.disconnect();
+    await server.close();
+  }
 });
 
 void test("an eight-seat room fills, rejects a ninth seat, and deals to all eight", async (t) => {

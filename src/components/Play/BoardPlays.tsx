@@ -7,6 +7,9 @@ import {
   type CSSProperties,
 } from "react";
 import Image from "next/image";
+import PlayerName, {
+  getPlayerDisplayName,
+} from "~/components/playerIcons/PlayerName";
 import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
@@ -457,7 +460,6 @@ function OffscreenMoveToast({
 }) {
   const suit = suits[card.suit];
   const isRed = card.suit === "H" || card.suit === "D";
-  const username = player?.username || "Player";
 
   return (
     <div
@@ -473,8 +475,11 @@ function OffscreenMoveToast({
         className="size-5 shrink-0 rounded-full border bg-white/90 p-0.5"
         style={{ borderColor: player?.color || DEFAULT_COLOR }}
       />
-      <span className="truncate font-medium" title={username}>
-        {username}
+      <span
+        className="truncate font-medium"
+        title={getPlayerDisplayName(player) || "Player"}
+      >
+        <PlayerName player={player} fallback="Player" />
       </span>
       <span className="sr-only">
         {" "}
