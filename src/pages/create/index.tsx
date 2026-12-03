@@ -64,6 +64,16 @@ const botNames = [
   "Bot Gilbert",
   "Bot Anthony",
   "Bot Amber",
+  "Bot Nathan",
+  "Bot Joey",
+  "Bot Jackie",
+  "Bot Cole",
+  "Bot Justin",
+  "Bot Jacqueline",
+  "Bot Aiden",
+  "Bot Kevin",
+  "Bot Lili",
+  "Bot Lilly",
 ];
 
 function CreateRoom() {
@@ -327,7 +337,7 @@ function CreateRoom() {
       className="baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:!justify-center tablet:pt-16"
     >
       <div className="baseVertFlex relative gap-8">
-        <div className="baseFlex sticky left-0 top-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
+        <div className="baseFlex sticky top-0 left-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
           <Button
             variant={"secondary"}
             disabled={showExitRoomSpinner}
@@ -413,7 +423,7 @@ function CreateRoom() {
                 variant={"text"}
                 includeMouseEvents
                 onClick={() => setShowTutorialDialog(true)}
-                className="baseFlex z-[500] ml-auto mr-11 !p-0 tablet:hidden"
+                className="baseFlex z-[500] mr-11 ml-auto !p-0 tablet:hidden"
               >
                 <MdQuestionMark size={"1.35rem"} />
               </Button>
@@ -463,7 +473,7 @@ function CreateRoom() {
                         ? 1
                         : 0,
                   }}
-                  className="absolute right-1 top-0 text-xl text-red-600 transition-opacity"
+                  className="absolute top-0 right-1 text-xl text-red-600 transition-opacity"
                 >
                   *
                 </div>
@@ -476,7 +486,7 @@ function CreateRoom() {
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.15 }}
-                      className="baseVertFlex absolute -right-2 top-11 z-[200] whitespace-nowrap rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm text-[hsl(0,84%,40%)] shadow-md tablet:right-[-255px] tablet:top-0"
+                      className="baseVertFlex absolute top-11 -right-2 z-[200] rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm whitespace-nowrap text-[hsl(0,84%,40%)] shadow-md tablet:top-0 tablet:right-[-255px]"
                     >
                       <div>Username not allowed,</div>
                       <div className="text-center">
@@ -532,7 +542,7 @@ function CreateRoom() {
         )}
 
         <fieldset className="w-[350px] rounded-md border-2 border-white p-2 sm:min-w-[450px] sm:p-4">
-          <legend className="baseFlex gap-2 pl-4 pr-4 text-left text-lg text-lightGreen">
+          <legend className="baseFlex gap-2 pr-4 pl-4 text-left text-lg text-lightGreen">
             <IoSettingsSharp size={"1.25rem"} />
             Room settings
           </legend>
@@ -574,7 +584,8 @@ function CreateRoom() {
                 variant="secondary"
                 aria-label="Decrease player limit"
                 disabled={
-                  roomConfig.maxPlayers <= Math.max(MIN_ROOM_PLAYERS, roomConfig.playersInRoom)
+                  roomConfig.maxPlayers <=
+                  Math.max(MIN_ROOM_PLAYERS, roomConfig.playersInRoom)
                 }
                 onClick={() =>
                   updateRoomConfig("maxPlayers", roomConfig.maxPlayers - 1)
@@ -699,7 +710,7 @@ function CreateRoom() {
                       playerMetadata: getNewBotMetadata(),
                     });
                   }}
-                  className="baseFlex gap-2.5 whitespace-nowrap !px-4 text-sm"
+                  className="baseFlex gap-2.5 !px-4 text-sm whitespace-nowrap"
                 >
                   <FaRobot size={"1.25rem"} />
                   Add Bot
