@@ -423,6 +423,116 @@ async function openTable(
   };
 }
 
+void test("the ready buzzer glows, travels into its base, and stops on the scoreboard", async () => {
+  for (const hasTouch of [true, false]) {
+    const viewport = hasTouch
+      ? { width: 390, height: 844 }
+      : { width: 1600, height: 900 };
+    const table = await openTable(2, viewport, { hasTouch });
+
+    try {
+      const { page, roomCode } = table;
+      gameData[roomCode]!.players.host!.squeakDeck = [];
+      sendSnapshot(roomCode);
+      await table.mount();
+
+      const buzzer = page.locator("#hostBuzzer");
+      const button = buzzer.getByRole("button", { name: "Squeak" });
+      const cap = buzzer.locator("img").last();
+      const glow = () =>
+        buzzer.evaluate((element) => ({
+          opacity: getComputedStyle(element).opacity,
+          animation: getComputedStyle(element, "::before").animationName,
+        }));
+
+      const ready = await glow();
+      assert.equal(ready.opacity, "1");
+      assert.notEqual(ready.animation, "none");
+
+      const client = tableClients.get(roomCode)!;
+      if (!hasTouch) {
+        await buzzer.evaluate(async (element) => {
+          await Promise.allSettled(
+            element
+              .getAnimations()
+              .filter((animation) => animation.effect?.getTiming().iterations === 1)
+              .map((animation) => animation.finished),
+          );
+        });
+        const baseBounds = await buzzer.locator("img").first().boundingBox();
+        const faceBounds = await cap.boundingBox();
+        assert.ok(baseBounds && faceBounds);
+        const clip = {
+          ...baseBounds,
+          y: faceBounds.y,
+          height: baseBounds.y + baseBounds.height - faceBounds.y,
+        };
+        const readVisibleCap = async () => {
+          const { data, info } = await sharp(await page.screenshot({ clip }))
+            .removeAlpha()
+            .raw()
+            .toBuffer({ resolveWithObject: true });
+          const rows = new Set<number>();
+          for (let offset = 0; offset < data.length; offset += info.channels) {
+            const red = data[offset] ?? 0;
+            const green = data[offset + 1] ?? 0;
+            const blue = data[offset + 2] ?? 0;
+            if (red > 100 && red > green + 60 && red > blue + 60) {
+              rows.add(Math.floor(offset / info.channels / info.width));
+            }
+          }
+          assert.ok(rows.size > 0);
+          return { height: rows.size, bottom: Math.max(...rows) };
+        };
+        const rest = await readVisibleCap();
+        await button.focus();
+        await page.keyboard.down("Space");
+        await page.waitForFunction((element) => {
+          const style = getComputedStyle(element);
+          const stroke = Number.parseFloat(style.getPropertyValue("--stroke"));
+          const transform = new DOMMatrixReadOnly(style.transform);
+          return (
+            transform.m42 >= stroke - 0.1 &&
+            transform.m11 === 1 &&
+            transform.m22 === 1
+          );
+        }, await cap.elementHandle());
+        const pressed = await readVisibleCap();
+        assert.ok(pressed.height < rest.height * 0.75);
+        assert.ok(Math.abs(pressed.bottom - rest.bottom) <= 2);
+      }
+
+      const roundOver = once(client, "roundOver", {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (hasTouch) {
+        await button.tap();
+      } else {
+        await page.keyboard.up("Space");
+      }
+      assert.deepEqual(await roundOver, [
+        { playerWhoSqueakedID: "host", roomCode },
+      ]);
+
+      client.emit("fixtureScoreboard", {
+        roundWinnerID: "host",
+        gameWinnerID: null,
+        playerRoundDetails: {},
+      } satisfies IScoreboardMetadata);
+      await page.getByRole("dialog", { name: "Round over!" }).waitFor();
+      assert.equal(await buzzer.locator("button").isDisabled(), true);
+      assert.deepEqual(await glow(), { opacity: "1", animation: "none" });
+      await page.waitForFunction((element) => {
+        return (
+          new DOMMatrixReadOnly(getComputedStyle(element).transform).m42 === 0
+        );
+      }, await cap.elementHandle());
+    } finally {
+      await table.close();
+    }
+  }
+});
+
 void test("squeak pulses follow the buzzer or a visible edge and use the squeaker's color", async () => {
   const cases = [
     { width: 390, height: 844, squeaker: "guest2", origin: "left" },

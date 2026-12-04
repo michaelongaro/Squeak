@@ -1,0 +1,150 @@
+.buzzer {
+  --cap-width: 40px;
+  --sprite-height: 28px;
+  --face-height: 18px;
+  --cap-top: -3px;
+  --stroke: 9px;
+  --cap-inset: calc((100% - var(--cap-width)) / 2);
+  --face-radius: calc(var(--face-height) / 2);
+
+  position: relative;
+  z-index: 100;
+  width: 50px;
+  height: 30px;
+  user-select: none;
+  animation: appear 360ms ease-out;
+}
+
+@media (min-height: 700px) and (min-width: 1024px) {
+  .buzzer {
+    --sprite-height: 30px;
+    --face-height: 19px;
+    --stroke: 12px;
+
+    width: 57px;
+    height: 35px;
+  }
+}
+
+@media (min-height: 800px) and (min-width: 1500px) {
+  .buzzer {
+    --cap-width: 50px;
+    --sprite-height: 35px;
+    --face-height: 22px;
+    --cap-top: -5px;
+    --stroke: 14px;
+
+    width: 65px;
+    height: 40px;
+  }
+}
+
+.buzzer[data-scoreboard] {
+  animation: none;
+}
+
+.buzzer::before {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  box-shadow: 0 0 7px 2px rgb(216 255 218 / 65%);
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.buzzer[data-ready]::before {
+  animation: breathe 3s ease-in-out infinite;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .buzzer[data-ready]:hover::before {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+.baseplate,
+.capTrack,
+.sidewall,
+.cap,
+.hitArea {
+  position: absolute;
+}
+
+.baseplate {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: brightness(1.22);
+}
+
+/* The track ends at the fixed aperture, where the cap sits at full travel. */
+.capTrack {
+  --travel: calc(var(--stroke) * var(--press-progress, 0));
+
+  inset: var(--cap-top) var(--cap-inset) auto;
+  height: calc(var(--face-height) + var(--stroke));
+  overflow: hidden;
+  border-radius: 0 0 50% 50% / 0 0 var(--face-radius) var(--face-radius);
+}
+
+.sidewall {
+  inset: calc(var(--face-radius) + var(--travel)) 0 0;
+  background:
+    linear-gradient(transparent 40%, rgb(77 0 4 / 52%)),
+    linear-gradient(90deg, #9c0a0f, #e92729 30%, #d30f16 70%, #8a070e);
+}
+
+.cap {
+  inset: 0 0 auto;
+  width: 100%;
+  height: var(--sprite-height);
+  clip-path: ellipse(50% var(--face-radius) at 50% var(--face-radius));
+  transform: translateY(var(--travel));
+  background-color: #f41c21;
+}
+
+.hitArea {
+  inset: var(--cap-top) 0 0;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hitArea:focus-visible {
+  outline: 2px solid var(--color-lightGreen);
+  outline-offset: 3px;
+}
+
+@keyframes appear {
+  0% {
+    scale: 0.68;
+  }
+  70% {
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buzzer {
+    animation: none;
+  }
+
+  .buzzer[data-ready]::before {
+    opacity: 0.65;
+    animation: none;
+  }
+}
