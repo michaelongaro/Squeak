@@ -29,11 +29,6 @@ const montserrat = Montserrat({
   subsets: ["latin"],
 });
 
-function isIOS() {
-  // @ts-expect-error - TS currently doesn't know about the MSStream global
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-}
-
 function getTitleMetadata(path: string) {
   if (path === "/") {
     return "Squeak";
@@ -61,17 +56,6 @@ function GeneralLayout({ children }: GeneralLayout) {
       setShowUserWasKickedDialog: state.setShowUserWasKickedDialog,
       deckVariant: state.deckVariant,
     }));
-
-  // prevents iOS overscrolling on the /game page for better UX while playing
-  useEffect(() => {
-    if (asPath.includes("game") && isIOS()) {
-      document.documentElement.style.overscrollBehavior = "none";
-      document.body.style.overflowY = "scroll";
-    } else {
-      document.documentElement.style.overscrollBehavior = "auto";
-      document.body.style.overflowY = "auto";
-    }
-  }, [asPath]);
 
   // there was a semi-niche sequence on mobile where user could accidentally end up
   // selecting the entire page while playing a game, so this prevents that

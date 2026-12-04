@@ -196,9 +196,6 @@
   }
 
   .fullBoardGrid {
-    width: 100vw;
-    height: 100dvh;
-    overflow: hidden;
     /* Four 95px board cells, three gaps, and the board padding and border. */
     grid-template-rows: minmax(210px, 1fr) minmax(416px, 2fr) minmax(210px, 1fr);
     place-items: center;

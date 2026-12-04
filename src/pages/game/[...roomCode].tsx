@@ -4,8 +4,7 @@ import Board from "~/components/Play/Board";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import SqueakPulse from "~/components/Play/SqueakPulse";
-import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
-import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
+import RoundDialog from "~/components/dialogs/RoundDialog";
 import useStartAnotherRoundHandler from "../../hooks/useStartAnotherRoundHandler";
 import useReturnToRoomHandler from "../../hooks/useReturnToRoomHandler";
 import { AnimatePresence, motion } from "framer-motion";
@@ -21,7 +20,6 @@ import { type Room } from "~/generated/browser";
 import { useRouter } from "next/router";
 import { useAuth } from "@clerk/nextjs";
 import { api } from "~/utils/api";
-import { Dialog } from "~/components/ui/dialog";
 import UnableToJoinRoom from "~/components/Play/UnableToJoinRoom";
 import {
   Tooltip,
@@ -51,9 +49,7 @@ function Play() {
     gameData,
     playerMetadata,
     setGameData,
-    showScoreboard,
     setShowShufflingCountdown,
-    showShufflingCountdown,
     voteType,
     showVotingDialog,
     setShowVotingDialog,
@@ -66,9 +62,7 @@ function Play() {
     gameData: state.gameData,
     playerMetadata: state.playerMetadata,
     setGameData: state.setGameData,
-    showScoreboard: state.showScoreboard,
     setShowShufflingCountdown: state.setShowShufflingCountdown,
-    showShufflingCountdown: state.showShufflingCountdown,
     voteType: state.voteType,
     showVotingDialog: state.showVotingDialog,
     setShowVotingDialog: state.setShowVotingDialog,
@@ -228,9 +222,10 @@ function Play() {
 
   useEffect(() => {
     return () => {
-      setShowScoreboard(false); // makes sure to reset this state when leaving the page
+      setShowScoreboard(false);
+      setShowShufflingCountdown(false);
     };
-  }, [setShowScoreboard]);
+  }, [setShowScoreboard, setShowShufflingCountdown]);
 
   const otherPlayerIDs = useMemo(
     () =>
@@ -293,7 +288,8 @@ function Play() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className="baseVertFlex relative h-dvh w-screen select-none desktop:block"
+      data-play-screen=""
+      className="baseVertFlex relative select-none desktop:block"
     >
       <div
         key={gameData.currentRound}
@@ -339,22 +335,10 @@ function Play() {
         )}
       </AnimatePresence>
 
-      <Dialog open={showShufflingCountdown}>
-        <AnimatePresence>
-          {showShufflingCountdown && <ShufflingCountdownDialog />}
-        </AnimatePresence>
-      </Dialog>
-
-      <Dialog open={showScoreboard}>
-        <AnimatePresence>
-          {showScoreboard && (
-            <Scoreboard
-              onStartNextRound={clearRoundCards}
-              clearingRoundCards={roundCardPhase === "clearing"}
-            />
-          )}
-        </AnimatePresence>
-      </Dialog>
+      <RoundDialog
+        onStartNextRound={clearRoundCards}
+        roundCardPhase={roundCardPhase}
+      />
     </motion.div>
   );
 }

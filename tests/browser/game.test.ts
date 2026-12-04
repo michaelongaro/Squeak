@@ -2000,3 +2000,87 @@ for (const [device, viewport] of [
     },
   );
 }
+
+void test(
+  "resizing through the next-round handoff keeps the play screen contained and dimmed",
+  { timeout: 15_000 },
+  async () => {
+    const table = await openTable(5, { width: 1600, height: 900 });
+    try {
+      const { page, roomCode } = table;
+      const client = tableClients.get(roomCode)!;
+      await table.mount();
+      client.emit("fixtureScoreboard", {
+        gameWinnerID: null,
+        roundWinnerID: "host",
+        playerRoundDetails: {},
+      } satisfies IScoreboardMetadata);
+      await page.getByRole("dialog", { name: "Round over!" }).waitFor();
+
+      const backdrop = await page
+        .locator('[data-state="open"][class~="bg-black/70"]')
+        .elementHandle();
+      assert.ok(backdrop);
+      await page.waitForFunction(
+        (element) => getComputedStyle(element).opacity === "1",
+        backdrop,
+      );
+      const stopSampling = await page.evaluateHandle((overlay) => {
+        const failures = new Set<string>();
+        const timer = setInterval(() => {
+          const root = document.documentElement;
+          if (
+            root.scrollWidth > root.clientWidth ||
+            root.scrollHeight > root.clientHeight
+          ) {
+            failures.add(
+              `The page overflowed at ${root.clientWidth}×${root.clientHeight}`,
+            );
+          }
+          if (
+            !overlay.isConnected ||
+            Number(getComputedStyle(overlay).opacity) < 0.99
+          ) {
+            failures.add("The backdrop faded or was replaced during the handoff");
+          }
+        }, 10);
+        return () => {
+          clearInterval(timer);
+          return [...failures];
+        };
+      }, backdrop);
+
+      await page.setViewportSize({ width: 390, height: 760 });
+      gameData[roomCode] = makeGame(5, 2);
+      client.emit("startNewRound", { roomCode, gameData: gameData[roomCode] });
+      await page.setViewportSize({ width: 300, height: 220 });
+
+      const shuffle = page.getByRole("dialog", {
+        name: "Shuffling deck for round 2",
+      });
+      await shuffle.getByText("Shuffling decks").waitFor();
+      const bounds = await shuffle.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 300);
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 220);
+      assert.deepEqual(await stopSampling.evaluate((stop) => stop()), []);
+      await page.getByRole("dialog").waitFor({ state: "detached", timeout: 8000 });
+
+      await page.setViewportSize({ width: 700, height: 365 });
+      await page.mouse.wheel(400, 400);
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const root = document.documentElement;
+          return [
+            root.scrollWidth - root.clientWidth,
+            root.scrollHeight - root.clientHeight,
+            scrollX,
+            scrollY,
+          ];
+        }),
+        [0, 0, 0, 0],
+      );
+    } finally {
+      await table.close();
+    }
+  },
+);

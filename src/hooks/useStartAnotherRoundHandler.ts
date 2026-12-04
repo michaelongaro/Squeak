@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { socket } from "~/lib/socket";
-import { useGetRoomState, useRoomStoreFields } from "../context/RoomContext";
+import { useGetRoomState, useRoomStore } from "../context/RoomContext";
 import { useUserIDContext } from "../context/UserIDContext";
 import type { IGameMetadata } from "~/types/socket";
 import { acceptGameSnapshot } from "~/utils/animatedGameUpdate";
@@ -8,26 +8,22 @@ import { acceptGameSnapshot } from "~/utils/animatedGameUpdate";
 // Matches the card transitions in Play.module.css.
 export const roundCardTransitionMs = 350;
 
-interface RoundCardTransition {
-  roomCode: string;
-  round: number;
-  phase: "clearing" | "dealing";
-}
-
 function useStartAnotherRoundHandler() {
   const userID = useUserIDContext();
   const getRoomState = useGetRoomState();
-  const { roomCode, currentRound } = useRoomStoreFields((state) => ({
-    roomCode: state.roomConfig.code,
-    currentRound: state.gameData.currentRound,
-  }));
-  const [transition, setTransition] = useState<RoundCardTransition>();
+  const roundCardPhase = useRoomStore((state) => {
+    const transition = state.roundCardTransition;
+    return transition?.roomCode === state.roomConfig.code &&
+      transition.round === state.gameData.currentRound
+      ? transition.phase
+      : undefined;
+  });
   const clearing = useRef<
     { roomCode: string; round: number; startedAt: number } | undefined
   >(undefined);
 
   const clearRoundCards = useCallback(() => {
-    const { roomConfig, gameData } = getRoomState();
+    const { roomConfig, gameData, setRoundCardTransition } = getRoomState();
     const roomCode = roomConfig.code;
     const round = gameData.currentRound;
     const previous = clearing.current;
@@ -37,7 +33,7 @@ function useStartAnotherRoundHandler() {
 
     const startedAt = performance.now();
     clearing.current = { roomCode, round, startedAt };
-    setTransition({ roomCode, round, phase: "clearing" });
+    setRoundCardTransition({ roomCode, round, phase: "clearing" });
     return startedAt;
   }, [getRoomState]);
 
@@ -73,9 +69,10 @@ function useStartAnotherRoundHandler() {
           return;
 
         current.setPlayerIDWhoSqueaked(null);
-        current.setShowScoreboard(false);
+        // Start dealing before closing the scoreboard so the modal stays open.
+        current.setRoundCardTransition({ roomCode, round, phase: "dealing" });
         current.setGameData(acceptGameSnapshot(gameData));
-        setTransition({ roomCode, round, phase: "dealing" });
+        current.setShowScoreboard(false);
 
         countdownTimer = setTimeout(() => {
           const current = getRoomState();
@@ -92,7 +89,7 @@ function useStartAnotherRoundHandler() {
           }
 
           clearing.current = undefined;
-          setTransition(undefined);
+          current.setRoundCardTransition(undefined);
         }, roundCardTransitionMs);
       }, Math.max(0, roundCardTransitionMs - elapsed));
     }
@@ -102,13 +99,11 @@ function useStartAnotherRoundHandler() {
       socket.off("startNewRound", startNewRound);
       clearTimeout(swapTimer);
       clearTimeout(countdownTimer);
+      clearing.current = undefined;
+      getRoomState().setRoundCardTransition(undefined);
     };
   }, [clearRoundCards, getRoomState, userID]);
 
-  const roundCardPhase =
-    transition?.roomCode === roomCode && transition.round === currentRound
-      ? transition.phase
-      : undefined;
   return { clearRoundCards, roundCardPhase };
 }
 

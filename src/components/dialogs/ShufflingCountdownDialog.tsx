@@ -4,11 +4,7 @@ import { useRoomStoreFields } from "../../context/RoomContext";
 import { motion, useAnimation } from "framer-motion";
 import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import {
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "~/components/ui/dialog";
+import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import StaticCard from "~/components/Play/StaticCard";
 
 const deck = Array.from({ length: 15 }, () => ({ suit: "S", value: "2" }));
@@ -19,40 +15,38 @@ function ShufflingCountdownDialog() {
   const userID = useUserIDContext();
 
   const {
-    gameData,
-    roomConfig,
-    playerMetadata,
+    currentRound,
+    roomCode,
+    player,
     setShowShufflingCountdown,
     showShufflingCountdown,
   } = useRoomStoreFields((state) => ({
-    gameData: state.gameData,
-    roomConfig: state.roomConfig,
-    playerMetadata: state.playerMetadata,
+    currentRound: state.gameData.currentRound,
+    roomCode: state.roomConfig.code,
+    player: state.playerMetadata[userID],
     setShowShufflingCountdown: state.setShowShufflingCountdown,
     showShufflingCountdown: state.showShufflingCountdown,
   }));
 
-  const [timersInitiated, setTimersInitiated] = useState<boolean>(false);
-  const [countdownTimerValue, setCountdownTimerValue] = useState<number>(5);
+  const [countdownTimerValue, setCountdownTimerValue] = useState(5);
 
   useEffect(() => {
-    if (timersInitiated || !showShufflingCountdown || !gameData.currentRound)
-      return;
+    if (!showShufflingCountdown || !currentRound) return;
 
-    setTimeout(() => setTimersInitiated(true), 500);
-    setTimeout(() => setCountdownTimerValue(4), 1500);
-    setTimeout(() => setCountdownTimerValue(3), 2500);
-    setTimeout(() => setCountdownTimerValue(2), 3500);
-    setTimeout(() => setCountdownTimerValue(1), 4500);
-    setTimeout(() => {
+    const ticks = [4, 3, 2, 1].map((value, index) =>
+      setTimeout(() => setCountdownTimerValue(value), 1500 + index * 1000),
+    );
+    const closeTimer = setTimeout(() => {
       setShowShufflingCountdown(false);
-      setTimersInitiated(false);
     }, 5500);
+
+    return () => {
+      ticks.forEach(clearTimeout);
+      clearTimeout(closeTimer);
+    };
   }, [
-    gameData.currentRound,
-    roomConfig.code,
-    userID,
-    timersInitiated,
+    currentRound,
+    roomCode,
     showShufflingCountdown,
     setShowShufflingCountdown,
   ]);
@@ -63,12 +57,11 @@ function ShufflingCountdownDialog() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      transition={{ duration: 0.25 }}
     >
-      <DialogContent className="w-80 rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 px-16 py-8 font-medium text-lightGreen shadow-md sm:w-96">
+      <div className="max-h-[95dvh] w-[95dvw] max-w-80 overflow-x-hidden overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 px-8 py-8 font-medium text-lightGreen shadow-md sm:max-w-96 sm:px-16">
         <VisuallyHidden>
-          <DialogTitle>
-            Shuffling deck for round {gameData.currentRound}
-          </DialogTitle>
+          <DialogTitle>Shuffling deck for round {currentRound}</DialogTitle>
           <DialogDescription>
             The decks are being shuffled for the upcoming round
           </DialogDescription>
@@ -76,7 +69,7 @@ function ShufflingCountdownDialog() {
 
         <div className="baseVertFlex gap-8">
           <div className="baseVertFlex gap-2">
-            <div className="text-xl">Round {gameData.currentRound}</div>
+            <div className="text-xl">Round {currentRound}</div>
             <div className="text-lightGreen/75">Shuffling decks</div>
           </div>
 
@@ -91,10 +84,8 @@ function ShufflingCountdownDialog() {
               <AnimatedShufflingCard
                 key={`animatedShufflingCard${index}`}
                 index={index + 1} // seems to fix bug where the first card skipped animation entirely
-                hueRotation={playerMetadata[userID]?.deckHueRotation || 0}
-                cardBackVariant={
-                  playerMetadata[userID]?.cardBackVariant || "Standard"
-                }
+                hueRotation={player?.deckHueRotation || 0}
+                cardBackVariant={player?.cardBackVariant || "Standard"}
               />
             ))}
           </div>
@@ -109,7 +100,7 @@ function ShufflingCountdownDialog() {
             />
           </div>
         </div>
-      </DialogContent>
+      </div>
     </motion.div>
   );
 }

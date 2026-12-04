@@ -21,11 +21,7 @@ import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
 import { useUserIDContext } from "../../../context/UserIDContext";
 import { Button } from "~/components/ui/button";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import {
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "~/components/ui/dialog";
+import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
 
 interface IRanking {
   [key: number]: string;
@@ -426,6 +422,16 @@ function Scoreboard({
     : ["max-w-[34rem]", "max-w-[46rem]", "max-w-[56rem]", "max-w-[70rem]"][
         Math.max(0, rankedPlayers.length - 2)
       ];
+  const dialogHeading = (
+    <VisuallyHidden>
+      <DialogTitle>
+        {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
+      </DialogTitle>
+      <DialogDescription>
+        View the final scores and rankings of the players
+      </DialogDescription>
+    </VisuallyHidden>
+  );
 
   if (useMobileScoreboard) {
     return (
@@ -434,19 +440,13 @@ function Scoreboard({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.25 }}
       >
-        <DialogContent
+        <div
           data-round-card-phase={roundCardPhase}
-          className={`${playClasses.roundCards} max-h-[95dvh] w-[95%] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md`}
+          className={`${playClasses.roundCards} max-h-[95dvh] w-[95dvw] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md`}
         >
-          <VisuallyHidden>
-            <DialogTitle>
-              {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
-            </DialogTitle>
-            <DialogDescription>
-              View the final scores and rankings of the players
-            </DialogDescription>
-          </VisuallyHidden>
+          {dialogHeading}
 
           {scoreboardMetadata?.playerRoundDetails && currentPlayerStats && (
             <div className="baseVertFlex h-full gap-4 tablet:gap-8">
@@ -991,7 +991,7 @@ function Scoreboard({
               </div>
             </div>
           )}
-        </DialogContent>
+        </div>
       </motion.div>
     );
   }
@@ -1099,19 +1099,13 @@ function Scoreboard({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.25 }}
     >
-      <DialogContent
+      <div
         data-round-card-phase={roundCardPhase}
-        className={`${playClasses.roundCards} max-h-[95dvh] w-[95%] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
+        className={`${playClasses.roundCards} max-h-[95dvh] w-[95dvw] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
       >
-        <VisuallyHidden>
-          <DialogTitle>
-            {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
-          </DialogTitle>
-          <DialogDescription>
-            View the final scores and rankings of the players
-          </DialogDescription>
-        </VisuallyHidden>
+        {dialogHeading}
 
         {scoreboardMetadata?.playerRoundDetails && (
           <div className="baseVertFlex relative h-full gap-2 tablet:gap-6">
@@ -1506,7 +1500,7 @@ function Scoreboard({
             </div>
           </div>
         )}
-      </DialogContent>
+      </div>
     </motion.div>
   );
 }

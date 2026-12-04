@@ -40,6 +40,12 @@ interface SqueakStackDragAlterations {
 
 export type ViewportLabel = "mobile" | "mobileLarge" | "tablet" | "desktop";
 
+interface RoundCardTransition {
+  roomCode: string;
+  round: number;
+  phase: "clearing" | "dealing";
+}
+
 interface RoomState {
   viewportLabel: ViewportLabel;
   audioContext: AudioContext | null;
@@ -63,6 +69,7 @@ interface RoomState {
   playerIDWhoSqueaked: string | null;
   showScoreboard: boolean;
   showShufflingCountdown: boolean;
+  roundCardTransition: RoundCardTransition | undefined;
   connectedToRoom: boolean;
   otherPlayerIDsDrawingFromDeck: string[];
   currentPlayerIsDrawingFromDeck: boolean;
@@ -150,6 +157,7 @@ export function createRoomStore(userID: string) {
       playerIDWhoSqueaked: null,
       showScoreboard: false,
       showShufflingCountdown: false,
+      roundCardTransition: undefined,
       connectedToRoom: false,
       otherPlayerIDsDrawingFromDeck: [],
       currentPlayerIsDrawingFromDeck: false,
@@ -204,6 +212,7 @@ export function createRoomStore(userID: string) {
       setPlayerIDWhoSqueaked: setField("playerIDWhoSqueaked"),
       setShowScoreboard: setField("showScoreboard"),
       setShowShufflingCountdown: setField("showShufflingCountdown"),
+      setRoundCardTransition: setField("roundCardTransition"),
       setConnectedToRoom: setField("connectedToRoom"),
       setOtherPlayerIDsDrawingFromDeck: setField(
         "otherPlayerIDsDrawingFromDeck",

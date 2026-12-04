@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AnimatePresence } from "framer-motion";
 import Board from "~/components/Play/Board";
 import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import SqueakPulse from "~/components/Play/SqueakPulse";
 import TopRightControls from "~/components/TopRightControls/TopRightControls";
-import Scoreboard from "~/components/dialogs/Scoreboard/Scoreboard";
-import ShufflingCountdownDialog from "~/components/dialogs/ShufflingCountdownDialog";
+import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import {
   AlertDialog,
@@ -108,7 +106,6 @@ function GameFixture() {
     showScoreboard,
     setShowScoreboard,
     setScoreboardMetadata,
-    showShufflingCountdown,
     viewportLabel,
     otherPlayerCardMoveBuffer,
     successfulMoveBuffer,
@@ -120,7 +117,6 @@ function GameFixture() {
     showScoreboard: state.showScoreboard,
     setShowScoreboard: state.setShowScoreboard,
     setScoreboardMetadata: state.setScoreboardMetadata,
-    showShufflingCountdown: state.showShufflingCountdown,
     viewportLabel: state.viewportLabel,
     otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
     successfulMoveBuffer: state.successfulMoveBuffer,
@@ -220,7 +216,7 @@ function GameFixture() {
     />
   );
   return (
-    <div className="baseVertFlex relative h-dvh w-screen desktop:block">
+    <div data-play-screen="" className="baseVertFlex relative desktop:block">
       {mounted && (
         <>
           <main
@@ -253,19 +249,10 @@ function GameFixture() {
           />
         </>
       )}
-      <Dialog open={showScoreboard}>
-        <AnimatePresence>
-          {showScoreboard && (
-            <Scoreboard
-              onStartNextRound={clearRoundCards}
-              clearingRoundCards={roundCardPhase === "clearing"}
-            />
-          )}
-        </AnimatePresence>
-      </Dialog>
-      <Dialog open={showShufflingCountdown}>
-        {showShufflingCountdown && <ShufflingCountdownDialog />}
-      </Dialog>
+      <RoundDialog
+        onStartNextRound={clearRoundCards}
+        roundCardPhase={roundCardPhase}
+      />
     </div>
   );
 }
