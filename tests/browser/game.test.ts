@@ -470,11 +470,11 @@ function sendSnapshot(roomCode: string) {
 async function openTable(
   seats: number,
   viewport: { width: number; height: number },
-  lobby?: { hasTouch: boolean },
+  options?: { hasTouch?: boolean; inGameControls?: boolean },
 ) {
   const roomCode = `GAME${++nextRoom}`;
   gameData[roomCode] = makeGame(seats);
-  const page = await browser.newPage({ viewport, hasTouch: lobby?.hasTouch });
+  const page = await browser.newPage({ viewport, hasTouch: options?.hasTouch });
   page.setDefaultTimeout(5000);
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
@@ -484,8 +484,11 @@ async function openTable(
   const scriptError = page.waitForEvent("pageerror").then((error) => {
     throw error;
   });
+  const params = new URLSearchParams({ room: roomCode });
+  if (options?.hasTouch !== undefined) params.set("lobby", "");
+  if (options?.inGameControls) params.set("in-game", "");
   const [, socket] = await Promise.all([
-    page.goto(`${address}/?room=${roomCode}${lobby ? "&lobby" : ""}`),
+    page.goto(`${address}/?${params}`),
     Promise.race([connected, scriptError]),
   ]);
   roomReady.delete(roomCode);
@@ -508,6 +511,151 @@ async function openTable(
     },
   };
 }
+
+void test("mobile settings stay reachable and board cards keep their original size", async () => {
+  const table = await openTable(
+    5,
+    { width: 320, height: 568 },
+    { inGameControls: true },
+  );
+  try {
+    const { page, roomCode } = table;
+    const game = gameData[roomCode]!;
+    game.board[0]![0] = { value: "A", suit: "C" };
+    game.board[3]![4] = { value: "A", suit: "S" };
+    game.players.host!.squeakHand[0] = [openingAce];
+    sendSnapshot(roomCode);
+    await table.mount();
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    const boardRegion = page.getByRole("region", { name: "Game board" });
+    const playerPanel = page.locator("#playerContainer > div");
+    const firstCard = page.locator("#cell00 img");
+    const lastCard = page.locator("#cell34 img");
+
+    for (const [width, height, placement] of [
+      [320, 568, "bottom"],
+      [320, 667, "bottom"],
+      [390, 667, "bottom"],
+      [844, 390, "bottom"],
+      [390, 705, "bottom"],
+      [390, 706, "top"],
+      [500, 900, "top"],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await playerPanel.evaluate(async (panel) => {
+        await Promise.allSettled(
+          panel.getAnimations().map(({ finished }) => finished),
+        );
+      });
+      const [board, panel, button, icon] = await Promise.all([
+        boardRegion.boundingBox(),
+        playerPanel.boundingBox(),
+        settings.boundingBox(),
+        settings.locator("svg").boundingBox(),
+      ]);
+      assert.ok(board && panel && button && icon);
+      assert.equal(panel.x, 12);
+      assert.equal(panel.x + panel.width, width - 12);
+      assert.equal(board.y, placement === "top" ? 48 : 8);
+      assert.ok(
+        Math.abs(panel.y - board.y - board.height - (height >= 667 ? 16 : 8)) < 1,
+      );
+      assert.ok(panel.y + panel.height <= height);
+
+      for (const card of [firstCard, lastCard]) {
+        const bounds = await card.boundingBox();
+        assert.ok(bounds);
+        assert.equal(bounds.width, height >= 667 ? 54 : 50);
+        assert.equal(bounds.height, height >= 667 ? 70 : 65);
+      }
+
+      const scrollable = await boardRegion.evaluate((element) => ({
+        horizontal: element.scrollWidth > element.clientWidth,
+        vertical: element.scrollHeight > element.clientHeight,
+      }));
+      assert.deepEqual(scrollable, {
+        horizontal: false,
+        vertical: height === 390,
+      });
+      if (scrollable.vertical) {
+        await page.mouse.move(
+          board.x + board.width / 2,
+          board.y + board.height / 2,
+        );
+        await page.mouse.wheel(0, 500);
+        await page.waitForFunction(() => {
+          const board = document.getElementById("board");
+          return (
+            board && board.scrollTop >= board.scrollHeight - board.clientHeight - 1
+          );
+        });
+        const last = await lastCard.boundingBox();
+        assert.ok(
+          last && last.y + last.height <= board.y + board.height,
+          `The last card should be visible after scrolling. Board ${JSON.stringify(board)} card ${JSON.stringify(last)}`,
+        );
+        await dragStackToCell(page, 0, "33");
+        await expectPile(page, "cell33", ["AH card"]);
+      }
+
+      if (placement === "bottom") {
+        assert.ok(panel.x + panel.width - button.x - button.width <= 8);
+        assert.ok(panel.y + panel.height - button.y - button.height <= 8);
+        assert.ok(button.x + button.width <= panel.x + panel.width);
+        assert.ok(button.y + button.height <= panel.y + panel.height);
+      } else {
+        assert.ok(
+          Math.abs(width - button.x - button.width - 12) < 1,
+          `Settings should be at the top right at ${width}×${height}. Got ${JSON.stringify(button)}`,
+        );
+        assert.ok(icon.y >= 8, `The settings icon is too close to the top`);
+        assert.ok(board.y - icon.y - icon.height >= 8);
+      }
+
+      await settings.click();
+      await page.getByText("Voting", { exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-label") === "Settings",
+      );
+    }
+
+    await page.setViewportSize({ width: 390, height: 667 });
+    const client = tableClients.get(roomCode)!;
+    const vote = { voteType: "rotateDecks", currentVotes: ["agree"] };
+    client.emit("voteHasBeenCast", { ...vote, voteIsFinished: false });
+    const decline = page.getByRole("button", { name: "No", exact: true });
+    await decline.waitFor();
+    assert.equal((await boardRegion.boundingBox())?.y, 8);
+    await decline.click();
+
+    const preview = page.locator("[data-mobile-voting-preview]");
+    await preview.waitFor();
+    const [voteBounds, boardBounds] = await Promise.all([
+      preview.boundingBox(),
+      boardRegion.boundingBox(),
+    ]);
+    assert.ok(voteBounds && boardBounds);
+    assert.ok(voteBounds.y + voteBounds.height < boardBounds.y);
+    await page.waitForFunction(() => {
+      const opponentCards = document.querySelectorAll(
+        "#guest1container img, #guest4container img",
+      );
+      return (
+        opponentCards.length > 0 &&
+        Array.from(opponentCards).every(
+          (card) => card.getBoundingClientRect().bottom <= 0,
+        )
+      );
+    });
+
+    client.emit("voteHasBeenCast", { ...vote, voteIsFinished: true });
+    await preview.waitFor({ state: "detached" });
+    assert.equal((await boardRegion.boundingBox())?.y, 8);
+  } finally {
+    await table.close();
+  }
+});
 
 void test("the ready buzzer glows, travels into its base, and stops on the scoreboard", async () => {
   for (const hasTouch of [true, false]) {
@@ -953,9 +1101,9 @@ void test(
   },
 );
 
-async function dragStackToFirstCell(page: Page, stack: number) {
+async function dragStackToCell(page: Page, stack: number, cell = "00") {
   const start = await page.locator(`#hostsqueakHand${stack} img`).boundingBox();
-  const target = await page.locator("#cell00").boundingBox();
+  const target = await page.locator(`#cell${cell}`).boundingBox();
   assert.ok(start && target);
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
@@ -965,11 +1113,15 @@ async function dragStackToFirstCell(page: Page, stack: number) {
     { steps: 8 },
   );
   await page.waitForFunction(
-    () => document.getElementById("parentCell00")?.style.opacity === "0.35",
+    (cell) =>
+      document.getElementById(`parentCell${cell}`)?.style.opacity === "0.35",
+    cell,
   );
   await page.mouse.up();
   await page.waitForFunction(
-    () => document.getElementById("parentCell00")?.style.opacity !== "0.35",
+    (cell) =>
+      document.getElementById(`parentCell${cell}`)?.style.opacity !== "0.35",
+    cell,
   );
 }
 
@@ -987,7 +1139,7 @@ void test(
 
       const refill = player.squeakDeck.at(-1)!;
       const otherCard = player.squeakHand[1]![0]!;
-      await dragStackToFirstCell(table.page, 1);
+      await dragStackToCell(table.page, 1);
       await expectPile(table.page, "cell00", []);
       await expectPile(table.page, "hostsqueakHand1", [
         `${otherCard.value}${otherCard.suit} card`,
@@ -995,7 +1147,7 @@ void test(
       assert.equal(game.board[0]![0], null);
       assert.deepEqual(player.squeakHand[1], [otherCard]);
 
-      await dragStackToFirstCell(table.page, 0);
+      await dragStackToCell(table.page, 0);
 
       await expectPile(table.page, "cell00", ["AH card"]);
       await expectPile(table.page, "hostsqueakHand0", [
@@ -1128,7 +1280,7 @@ void test(
           );
         };
       });
-      await dragStackToFirstCell(page, 0);
+      await dragStackToCell(page, 0);
       await page
         .locator('html[data-score-sound-count="1"]')
         .waitFor({ state: "attached" });
@@ -1631,11 +1783,12 @@ for (const [device, viewport] of [
             true,
           );
           const flight = page.locator("[data-remote-board-play][data-paused]");
-          const { cardOnly, frames, handTop, width } = await flight.evaluate(
-            (node) => {
+          const { cardOnly, fitsTarget, frames, handTop, width } =
+            await flight.evaluate((node) => {
               const animation = node.getAnimations()[0]!;
               const duration = Number(animation.effect!.getTiming().duration);
               const face = node.querySelector("img")!;
+              const target = document.getElementById(node.dataset.boardTarget!);
               const frames = [0, 0.1, 0.33, 0.66, 0.99].map((progress) => {
                 animation.currentTime = progress * duration;
                 const { left, right, bottom } = face.getBoundingClientRect();
@@ -1644,14 +1797,16 @@ for (const [device, viewport] of [
               return {
                 cardOnly:
                   node.children.length === 1 && node.firstElementChild === face,
+                fitsTarget:
+                  target?.clientWidth === face.clientWidth &&
+                  target.clientHeight === face.clientHeight,
                 frames,
                 handTop: document
                   .getElementById("playerContainer")!
                   .getBoundingClientRect().top,
                 width: window.innerWidth,
               };
-            },
-          );
+            });
           assert.ok(cardOnly, "The flight should contain only the card face");
           const start = frames[0]!;
           if (playerID === "guest6") {
@@ -1667,6 +1822,7 @@ for (const [device, viewport] of [
           }
           if (device !== "desktop") {
             assert.equal(await page.locator("[data-move-toast]").count(), 0);
+            assert.ok(fitsTarget, "The flying card should fit its board cell");
             assert.ok(
               handTop - start.bottom >= 1 && handTop - start.bottom <= 12,
             );

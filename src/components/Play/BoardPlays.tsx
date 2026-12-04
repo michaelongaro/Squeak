@@ -157,9 +157,23 @@ function BoardPlayLayer({
   const layerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    const board = viewportLabel.includes("mobile")
+      ? document.getElementById("board")
+      : null;
+
     function alignLandings() {
       const layer = layerRef.current;
       if (!layer) return;
+      if (
+        board &&
+        (board.scrollHeight > board.clientHeight ||
+          board.scrollWidth > board.clientWidth)
+      ) {
+        const { top, right, bottom, left } = board.getBoundingClientRect();
+        layer.style.clipPath = `inset(${top}px ${window.innerWidth - right}px ${window.innerHeight - bottom}px ${left}px)`;
+      } else {
+        layer.style.removeProperty("clip-path");
+      }
       const hand = document.getElementById("playerContainer");
       if (hand) {
         layer.style.setProperty(
@@ -182,9 +196,12 @@ function BoardPlayLayer({
 
     // The table can reflow across a breakpoint with a card still on the way.
     alignLandings();
+    const resizeObserver = new ResizeObserver(alignLandings);
+    if (board) resizeObserver.observe(board);
     window.addEventListener("resize", alignLandings);
     window.addEventListener("scroll", alignLandings, true);
     return () => {
+      resizeObserver.disconnect();
       window.removeEventListener("resize", alignLandings);
       window.removeEventListener("scroll", alignLandings, true);
     };

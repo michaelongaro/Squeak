@@ -1,14 +1,15 @@
 .gridContainer,
 .reversedGridContainer {
   --panel-border-width: 2px;
+  --hand-card-width: 50px;
   position: relative;
   display: grid;
-  /* grid-template-columns: repeat(5, max-content); */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-template-rows: repeat(3, 1fr);
   justify-items: center;
   align-items: center;
   gap: 0.5rem;
-  /* ^ should prob be 0.5rem or 1rem? */
+  column-gap: clamp(0px, calc((100% - 5 * var(--hand-card-width)) / 4), 0.5rem);
   height: 250px;
   width: 100%;
   padding: 0.5rem;
@@ -26,12 +27,52 @@
 
 .reversedGridContainer {
   grid-template-areas:
-    "squeakHand3 squeakHand2 squeakHand1 squeakHand0 squeakDeck "
-    ". . . . playerHand "
-    ". . . . playerDeck ";
+    "squeakHand3 squeakHand2 squeakHand1 squeakHand0 squeakDeck"
+    ". . . playerHand ."
+    ". . . playerDeck .";
 }
 
-@media (min-width: 1024px) {
+@media (min-height: 667px) {
+  .gridContainer,
+  .reversedGridContainer {
+    --hand-card-width: 54px;
+  }
+}
+
+/* Settings is above the board at this height, freeing the rightmost slots. */
+@container (min-height: calc(570px + 8.5rem)) {
+  .reversedGridContainer {
+    grid-template-areas:
+      "squeakHand3 squeakHand2 squeakHand1 squeakHand0 squeakDeck"
+      ". . . . playerHand"
+      ". . . . playerDeck";
+  }
+}
+
+/* Keep the hand clear of the stacks when they fan out on short screens. */
+@container (height < 500px) and (min-width: 400px) {
+  .gridContainer,
+  .reversedGridContainer {
+    height: 166px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 1fr);
+    column-gap: clamp(0px, calc((100% - 7 * var(--hand-card-width)) / 6), 0.5rem);
+  }
+
+  .gridContainer {
+    grid-template-areas:
+      "playerDeck squeakDeck squeakHand0 squeakHand1 squeakHand2 squeakHand3 ."
+      "playerHand . . . . . .";
+  }
+
+  .reversedGridContainer {
+    grid-template-areas:
+      "squeakHand3 squeakHand2 squeakHand1 squeakHand0 squeakDeck playerDeck ."
+      ". . . . . playerHand .";
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 700px) {
 
   .gridContainer,
   .reversedGridContainer {
@@ -39,6 +80,7 @@
     width: 402px;
     /* ^ maybe should be auto? */
     max-width: 100%;
+    column-gap: 0.5rem;
     grid-template-columns: repeat(6, 1fr);
     grid-template-rows: repeat(2, 1fr);
   }

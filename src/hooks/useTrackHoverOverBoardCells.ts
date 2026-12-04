@@ -1,71 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useGetRoomState } from "../context/RoomContext";
-
-interface IBoundingRect {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  cellCoords: [number, number];
-}
 
 function useTrackHoverOverBoardCells() {
   const getRoomState = useGetRoomState();
-  const boardCellBoundingRectsRef = useRef<IBoundingRect[]>([]);
-  const rafIdRef = useRef<number>(0);
-  const resizeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    function resizeHandler() {
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-
-      rafIdRef.current = requestAnimationFrame(() => {
-        if (resizeTimeoutRef.current) {
-          clearTimeout(resizeTimeoutRef.current);
-        }
-
-        resizeTimeoutRef.current = setTimeout(() => {
-          const newBoardCellBoundingRects: IBoundingRect[] = [];
-
-          for (let i = 0; i < 4; i++) {
-            for (let j = 0; j < 5; j++) {
-              const cell = document
-                .getElementById(`parentCell${i}${j}`)
-                ?.getBoundingClientRect();
-
-              if (cell) {
-                newBoardCellBoundingRects.push({
-                  left: cell.left,
-                  right: cell.right,
-                  top: cell.top,
-                  bottom: cell.bottom,
-                  cellCoords: [i, j],
-                });
-              }
-            }
-          }
-
-          boardCellBoundingRectsRef.current = newBoardCellBoundingRects;
-        }, 100);
-      });
-    }
-
-    resizeHandler();
-
-    window.addEventListener("resize", resizeHandler);
-
-    return () => {
-      window.removeEventListener("resize", resizeHandler);
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      if (resizeTimeoutRef.current) {
-        clearTimeout(resizeTimeoutRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     let pendingMove: ReturnType<typeof setTimeout> | undefined;
@@ -83,19 +20,16 @@ function useTrackHoverOverBoardCells() {
         return;
       }
 
-      let newHoveredCell: [number, number] | null = null;
-
-      for (const rect of boardCellBoundingRectsRef.current) {
-        if (
-          clientX >= rect.left &&
-          clientX <= rect.right &&
-          clientY >= rect.top &&
-          clientY <= rect.bottom
-        ) {
-          newHoveredCell = rect.cellCoords;
-          break;
-        }
-      }
+      // The dragged card can be over the cell, and scrolling can clip cells.
+      const cell = document
+        .elementsFromPoint(clientX, clientY)
+        .find((element) => element.hasAttribute("data-board-row"));
+      const newHoveredCell: [number, number] | null = cell
+        ? [
+            Number(cell.getAttribute("data-board-row")),
+            Number(cell.getAttribute("data-board-column")),
+          ]
+        : null;
 
       // only update hoveredCell if it has changed
       if (

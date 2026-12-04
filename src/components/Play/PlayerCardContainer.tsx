@@ -5,6 +5,7 @@ import { useRoomStoreFields } from "../../context/RoomContext";
 import Card from "./Card";
 import { FaRedoAlt } from "react-icons/fa";
 import classes from "./PlayerCardContainer.module.css";
+import playClasses from "./Play.module.css";
 import { type IGetBoxShadowStyles } from "./Board";
 import TablePlayerIcon from "./TablePlayerIcon";
 import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
@@ -12,6 +13,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { IoSettingsSharp } from "react-icons/io5";
 import Buzzer from "./Buzzer";
 import StaticCard from "~/components/Play/StaticCard";
+import { SheetTrigger } from "~/components/ui/sheet";
 interface IPlayerCardContainer {
   cardContainerClass: string | undefined;
 }
@@ -49,8 +51,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     fallbackPlayerIsDrawingFromDeckTimerIdRef,
     cardsBeingMovedProgrammatically,
     viewportLabel,
-    showSettingsSheet,
-    setShowSettingsSheet,
     showPreFirstDeckDrawPulse,
   } = useRoomStoreFields((state) => ({
     mirrorPlayerContainer: state.mirrorPlayerContainer,
@@ -76,8 +76,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
       state.fallbackPlayerIsDrawingFromDeckTimerIdRef,
     cardsBeingMovedProgrammatically: state.cardsBeingMovedProgrammatically,
     viewportLabel: state.viewportLabel,
-    showSettingsSheet: state.showSettingsSheet,
-    setShowSettingsSheet: state.setShowSettingsSheet,
     showPreFirstDeckDrawPulse: state.showPreFirstDeckDrawPulse,
   }));
 
@@ -206,7 +204,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
   return (
     <div
       id={"playerContainer"}
-      className={`${cardContainerClass} relative w-full rounded-md pr-8 xs:max-w-sm sm:max-w-md lg:max-w-none mobileLarge:mr-0`}
+      className={`${cardContainerClass} relative w-full rounded-md tablet:pr-8`}
       onMouseMove={(e) => pointerMoveHandler(e.clientX, e.clientY)}
       onTouchMove={(e) => {
         if (e.touches.length > 0) {
@@ -645,12 +643,15 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
             alignWith="bottom"
           />
 
-          <IoSettingsSharp
-            className={`absolute -right-7 top-1 size-5 text-lightGreen transition-all duration-200 active:rotate-[25deg] active:brightness-50 mobileLarge:hidden ${showSettingsSheet ? "rotate-[25deg]" : ""}`}
-            onClick={() => {
-              setShowSettingsSheet(true);
-            }}
-          />
+          <SheetTrigger
+            aria-label="Settings"
+            className={`${playClasses.settingsTrigger} group z-[150] grid size-11 place-items-center rounded-md text-lightGreen active:brightness-50 tablet:hidden`}
+          >
+            <IoSettingsSharp
+              aria-hidden="true"
+              className="size-5 transition-transform duration-200 group-active:rotate-[25deg] group-data-[state=open]:rotate-[25deg]"
+            />
+          </SheetTrigger>
         </div>
       )}
     </div>

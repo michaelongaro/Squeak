@@ -7,7 +7,7 @@ import SqueakPulse from "~/components/Play/SqueakPulse";
 import RoundDialog from "~/components/dialogs/RoundDialog";
 import useStartAnotherRoundHandler from "../../hooks/useStartAnotherRoundHandler";
 import useReturnToRoomHandler from "../../hooks/useReturnToRoomHandler";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStore, useRoomStoreFields } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
@@ -329,11 +329,7 @@ function Play() {
         clearingRoundCards={roundCardPhase === "clearing"}
       />
 
-      <AnimatePresence mode={"wait"}>
-        {voteType !== null && viewportLabel === "mobileLarge" && (
-          <MobileVotingPreview />
-        )}
-      </AnimatePresence>
+      <MobileVotingPreview />
 
       <RoundDialog
         onStartNextRound={clearRoundCards}

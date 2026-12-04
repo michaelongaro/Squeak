@@ -154,9 +154,9 @@ function GeneralLayout({ children }: GeneralLayout) {
           ></meta>
         </Head>
 
-        <AnimatePresence mode="wait">{children}</AnimatePresence>
-
-        <TopRightControls />
+        <TopRightControls>
+          <AnimatePresence mode="wait">{children}</AnimatePresence>
+        </TopRightControls>
 
         <AlertDialog open={showUserWasKickedDialog}>
           <AlertDialogContent>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Toaster } from "react-hot-toast";
 import Board from "~/components/Play/Board";
 import BoardPlays from "~/components/Play/BoardPlays";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import SqueakPulse from "~/components/Play/SqueakPulse";
 import TopRightControls from "~/components/TopRightControls/TopRightControls";
+import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
 import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
@@ -24,6 +26,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
+import { Sheet } from "~/components/ui/sheet";
 import classes from "~/components/Play/Play.module.css";
 import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
@@ -105,6 +108,7 @@ function GameFixture() {
     setGameData,
     setPlayerMetadata,
     setRoomConfig,
+    setConnectedToRoom,
     showScoreboard,
     setShowScoreboard,
     setScoreboardMetadata,
@@ -116,6 +120,7 @@ function GameFixture() {
     setGameData: state.setGameData,
     setPlayerMetadata: state.setPlayerMetadata,
     setRoomConfig: state.setRoomConfig,
+    setConnectedToRoom: state.setConnectedToRoom,
     showScoreboard: state.showScoreboard,
     setShowScoreboard: state.setShowScoreboard,
     setScoreboardMetadata: state.setScoreboardMetadata,
@@ -145,7 +150,10 @@ function GameFixture() {
       setRoomConfig(data.roomConfig);
       setMounted(true);
     };
-    const ready = () => socket.emit("fixtureReady", roomCode);
+    const ready = () => {
+      if (params.has("in-game")) setConnectedToRoom(true);
+      socket.emit("fixtureReady", roomCode);
+    };
     const showScores = (scores: IScoreboardMetadata) => {
       setScoreboardMetadata(scores);
       setShowScoreboard(true);
@@ -169,6 +177,7 @@ function GameFixture() {
     setGameData,
     setPlayerMetadata,
     setRoomConfig,
+    setConnectedToRoom,
     setScoreboardMetadata,
     setShowScoreboard,
   ]);
@@ -249,6 +258,7 @@ function GameFixture() {
             offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
             clearingRoundCards={roundCardPhase === "clearing"}
           />
+          <MobileVotingPreview />
         </>
       )}
       <RoundDialog
@@ -265,7 +275,18 @@ createRoot(document.getElementById("root")!).render(
   ) : (
     <UserIDProvider>
       <RoomProvider>
-        {params.has("volume") ? <VolumeFixture /> : <GameFixture />}
+        {params.has("volume") ? (
+          <VolumeFixture />
+        ) : params.has("in-game") ? (
+          <TopRightControls>
+            <GameFixture />
+            <Toaster />
+          </TopRightControls>
+        ) : (
+          <Sheet>
+            <GameFixture />
+          </Sheet>
+        )}
       </RoomProvider>
     </UserIDProvider>
   ),

@@ -93,7 +93,23 @@ export type AllViewLabels =
 const mainViewLabels = ["Settings", "Statistics", "Friends list"] as const;
 const settingsViewLabels = ["avatar", "front", "back"] as const;
 
-function TopRightControls() {
+function TopRightControls({ children }: { children?: React.ReactNode }) {
+  const { showSettingsSheet, setShowSettingsSheet } = useRoomStoreFields(
+    (state) => ({
+      showSettingsSheet: state.showSettingsSheet,
+      setShowSettingsSheet: state.setShowSettingsSheet,
+    }),
+  );
+
+  return (
+    <Sheet open={showSettingsSheet} onOpenChange={setShowSettingsSheet}>
+      {children}
+      <Controls />
+    </Sheet>
+  );
+}
+
+function Controls() {
   const { isSignedIn } = useAuth();
   const { route, asPath } = useRouter();
   const userID = useUserIDContext();
@@ -110,7 +126,7 @@ function TopRightControls() {
     setShowVotingOptionButtons,
     viewportLabel,
     connectedToRoom,
-    showSettingsSheet,
+    hasPlayerCards,
     setShowSettingsSheet,
   } = useRoomStoreFields((state) => ({
     showSettingsDialog: state.showSettingsDialog,
@@ -124,7 +140,7 @@ function TopRightControls() {
     setShowVotingOptionButtons: state.setShowVotingOptionButtons,
     viewportLabel: state.viewportLabel,
     connectedToRoom: state.connectedToRoom,
-    showSettingsSheet: state.showSettingsSheet,
+    hasPlayerCards: Boolean(state.gameData.players?.[userID]),
     setShowSettingsSheet: state.setShowSettingsSheet,
   }));
 
@@ -183,65 +199,63 @@ function TopRightControls() {
   ]);
 
   if (viewportLabel.includes("mobile")) {
+    const isGameRoute = asPath.includes("/game");
     const hasLobbyHeader =
       route === "/create" ||
       route === "/join" ||
       (route === "/join/[...roomCode]" && connectedToRoom);
 
     return (
-      <Sheet
-        open={showSettingsSheet}
-        onOpenChange={(isOpen) => setShowSettingsSheet(isOpen)}
-      >
-        <div
-          className={`baseFlex fixed !z-[150] size-8 ${
-            hasLobbyHeader
-              ? "top-2.5 right-12"
-              : asPath.includes("/game")
-                ? "top-1.5 right-2"
-                : "top-3 right-2"
-          }`}
-        >
-          <SheetTrigger
-            aria-label="Settings"
-            disabled={asPath.includes("/game") && !connectedToRoom}
-            onClick={() => setShowSettingsSheet(true)}
+      <>
+        {(!isGameRoute || !hasPlayerCards) && (
+          <div
+            className={`baseFlex fixed !z-[150] size-8 ${
+              hasLobbyHeader
+                ? "top-2.5 right-12"
+                : isGameRoute
+                  ? "top-1.5 right-2"
+                  : "top-3 right-2"
+            }`}
           >
-            <div className="baseFlex relative">
-              <IoSettingsSharp
-                className={`size-5 text-lightGreen transition-all duration-200 active:brightness-50 ${showSettingsSheet ? "rotate-[25deg]" : ""} ${viewportLabel === "mobile" && connectedToRoom && asPath.includes("/game") ? "opacity-0" : ""}`}
-              />
+            <SheetTrigger
+              aria-label="Settings"
+              className="group"
+              disabled={isGameRoute && !connectedToRoom}
+            >
+              <div className="baseFlex relative">
+                <IoSettingsSharp className="size-5 text-lightGreen transition-all duration-200 group-data-[state=open]:rotate-[25deg] active:brightness-50" />
 
-              <AnimatePresence mode={"wait"}>
-                {!asPath.includes("/game") && newInviteNotification && (
-                  <motion.div
-                    key={"friendsListInviteNotificationMobile"}
-                    initial={{ opacity: 0, scale: 0.5 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.5 }}
-                    transition={{ duration: 0.25 }}
-                    className="baseFlex absolute right-[-5px] top-[-5px] size-3"
-                  >
-                    <div
-                      style={{
-                        animationDuration: "2s",
-                      }}
-                      className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"
-                    ></div>
-                    <div className="relative size-3 rounded-[50%] bg-red-600"></div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </SheetTrigger>
-        </div>
+                <AnimatePresence mode={"wait"}>
+                  {!isGameRoute && newInviteNotification && (
+                    <motion.div
+                      key={"friendsListInviteNotificationMobile"}
+                      initial={{ opacity: 0, scale: 0.5 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.5 }}
+                      transition={{ duration: 0.25 }}
+                      className="baseFlex absolute top-[-5px] right-[-5px] size-3"
+                    >
+                      <div
+                        style={{
+                          animationDuration: "2s",
+                        }}
+                        className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"
+                      ></div>
+                      <div className="relative size-3 rounded-[50%] bg-red-600"></div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </SheetTrigger>
+          </div>
+        )}
         <SheetContent
           style={{
             zIndex: 250,
           }}
           className="text-darkGreen"
         >
-          {asPath.includes("/game") ? (
+          {isGameRoute ? (
             <WhilePlayingSheet
               setShowSettingsSheet={setShowSettingsSheet}
               leaveRoom={leaveRoom}
@@ -256,7 +270,7 @@ function TopRightControls() {
             />
           )}
         </SheetContent>
-      </Sheet>
+      </>
     );
   }
 

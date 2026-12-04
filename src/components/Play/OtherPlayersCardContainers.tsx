@@ -70,22 +70,32 @@ function OtherPlayersCardContainers({
   // the other player's cards on the screen
 
   useEffect(() => {
-    function updateOffsets() {
-      const boardElement = document.getElementById("board");
-      if (!boardElement) return;
+    if (viewportLabel === "desktop") return;
+    const boardElement = document.getElementById("board");
+    if (!boardElement) return;
 
+    const updateOffsets = () => {
       const { top, left } = boardElement.getBoundingClientRect();
-      setTopOffsetsFromBoard([top + 10, left + 10, left + 10, top + 10]);
-    }
+      const topOffset = top + 10;
+      const sideOffset = left + 10;
+      setTopOffsetsFromBoard((previous) =>
+        previous[0] === topOffset && previous[1] === sideOffset
+          ? previous
+          : [topOffset, sideOffset, sideOffset, topOffset],
+      );
+    };
 
+    const observer = new ResizeObserver(updateOffsets);
+    observer.observe(boardElement);
     window.addEventListener("resize", updateOffsets);
 
     updateOffsets();
 
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", updateOffsets);
     };
-  }, []);
+  }, [viewportLabel]);
 
   const cardDimensions = useResponsiveCardDimensions();
 

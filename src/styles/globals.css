@@ -191,6 +191,12 @@ body:has([data-play-screen]) {
   overflow: clip;
 }
 
+@media (width < 1024px), (height < 700px) {
+  [data-play-screen] {
+    container-type: size;
+  }
+}
+
 .rotateDeckByACardAnimation {
   animation: rotateDeck 1s ease-in-out;
 }

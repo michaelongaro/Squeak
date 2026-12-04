@@ -19,6 +19,7 @@ function Board() {
     proposedCardBoxShadow,
     hoveredCell,
     deckVariant,
+    viewportLabel,
   } = useRoomStoreFields((state) => ({
     board: state.gameData.board,
     holdingADeckCard: state.holdingADeckCard,
@@ -26,6 +27,7 @@ function Board() {
     proposedCardBoxShadow: state.proposedCardBoxShadow,
     hoveredCell: state.hoveredCell,
     deckVariant: state.deckVariant,
+    viewportLabel: state.viewportLabel,
   }));
 
   useTrackHoverOverBoardCells();
@@ -51,6 +53,9 @@ function Board() {
   return (
     <div
       id={"board"}
+      role="region"
+      aria-label="Game board"
+      tabIndex={viewportLabel.includes("mobile") ? 0 : undefined}
       style={{
         border: "4px ridge hsl(120deg 100% 86%)",
         boxShadow: "inset 0px 0px 16px 0px hsl(106deg 100% 5%)",
@@ -63,6 +68,8 @@ function Board() {
             <div
               key={`board${rowIdx}${colIdx}`}
               id={`parentCell${rowIdx}${colIdx}`}
+              data-board-row={rowIdx}
+              data-board-column={colIdx}
               style={{
                 boxShadow: getBoxShadowStyles({
                   id: `cell${rowIdx}${colIdx}`,
@@ -76,7 +83,7 @@ function Board() {
                     ? 0.35
                     : 1,
               }}
-              className="baseFlex z-0 h-[73px] min-h-fit w-[58px] min-w-fit select-none rounded-md p-1 transition-all mobileLarge:h-[78px] mobileLarge:w-[62px] tablet:h-[82px] tablet:w-[65px] desktop:h-[95px] desktop:w-[75px]"
+              className={`${classes.boardCell} baseFlex z-0 h-[73px] min-h-fit w-[58px] min-w-fit select-none rounded-md p-1 transition-[box-shadow,opacity] mobileLarge:h-[78px] mobileLarge:w-[62px] tablet:h-[82px] tablet:w-[65px] desktop:h-[95px] desktop:w-[75px]`}
             >
               <div
                 id={`cell${rowIdx}${colIdx}`}
