@@ -66,12 +66,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion";
 import DisconnectIcon from "~/components/ui/DisconnectIcon";
-import {
-  Sheet,
-  SheetContent,
-  SheetPortal,
-  SheetTrigger,
-} from "~/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger } from "~/components/ui/sheet";
 import {
   TbAntennaBarsOff,
   TbAntennaBars2,
@@ -240,29 +235,27 @@ function TopRightControls() {
             </div>
           </SheetTrigger>
         </div>
-        <SheetPortal>
-          <SheetContent
-            style={{
-              zIndex: 250,
-            }}
-            className="text-darkGreen"
-          >
-            {asPath.includes("/game") ? (
-              <WhilePlayingSheet
-                setShowSettingsSheet={setShowSettingsSheet}
-                leaveRoom={leaveRoom}
-                showVotingOptionButtons={showVotingOptionButtons}
-                setShowVotingOptionButtons={setShowVotingOptionButtons}
-              />
-            ) : (
-              <MainSheet
-                user={user}
-                setShowSettingsSheet={setShowSettingsSheet}
-                newInviteNotification={newInviteNotification}
-              />
-            )}
-          </SheetContent>
-        </SheetPortal>
+        <SheetContent
+          style={{
+            zIndex: 250,
+          }}
+          className="text-darkGreen"
+        >
+          {asPath.includes("/game") ? (
+            <WhilePlayingSheet
+              setShowSettingsSheet={setShowSettingsSheet}
+              leaveRoom={leaveRoom}
+              showVotingOptionButtons={showVotingOptionButtons}
+              setShowVotingOptionButtons={setShowVotingOptionButtons}
+            />
+          ) : (
+            <MainSheet
+              user={user}
+              setShowSettingsSheet={setShowSettingsSheet}
+              newInviteNotification={newInviteNotification}
+            />
+          )}
+        </SheetContent>
       </Sheet>
     );
   }

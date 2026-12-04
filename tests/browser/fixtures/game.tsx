@@ -8,6 +8,7 @@ import SqueakPulse from "~/components/Play/SqueakPulse";
 import TopRightControls from "~/components/TopRightControls/TopRightControls";
 import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
+import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -92,6 +93,7 @@ function VolumeFixture() {
     <>
       <button type="button" className="m-16">Enable audio</button>
       <TopRightControls />
+      {params.has("customization") && <PlayerCustomizationSheet />}
     </>
   );
 }

@@ -232,6 +232,92 @@ void test("dialogs stay centered while opening and closing", async () => {
   }
 });
 
+void test("the mobile settings sheet slides fully out of view", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume`);
+    const pause = await page.addStyleTag({
+      content: '[role="dialog"] { animation-play-state: paused !important; }',
+    });
+    const trigger = page.getByRole("button", { name: "Settings", exact: true });
+    await trigger.click();
+    const panel = page.locator('[role="dialog"]');
+
+    for (const state of ["open", "closed"] as const) {
+      const frames = await panel
+        .and(page.locator(`[data-state="${state}"]`))
+        .evaluate((element) => {
+          const [animation] = element.getAnimations();
+          if (!animation?.effect) throw new Error("Missing sheet animation");
+          const duration = Number(animation.effect.getTiming().duration);
+          return [0, 0.5, 0.99].map((progress) => {
+            animation.currentTime = progress * duration;
+            const { top, height } = element.getBoundingClientRect();
+            return { offset: window.innerHeight - top, height };
+          });
+        });
+
+      const [offscreen, halfway, onscreen] =
+        state === "open" ? frames : frames.reverse();
+      assert.ok(offscreen && halfway && onscreen);
+      assert.ok(
+        Math.abs(offscreen.offset) <= 1,
+        `Sheet did not move fully offscreen from the ${state} state`,
+      );
+      assert.ok(
+        halfway.offset > offscreen.offset && halfway.offset < onscreen.offset,
+      );
+      assert.ok(Math.abs(onscreen.offset - onscreen.height) <= 1);
+
+      if (state === "open") await page.keyboard.press("Escape");
+    }
+
+    await pause.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+    await panel.waitFor({ state: "detached" });
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Settings",
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the customization sheet keeps its current view while closing", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&customization`);
+    const trigger = page.getByRole("button", { name: "Customize", exact: true });
+    const panel = page.getByRole("dialog", { name: "Customize your experience" });
+    const cardBack = panel.getByRole("button", { name: /Card back/ });
+    await trigger.click();
+    await cardBack.click();
+    const back = panel.getByRole("button", { name: "Back", exact: true });
+    await back.waitFor();
+
+    const pause = await page.addStyleTag({
+      content: '[role="dialog"][data-state="closed"] { animation-play-state: paused !important; }',
+    });
+    await panel.getByRole("button", { name: "Close", exact: true }).click();
+    await panel.and(page.locator('[data-state="closed"]')).waitFor();
+    assert.equal(await back.count(), 1);
+    assert.equal(await cardBack.count(), 0);
+
+    await pause.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+    await panel.waitFor({ state: "detached" });
+    await trigger.click();
+    await cardBack.waitFor();
+    assert.equal(await back.count(), 0);
+  } finally {
+    await page.close();
+  }
+});
+
 void test("the desktop volume panel reveals a stationary slider and keeps its preference on mobile", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(5000);

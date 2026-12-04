@@ -20,10 +20,9 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     style={{
       animationDuration: "400ms",
-      transitionDuration: "400ms",
     }}
     className={cn(
-      "!ease-in-out fixed inset-0 z-[200] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-[200] bg-black/80 ease-in-out fill-mode-both data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none!",
       className,
     )}
     {...props}
@@ -33,16 +32,16 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "fixed z-[300] gap-4 bg-zinc-200 p-0 shadow-lg !duration-300 transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-500 data-[state=open]:duration-500",
+  "fixed z-[300] gap-4 bg-zinc-200 p-0 shadow-lg duration-300! ease-in-out fill-mode-both data-[state=open]:animate-in data-[state=closed]:animate-out motion-reduce:animate-none!",
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+        top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top-[100%] data-[state=open]:slide-in-from-top-[100%]",
         bottom:
-          "inset-x-0 flex-col bottom-0 rounded-t-[10px] gap-0 overflow-hidden flex justify-center max-w-lg mx-auto data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-        left: "inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
+          "inset-x-0 flex-col bottom-0 rounded-t-[10px] gap-0 overflow-hidden flex justify-center max-w-lg mx-auto data-[state=closed]:slide-out-to-bottom-[100%] data-[state=open]:slide-in-from-bottom-[100%]",
+        left: "inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left-[100%] data-[state=open]:slide-in-from-left-[100%] sm:max-w-sm",
         right:
-          "inset-y-0 right-0 h-full w-[80%] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right xs:max-w-sm tablet:max-w-lg",
+          "inset-y-0 right-0 h-full w-[80%] border-l data-[state=closed]:slide-out-to-right-[100%] data-[state=open]:slide-in-from-right-[100%] xs:max-w-sm tablet:max-w-lg",
       },
     },
     defaultVariants: {
