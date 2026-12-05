@@ -16,7 +16,10 @@ import {
   cardFrontVariants,
 } from "~/utils/playerMetadataDefaults";
 
-const cardBackColorNames: Record<number, string> = {
+type CardBackHueRotation =
+  (typeof oklchToDeckHueRotations)[keyof typeof oklchToDeckHueRotations];
+
+const cardBackColorNames: Record<CardBackHueRotation, string> = {
   0: "Green",
   60: "Teal",
   95: "Blue",
@@ -29,20 +32,20 @@ const cardBackColorNames: Record<number, string> = {
 
 function PickerOption({
   label,
+  accessibleLabel,
   selected,
   disabled,
   onSelect,
   children,
-  hideLabel,
   previewClassName,
   badge,
 }: {
   label: string;
+  accessibleLabel?: string;
   selected: boolean;
   disabled?: boolean;
   onSelect: () => void;
   children: ReactNode;
-  hideLabel?: boolean;
   previewClassName?: string;
   badge?: ReactNode;
 }) {
@@ -52,6 +55,7 @@ function PickerOption({
   return (
     <button
       type="button"
+      aria-label={accessibleLabel}
       aria-pressed={selected}
       disabled={disabled}
       onPointerDown={(event) => {
@@ -79,9 +83,7 @@ function PickerOption({
         </div>
         {badge}
       </div>
-      <span
-        className={hideLabel ? "sr-only" : "text-center text-xs leading-tight"}
-      >
+      <span className="text-center text-xs leading-tight text-black">
         {label}
       </span>
     </button>
@@ -97,7 +99,7 @@ interface IPlayerCustomizationPicker {
   setLocalPlayerSettings?: React.Dispatch<
     React.SetStateAction<ILocalPlayerSettings>
   >;
-  forSheet?: boolean;
+  forDrawer?: boolean;
 }
 
 function PlayerCustomizationPicker({
@@ -105,7 +107,7 @@ function PlayerCustomizationPicker({
   localPlayerMetadata,
   setLocalPlayerMetadata,
   setLocalPlayerSettings,
-  forSheet,
+  forDrawer,
 }: IPlayerCustomizationPicker) {
   const userID = useUserIDContext();
 
@@ -129,20 +131,23 @@ function PlayerCustomizationPicker({
   const playerMetadata = localPlayerMetadata ?? storePlayerMetadata;
   const setPlayerMetadata = setLocalPlayerMetadata ?? storeSetPlayerMetadata;
   const connectedToRoom = localPlayerMetadata ? false : storeConnectedToRoom;
-  const cardPickerViewport = forSheet
+  const cardPickerViewport = forDrawer
     ? "max-w-full"
     : type === "back"
-      ? "max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-2rem)]"
-      : "max-h-[calc(var(--radix-popover-content-available-height)-1rem)] max-w-[calc(100vw-2rem)]";
+      ? "max-h-[var(--available-height)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain"
+      : "max-h-[calc(var(--available-height)-1rem)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain";
 
   function renderAvatarTooltip() {
     const players = Object.values(playerMetadata);
 
     return (
       <div
-        className={`size-[20rem] grid-cols-3 grid-rows-3 ${forSheet ? "bg-zinc-200" : ""} grid place-items-center gap-4 rounded-md p-4 transition-all`}
+        className="grid w-[20rem] max-w-full grid-cols-3 place-items-center gap-x-2 gap-y-5 px-3 py-4"
       >
         {avatarPaths.map((avatarPath) => {
+          const name =
+            avatarPath.split("/").at(-1)?.replace(".svg", "") || "avatar";
+          const label = name.charAt(0).toUpperCase() + name.slice(1);
           const selected = playerMetadata[userID]?.avatarPath === avatarPath;
           const owner = players.find(
             (player) => player.avatarPath === avatarPath,
@@ -151,10 +156,7 @@ function PlayerCustomizationPicker({
           return (
             <PickerOption
               key={avatarPath}
-              label={
-                avatarPath.split("/").at(-1)?.replace(".svg", "") ?? "Avatar"
-              }
-              hideLabel
+              label={label}
               previewClassName="rounded-full outline-4 outline-offset-4"
               selected={selected}
               disabled={Boolean(owner && !selected)}
@@ -213,7 +215,7 @@ function PlayerCustomizationPicker({
   function renderCardFrontTooltip() {
     return (
       <div
-        className={`min-h-0 w-[22rem] overflow-y-auto overscroll-contain p-3 text-black ${cardPickerViewport}`}
+        className={`w-[22rem] p-3 text-black ${cardPickerViewport}`}
       >
         <div className="grid grid-cols-3 place-items-center gap-y-5">
           {cardFrontVariants.map((variant) => (
@@ -269,13 +271,13 @@ function PlayerCustomizationPicker({
     const selectedCardBackVariant =
       playerMetadata[userID]?.cardBackVariant || "Standard";
     const players = Object.values(playerMetadata);
-    const backGrid = `grid grid-cols-[repeat(3,4rem)] place-items-center gap-y-4 sm:grid-cols-[repeat(4,4rem)] ${forSheet ? "justify-around" : "justify-between"}`;
+    const backGrid = `grid grid-cols-[repeat(3,4rem)] place-items-center gap-y-4 sm:grid-cols-[repeat(4,4rem)] ${forDrawer ? "justify-around" : "justify-between"}`;
     const backGridLabel =
-      "col-span-full w-full text-sm font-medium text-darkGreen";
+      "col-span-full w-full text-sm font-medium text-black";
 
     return (
       <div
-        className={`min-h-0 space-y-4 overflow-y-auto overscroll-contain ${forSheet ? "w-[22rem] p-3 sm:w-[25rem]" : "w-[23rem] p-5 sm:w-[26rem]"} ${cardPickerViewport}`}
+        className={`space-y-4 ${forDrawer ? "w-[22rem] p-3 sm:w-[25rem]" : "w-[23rem] p-5 sm:w-[26rem]"} ${cardPickerViewport}`}
       >
         <div className={backGrid}>
           <div className={backGridLabel}>Pattern</div>
@@ -335,6 +337,7 @@ function PlayerCustomizationPicker({
           <div className={backGridLabel}>Color</div>
           {Object.entries(oklchToDeckHueRotations).map(
             ([color, deckHueRotation]) => {
+              const label = cardBackColorNames[deckHueRotation];
               const selected =
                 playerMetadata[userID]?.deckHueRotation === deckHueRotation;
               const taken = players.some(
@@ -346,8 +349,8 @@ function PlayerCustomizationPicker({
               return (
                 <PickerOption
                   key={color}
-                  label={`${cardBackColorNames[deckHueRotation]} card back`}
-                  hideLabel
+                  label={label}
+                  accessibleLabel={`${label} card back`}
                   selected={selected}
                   disabled={taken && !selected}
                   badge={

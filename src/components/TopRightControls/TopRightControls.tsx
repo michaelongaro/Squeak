@@ -49,7 +49,7 @@ import { FaForwardStep } from "react-icons/fa6";
 import { Input } from "~/components/ui/input";
 import { IoStatsChart } from "react-icons/io5";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
-import PlayerCustomizationPicker from "../playerIcons/PlayerCustomizationPicker";
+import { CustomizationDrawerPane } from "~/components/drawers/CustomizationDrawerPane";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
   RegExpMatcher,
@@ -66,7 +66,9 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion";
 import DisconnectIcon from "~/components/ui/DisconnectIcon";
-import { Sheet, SheetContent, SheetTrigger } from "~/components/ui/sheet";
+import { Drawer, DrawerContent, DrawerTrigger } from "~/components/ui/drawer";
+import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
+import { SettingsDrawerContext } from "~/components/drawers/SettingsDrawerContext";
 import {
   TbAntennaBarsOff,
   TbAntennaBars2,
@@ -94,22 +96,21 @@ const mainViewLabels = ["Settings", "Statistics", "Friends list"] as const;
 const settingsViewLabels = ["avatar", "front", "back"] as const;
 
 function TopRightControls({ children }: { children?: React.ReactNode }) {
-  const { showSettingsSheet, setShowSettingsSheet } = useRoomStoreFields(
-    (state) => ({
-      showSettingsSheet: state.showSettingsSheet,
-      setShowSettingsSheet: state.setShowSettingsSheet,
-    }),
-  );
+  const [drawerHandle] = useState(() => DrawerPrimitive.createHandle());
 
   return (
-    <Sheet open={showSettingsSheet} onOpenChange={setShowSettingsSheet}>
+    <SettingsDrawerContext value={drawerHandle}>
       {children}
-      <Controls />
-    </Sheet>
+      <Controls drawerHandle={drawerHandle} />
+    </SettingsDrawerContext>
   );
 }
 
-function Controls() {
+function Controls({
+  drawerHandle,
+}: {
+  drawerHandle: DrawerPrimitive.Handle<unknown>;
+}) {
   const { isSignedIn } = useAuth();
   const { route, asPath } = useRouter();
   const userID = useUserIDContext();
@@ -127,6 +128,7 @@ function Controls() {
     viewportLabel,
     connectedToRoom,
     hasPlayerCards,
+    showSettingsSheet,
     setShowSettingsSheet,
   } = useRoomStoreFields((state) => ({
     showSettingsDialog: state.showSettingsDialog,
@@ -141,6 +143,7 @@ function Controls() {
     viewportLabel: state.viewportLabel,
     connectedToRoom: state.connectedToRoom,
     hasPlayerCards: Boolean(state.gameData.players?.[userID]),
+    showSettingsSheet: state.showSettingsSheet,
     setShowSettingsSheet: state.setShowSettingsSheet,
   }));
 
@@ -206,7 +209,11 @@ function Controls() {
       (route === "/join/[...roomCode]" && connectedToRoom);
 
     return (
-      <>
+      <Drawer
+        handle={drawerHandle}
+        open={showSettingsSheet}
+        onOpenChange={setShowSettingsSheet}
+      >
         {(!isGameRoute || !hasPlayerCards) && (
           <div
             className={`baseFlex fixed !z-[150] size-8 ${
@@ -217,13 +224,13 @@ function Controls() {
                   : "top-3 right-2"
             }`}
           >
-            <SheetTrigger
+            <DrawerTrigger
               aria-label="Settings"
               className="group"
               disabled={isGameRoute && !connectedToRoom}
             >
               <div className="baseFlex relative">
-                <IoSettingsSharp className="size-5 text-lightGreen transition-all duration-200 group-data-[state=open]:rotate-[25deg] active:brightness-50" />
+                <IoSettingsSharp className="size-5 text-lightGreen transition-all duration-200 group-data-popup-open:rotate-[25deg] active:brightness-50" />
 
                 <AnimatePresence mode={"wait"}>
                   {!isGameRoute && newInviteNotification && (
@@ -246,15 +253,10 @@ function Controls() {
                   )}
                 </AnimatePresence>
               </div>
-            </SheetTrigger>
+            </DrawerTrigger>
           </div>
         )}
-        <SheetContent
-          style={{
-            zIndex: 250,
-          }}
-          className="text-darkGreen"
-        >
+        <DrawerContent title="Settings">
           {isGameRoute ? (
             <WhilePlayingSheet
               setShowSettingsSheet={setShowSettingsSheet}
@@ -269,8 +271,8 @@ function Controls() {
               newInviteNotification={newInviteNotification}
             />
           )}
-        </SheetContent>
-      </>
+        </DrawerContent>
+      </Drawer>
     );
   }
 
@@ -298,54 +300,51 @@ function Controls() {
                 }
               }}
             >
-              <TooltipProvider>
-                <Tooltip open={showSettingsUnauthTooltip}>
-                  <TooltipTrigger asChild>
-                    {/* below is not ideal, but tooltip wouldn't show w/ Dialog being rendered */}
-                    {isSignedIn ? (
-                      <Dialog
-                        open={showSettingsDialog}
-                        onOpenChange={(isOpen) => setShowSettingsDialog(isOpen)}
-                      >
-                        <DialogTrigger asChild>
-                          <Button
-                            variant={"secondary"}
-                            disabled={!user}
-                            includeMouseEvents
-                            aria-label="Settings"
-                            onClick={() => setShowSettingsDialog(true)}
-                            className="h-[40px] w-[40px] md:h-[44px] md:w-[44px]"
-                          >
-                            <IoSettingsSharp size={"1.5rem"} />
-                          </Button>
-                        </DialogTrigger>
-
-                        <UserSettingsAndStatsDialog
-                          setShowDialog={setShowSettingsDialog}
-                        />
-                      </Dialog>
-                    ) : (
+              {isSignedIn ? (
+                <Dialog
+                  open={showSettingsDialog}
+                  onOpenChange={setShowSettingsDialog}
+                >
+                  <DialogTrigger
+                    render={
                       <Button
-                        variant={"secondary"}
-                        disabled={!isSignedIn}
+                        variant="secondary"
+                        disabled={!user}
                         includeMouseEvents
                         aria-label="Settings"
-                        onClick={() => setShowSettingsDialog(true)}
-                        className="h-[40px] w-[40px] md:h-[44px] md:w-[44px]"
+                        className="size-10 md:size-11"
                       >
-                        <IoSettingsSharp size={"1.5rem"} />
+                        <IoSettingsSharp size="1.5rem" />
                       </Button>
-                    )}
-                  </TooltipTrigger>
-                  <TooltipContent
-                    side={"left"}
-                    sideOffset={8}
-                    className="border-2 border-lightGreen bg-darkGreen text-lightGreen"
-                  >
-                    <p>Sign in to access</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+                    }
+                  />
+                  <UserSettingsAndStatsDialog setShowDialog={setShowSettingsDialog} />
+                </Dialog>
+              ) : (
+                <TooltipProvider>
+                  <Tooltip open={showSettingsUnauthTooltip}>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="secondary"
+                          disabled
+                          aria-label="Settings"
+                          className="size-10 md:size-11"
+                        >
+                          <IoSettingsSharp size="1.5rem" />
+                        </Button>
+                      }
+                    />
+                    <TooltipContent
+                      side="left"
+                      sideOffset={8}
+                      className="border-2 border-lightGreen bg-darkGreen text-lightGreen"
+                    >
+                      <p>Sign in to access</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
             </div>
           </div>
         )}
@@ -355,15 +354,17 @@ function Controls() {
         {asPath.includes("/game") && (
           <>
             <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  variant="secondary"
-                  disabled={!connectedToRoom}
-                  className="size-11 !shrink-0"
-                >
-                  <TbDoorExit size={"1.5rem"} />
-                </Button>
-              </AlertDialogTrigger>
+              <AlertDialogTrigger
+                render={
+                  <Button
+                    variant="secondary"
+                    disabled={!connectedToRoom}
+                    className="size-11 !shrink-0"
+                  >
+                    <TbDoorExit size={"1.5rem"} />
+                  </Button>
+                }
+              />
               <AlertDialogContent className="baseVertFlex gap-8">
                 <AlertDialogHeader>
                   <AlertDialogTitle className="text-center">
@@ -371,22 +372,26 @@ function Controls() {
                   </AlertDialogTitle>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="baseFlex !justify-center gap-4 sm:gap-8">
-                  <AlertDialogCancel asChild>
-                    <Button variant={"secondary"} className="w-24">
-                      Cancel
-                    </Button>
-                  </AlertDialogCancel>
-                  <AlertDialogAction asChild>
-                    <Button
-                      variant={"destructive"}
-                      className="w-24"
-                      onClick={() => {
-                        leaveRoom();
-                      }}
-                    >
-                      Confirm
-                    </Button>
-                  </AlertDialogAction>
+                  <AlertDialogCancel
+                    render={
+                      <Button variant={"secondary"} className="w-24">
+                        Cancel
+                      </Button>
+                    }
+                  />
+                  <AlertDialogAction
+                    render={
+                      <Button
+                        variant={"destructive"}
+                        className="w-24"
+                        onClick={() => {
+                          leaveRoom();
+                        }}
+                      >
+                        Confirm
+                      </Button>
+                    }
+                  />
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -439,18 +444,20 @@ function Controls() {
             >
               <TooltipProvider>
                 <Tooltip open={showFriendsListUnauthTooltip}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant={"secondary"}
-                      disabled={!user}
-                      includeMouseEvents
-                      aria-label="Friends list"
-                      className="absolute right-0 top-0 size-11"
-                      onClick={() => setShowFriendsList(!showFriendsList)}
-                    >
-                      <FaUserFriends size={"1.5rem"} />
-                    </Button>
-                  </TooltipTrigger>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant={"secondary"}
+                        disabled={!user}
+                        includeMouseEvents
+                        aria-label="Friends list"
+                        className="absolute right-0 top-0 size-11"
+                        onClick={() => setShowFriendsList(!showFriendsList)}
+                      >
+                        <FaUserFriends size={"1.5rem"} />
+                      </Button>
+                    }
+                  />
                   <TooltipContent
                     side={"left"}
                     sideOffset={8}
@@ -500,20 +507,22 @@ function Controls() {
               onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
             >
               <TooltipTrigger
-                asChild
+                aria-label="Rules"
                 className="!absolute bottom-3 right-3 z-[500] text-lightGreen"
-              >
-                <DialogTrigger asChild>
-                  <Button
-                    variant={"text"}
-                    includeMouseEvents
-                    onClick={() => setShowTutorialDialog(true)}
-                    className="z-[500] size-[40px] !p-0"
-                  >
-                    <MdQuestionMark size={"1.5rem"} />
-                  </Button>
-                </DialogTrigger>
-              </TooltipTrigger>
+                render={
+                  <DialogTrigger
+                    render={
+                      <Button
+                        variant={"text"}
+                        includeMouseEvents
+                        className="z-[500] size-[40px] !p-0"
+                      >
+                        <MdQuestionMark size={"1.5rem"} />
+                      </Button>
+                    }
+                  />
+                }
+              />
 
               <TooltipContent
                 side={"right"}
@@ -882,37 +891,9 @@ function MainSheet({
     useState<IRoomPlayersMetadata>({} as IRoomPlayersMetadata);
   const [localPlayerSettings, setLocalPlayerSettings] =
     useState<ILocalPlayerSettings>({} as ILocalPlayerSettings);
-  const isCardView = renderedView === "front" || renderedView === "back";
-
-  function getSheetHeight() {
-    switch (renderedView) {
-      case "Settings":
-        return "500px";
-      case "Statistics":
-        return "405px";
-      case "Friends list":
-        return "500px";
-      case "Friend actions":
-        return "280px";
-      case "avatar":
-        return "400px";
-      case "front":
-        return "365px";
-      case "back":
-        return "570px";
-      default:
-        return "288px";
-    }
-  }
 
   return (
-    <div
-      style={{
-        height: getSheetHeight(),
-        transition: "height 0.3s ease-in-out",
-      }}
-      className={`baseVertFlex w-full ${isCardView ? "max-h-[calc(100dvh-2rem)]" : ""}`}
-    >
+    <div className="baseVertFlex relative w-full">
       <AnimatePresence mode="popLayout" initial={false}>
         {renderedView === undefined && (
           <motion.div
@@ -928,7 +909,7 @@ function MainSheet({
             {mainViewLabels.map((label) => (
               <Button
                 key={label}
-                variant={"sheet"}
+                variant="drawer"
                 disabled={!user}
                 style={{
                   borderTopWidth: label === "Settings" ? "0px" : "1px",
@@ -1015,9 +996,7 @@ function MainSheet({
             transition={{
               duration: 0.3,
             }}
-            className={
-              "baseVertFlex color-darkGreen relative h-full w-full bg-zinc-200"
-            }
+            className="baseVertFlex relative w-full bg-white"
           >
             {renderedView === "Settings" && (
               <SheetSettings
@@ -1051,29 +1030,11 @@ function MainSheet({
             transition={{
               duration: 0.3,
             }}
-            className={`baseVertFlex relative h-full min-h-0 w-full bg-zinc-200 ${isCardView ? "!justify-start pt-8" : ""}`}
+            className="w-full bg-white"
           >
-            <div className="absolute left-0 top-0 z-10 h-8 w-full bg-zinc-200">
-              <Button
-                variant={"text"}
-                onClick={() => setRenderedView("Settings")}
-                className="baseFlex !absolute left-2 top-0 gap-2 !p-0 text-darkGreen"
-              >
-                <IoIosArrowForward size={"1rem"} className="rotate-180" />
-                Back
-              </Button>
-            </div>
-
-            <p className="shrink-0 text-lg font-semibold underline underline-offset-2">
-              {renderedView === "avatar"
-                ? "Avatar"
-                : renderedView === "front"
-                  ? "Card front"
-                  : "Card back"}
-            </p>
-            <PlayerCustomizationPicker
+            <CustomizationDrawerPane
               type={renderedView}
-              forSheet
+              onBack={() => setRenderedView("Settings")}
               localPlayerMetadata={localPlayerMetadata}
               setLocalPlayerMetadata={setLocalPlayerMetadata}
               setLocalPlayerSettings={setLocalPlayerSettings}
@@ -1253,7 +1214,7 @@ function SheetSettings({
 
   return (
     <>
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-zinc-200">
+      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
@@ -1264,7 +1225,7 @@ function SheetSettings({
         </Button>
       </div>
 
-      <div className="baseVertFlex h-full w-full !justify-start overflow-y-auto">
+      <div className="baseVertFlex w-full">
         <div className="baseFlex mb-4 mt-16 w-full gap-2">
           <div className="baseFlex w-full !justify-between gap-2 px-4">
             <Label htmlFor="drawerUsername" className="font-semibold">
@@ -1329,12 +1290,12 @@ function SheetSettings({
         </div>
 
         <div
-          className={`baseVertFlex h-full w-full transition-opacity ${saveButtonText !== "Save" ? "opacity-50" : "opacity-100"}`}
+          className={`baseVertFlex w-full transition-opacity ${saveButtonText !== "Save" ? "opacity-50" : "opacity-100"}`}
         >
           {settingsViewLabels.map((label) => (
             <Button
               key={label}
-              variant="sheet"
+              variant="drawer"
               style={{
                 borderBottomWidth: label === "back" ? "1px" : "0px",
               }}
@@ -1406,17 +1367,19 @@ function SheetSettings({
 
         <div className="baseFlex my-4 w-full gap-4">
           <AlertDialog open={showDeleteUserDialog}>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant={"destructive"}
-                disabled={saveButtonText !== "Save"}
-                className={`baseFlex h-11 gap-2 text-destructive`}
-                onClick={() => setShowDeleteUserDialog(true)}
-              >
-                Delete account
-                <FaTrashAlt />
-              </Button>
-            </AlertDialogTrigger>
+            <AlertDialogTrigger
+              render={
+                <Button
+                  variant={"destructive"}
+                  disabled={saveButtonText !== "Save"}
+                  className={`baseFlex h-11 gap-2 text-destructive`}
+                  onClick={() => setShowDeleteUserDialog(true)}
+                >
+                  Delete account
+                  <FaTrashAlt />
+                </Button>
+              }
+            />
 
             <AlertDialogContent>
               <AlertDialogTitle className="font-semibold">
@@ -1617,7 +1580,7 @@ function SheetStatistics({ setRenderedView }: ISheetStatistics) {
 
   return (
     <>
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-zinc-200">
+      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
@@ -1628,7 +1591,7 @@ function SheetStatistics({ setRenderedView }: ISheetStatistics) {
         </Button>
       </div>
 
-      <p className="text-lg font-medium underline underline-offset-2">
+      <p className="mt-11 text-lg font-medium underline underline-offset-2">
         Statistics
       </p>
 
@@ -1699,7 +1662,7 @@ function WhilePlayingSheet({
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);
 
   return (
-    <div className="baseVertFlex max-h-[410px] w-full !justify-start overflow-y-auto">
+    <div className="baseVertFlex w-full">
       <div className="baseFlex absolute left-[9px] top-1.5 z-[500] gap-2 text-xs text-darkGreen">
         {playerPing === null && <TbAntennaBarsOff className="size-5" />}
 
@@ -1736,23 +1699,20 @@ function WhilePlayingSheet({
         />
       </div>
 
-      <Accordion type="single" collapsible className="w-full">
+      <Accordion className="w-full">
         <AccordionItem value="item-1" className="text-darkGreen">
-          <AccordionTrigger>
-            <Button
-              variant={"sheet"}
-              className="baseFlex !w-full !justify-start gap-2 border-t-[1px] border-darkGreen !py-4"
-            >
-              <FaUsers className="size-5" />
+          <AccordionTrigger className="border-t border-darkGreen/20">
+            <span className="flex items-center gap-2">
+              <FaUsers aria-hidden="true" className="size-5" />
               Players
-            </Button>
+            </span>
           </AccordionTrigger>
           <AccordionContent className="baseFlex w-full">
             <div
               style={{
                 gridTemplateRows: "auto",
               }}
-              className={`grid w-full max-w-sm grid-cols-2 !items-start !justify-start overflow-y-auto py-4 !text-darkGreen`}
+              className="grid w-full max-w-sm grid-cols-2 items-start justify-start py-4 text-darkGreen"
             >
               {Object.keys(playerMetadata)?.map((playerID) => (
                 <div className="relative" key={playerID}>
@@ -1801,27 +1761,31 @@ function WhilePlayingSheet({
           open={showTutorialDialog}
           onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
         >
-          <DialogTrigger asChild>
-            <Button
-              variant={"outline"}
-              onClick={() => setShowTutorialDialog(true)}
-              className="baseFlex z-[500] gap-1"
-            >
-              <MdQuestionMark size={"1.35rem"} />
-              Rules
-            </Button>
-          </DialogTrigger>
+          <DialogTrigger
+            render={
+              <Button
+                variant={"outline"}
+                onClick={() => setShowTutorialDialog(true)}
+                className="baseFlex z-[500] gap-1"
+              >
+                <MdQuestionMark size={"1.35rem"} />
+                Rules
+              </Button>
+            }
+          />
 
           <TutorialDialog setShowDialog={setShowTutorialDialog} />
         </Dialog>
 
         <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="destructive" className="gap-2">
-              <TbDoorExit size={"1.5rem"} />
-              Leave game
-            </Button>
-          </AlertDialogTrigger>
+          <AlertDialogTrigger
+            render={
+              <Button variant="destructive" className="gap-2">
+                <TbDoorExit size={"1.5rem"} />
+                Leave game
+              </Button>
+            }
+          />
           <AlertDialogContent>
             <AlertDialogHeader className="baseFlex w-full">
               <AlertDialogTitle className="w-64 sm:w-auto">
@@ -1829,23 +1793,27 @@ function WhilePlayingSheet({
               </AlertDialogTitle>
             </AlertDialogHeader>
             <AlertDialogFooter className="baseFlex mt-4 !flex-row gap-8">
-              <AlertDialogCancel asChild>
-                <Button variant={"secondary"} className="m-0 w-24">
-                  Cancel
-                </Button>
-              </AlertDialogCancel>
-              <AlertDialogAction asChild>
-                <Button
-                  variant={"destructive"}
-                  className="m-0 w-24"
-                  onClick={() => {
-                    setShowSettingsSheet(false);
-                    leaveRoom();
-                  }}
-                >
-                  Confirm
-                </Button>
-              </AlertDialogAction>
+              <AlertDialogCancel
+                render={
+                  <Button variant={"secondary"} className="m-0 w-24">
+                    Cancel
+                  </Button>
+                }
+              />
+              <AlertDialogAction
+                render={
+                  <Button
+                    variant={"destructive"}
+                    className="m-0 w-24"
+                    onClick={() => {
+                      setShowSettingsSheet(false);
+                      leaveRoom();
+                    }}
+                  >
+                    Confirm
+                  </Button>
+                }
+              />
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

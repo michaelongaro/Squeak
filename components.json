@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "default",
+  "style": "base-nova",
   "rsc": false,
   "tsx": true,
   "tailwind": {
@@ -11,7 +11,8 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "~/components/ui",
+    "components": "~/components",
+    "ui": "~/components/ui",
     "utils": "~/lib/utils"
   }
 }

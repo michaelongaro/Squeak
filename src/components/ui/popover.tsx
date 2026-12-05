@@ -1,47 +1,57 @@
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import * as React from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { PopoverArrow } from "@radix-ui/react-popover";
 
 import { cn } from "~/lib/utils";
 
 const Popover = PopoverPrimitive.Root;
-
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
-type PopoverContentProps = React.ComponentPropsWithoutRef<
-  typeof PopoverPrimitive.Content
-> & {
-  redArrow?: boolean;
-};
+type PopoverContentProps = Omit<PopoverPrimitive.Popup.Props, "className"> &
+  Pick<PopoverPrimitive.Positioner.Props, "align" | "side" | "sideOffset"> & {
+    className?: string;
+    redArrow?: boolean;
+  };
 
-const PopoverContent = React.forwardRef<
-  React.ElementRef<typeof PopoverPrimitive.Content>,
-  PopoverContentProps
->(
+const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
   (
-    { className, align = "center", sideOffset = 4, redArrow = false, ...props },
+    {
+      className,
+      align = "center",
+      side,
+      sideOffset = 4,
+      redArrow,
+      children,
+      ...props
+    },
     ref,
   ) => (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        ref={ref}
-        id={"popover"}
+      <PopoverPrimitive.Positioner
         align={align}
+        side={side}
         sideOffset={sideOffset}
-        className={cn(
-          "z-[500] rounded-md bg-popover bg-gradient-to-br from-white to-green-50 p-2 text-popover-foreground shadow-lg outline-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-          className,
-        )}
-        {...props}
+        className="z-[510]"
       >
-        <PopoverArrow
-          fill={redArrow ? "hsl(0,84%,60%)" : "rgb(255, 255, 255)"}
-        />
-        {props.children}
-      </PopoverPrimitive.Content>
+        <PopoverPrimitive.Popup
+          ref={ref}
+          className={cn(
+            "rounded-md bg-popover bg-gradient-to-br from-white to-green-50 p-2 text-popover-foreground shadow-lg outline-hidden transition-[opacity,scale] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+            className,
+          )}
+          {...props}
+        >
+          <PopoverPrimitive.Arrow
+            className={cn(
+              "size-2 rotate-45 data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1",
+              redArrow ? "bg-red-600" : "bg-white",
+            )}
+          />
+          {children}
+        </PopoverPrimitive.Popup>
+      </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   ),
 );
-PopoverContent.displayName = PopoverPrimitive.Content.displayName;
+PopoverContent.displayName = "PopoverContent";
 
 export { Popover, PopoverTrigger, PopoverContent };

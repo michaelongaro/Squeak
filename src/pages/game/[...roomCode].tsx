@@ -344,7 +344,10 @@ function PlayerPingIndicator() {
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger className="absolute left-4 top-4 z-[500] text-lightGreen">
+        <TooltipTrigger
+          aria-label={playerPing === null ? "Offline" : `Ping: ${playerPing} ms`}
+          className="absolute left-4 top-4 z-[500] text-lightGreen"
+        >
           {playerPing === null && <TbAntennaBarsOff className="size-8" />}
 
           {playerPing !== null && playerPing < 50 && (

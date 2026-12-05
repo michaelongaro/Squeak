@@ -85,8 +85,18 @@ before(async () => {
               return {
                 contents:
                   path === "@clerk/nextjs"
-                    ? "export const useAuth = () => ({isLoaded: true, isSignedIn: false, userId: null});"
-                    : "export const api = {users: {getUserByID: {useQuery: () => ({})}}};",
+                    ? `const isSignedIn = new URLSearchParams(location.search).has("account-customization");
+                       export const useAuth = () => ({ isLoaded: true, isSignedIn, userId: isSignedIn ? "host" : null });`
+                    : `const user = new URLSearchParams(location.search).has("account-customization") ? {
+                         username: "host", avatarPath: "/avatars/rabbit.svg", color: "#168216",
+                         cardBackVariant: "Standard", deckHueRotation: 0, deckVariant: "Simple",
+                         squeakPileOnLeft: true, desktopNotifications: false,
+                       } : undefined;
+                       const mutation = { useMutation: () => ({ mutate: () => {} }) };
+                       export const api = {
+                         useUtils: () => ({}),
+                         users: { getUserByID: { useQuery: () => ({ data: user }) }, updateUser: mutation, delete: mutation },
+                       };`,
               };
             },
           );
@@ -197,7 +207,7 @@ void test("dialogs stay centered while opening and closing", async () => {
 
       for (const state of ["open", "closed"] as const) {
         const offsets = await panel
-          .and(page.locator(`[data-state="${state}"]`))
+          .and(page.locator(`[data-${state}]`))
           .evaluate((element) => {
             const [animation] = element.getAnimations();
             if (!animation?.effect) throw new Error("Missing dialog animation");
@@ -232,30 +242,45 @@ void test("dialogs stay centered while opening and closing", async () => {
   }
 });
 
-void test("the mobile settings sheet slides fully out of view", async () => {
+void test("the mobile settings drawer slides fully out of view", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   try {
     await page.goto(`${address}/?volume`);
-    const pause = await page.addStyleTag({
-      content: '[role="dialog"] { animation-play-state: paused !important; }',
+    await page.addStyleTag({
+      content: '[role="dialog"] { transition-delay: 5s !important; }',
     });
     const trigger = page.getByRole("button", { name: "Settings", exact: true });
     await trigger.click();
-    const panel = page.locator('[role="dialog"]');
+    const panel = page.locator('[role="dialog"][aria-labelledby]');
+    await panel.waitFor();
+    assert.equal(
+      await panel.evaluate((element) => getComputedStyle(element).backgroundColor),
+      "rgb(255, 255, 255)",
+    );
 
     for (const state of ["open", "closed"] as const) {
+      await page.waitForFunction((phase) => {
+        const popup = document.querySelector(`[role="dialog"][data-${phase}]`);
+        return popup?.getAnimations().some(
+          (animation) => animation instanceof CSSTransition && animation.transitionProperty === "transform",
+        );
+      }, state);
       const frames = await panel
-        .and(page.locator(`[data-state="${state}"]`))
+        .and(page.locator(`[data-${state}]`))
         .evaluate((element) => {
-          const [animation] = element.getAnimations();
-          if (!animation?.effect) throw new Error("Missing sheet animation");
-          const duration = Number(animation.effect.getTiming().duration);
-          return [0, 0.5, 0.99].map((progress) => {
-            animation.currentTime = progress * duration;
+          const animation = element.getAnimations().find(
+            (item) => item instanceof CSSTransition && item.transitionProperty === "transform",
+          );
+          if (!animation?.effect) throw new Error("Missing drawer transition");
+          const { delay = 0, duration } = animation.effect.getTiming();
+          const frames = [0, 0.5, 0.99].map((progress) => {
+            animation.currentTime = delay + progress * Number(duration);
             const { top, height } = element.getBoundingClientRect();
             return { offset: window.innerHeight - top, height };
           });
+          animation.finish();
+          return frames;
         });
 
       const [offscreen, halfway, onscreen] =
@@ -263,7 +288,7 @@ void test("the mobile settings sheet slides fully out of view", async () => {
       assert.ok(offscreen && halfway && onscreen);
       assert.ok(
         Math.abs(offscreen.offset) <= 1,
-        `Sheet did not move fully offscreen from the ${state} state`,
+        `Drawer did not move fully offscreen from the ${state} state`,
       );
       assert.ok(
         halfway.offset > offscreen.offset && halfway.offset < onscreen.offset,
@@ -273,9 +298,6 @@ void test("the mobile settings sheet slides fully out of view", async () => {
       if (state === "open") await page.keyboard.press("Escape");
     }
 
-    await pause.evaluate((style) => {
-      style.parentNode?.removeChild(style);
-    });
     await panel.waitFor({ state: "detached" });
     await page.waitForFunction(
       () => document.activeElement?.getAttribute("aria-label") === "Settings",
@@ -285,7 +307,7 @@ void test("the mobile settings sheet slides fully out of view", async () => {
   }
 });
 
-void test("the customization sheet keeps its current view while closing", async () => {
+void test("the customization drawer keeps its current view while closing", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   try {
@@ -299,20 +321,271 @@ void test("the customization sheet keeps its current view while closing", async 
     await back.waitFor();
 
     const pause = await page.addStyleTag({
-      content: '[role="dialog"][data-state="closed"] { animation-play-state: paused !important; }',
+      content: '[role="dialog"][data-ending-style] { transition-delay: 5s !important; }',
     });
-    await panel.getByRole("button", { name: "Close", exact: true }).click();
-    await panel.and(page.locator('[data-state="closed"]')).waitFor();
-    assert.equal(await back.count(), 1);
-    assert.equal(await cardBack.count(), 0);
+    await panel.getByRole("button", { name: "Close drawer" }).click();
+    const closingPanel = page.locator('[role="dialog"][data-closed]');
+    await closingPanel.waitFor();
+    assert.equal(await closingPanel.getByRole("region", { name: "Card back" }).count(), 1);
+    assert.equal(await closingPanel.getByRole("heading", { name: "Card back" }).count(), 0);
 
-    await pause.evaluate((style) => {
-      style.parentNode?.removeChild(style);
+    await closingPanel.evaluate((element) => {
+      element.getAnimations().forEach((animation) => animation.finish());
     });
-    await panel.waitFor({ state: "detached" });
+    await pause.evaluate((style) => style.parentNode?.removeChild(style));
+    await closingPanel.waitFor({ state: "detached" });
     await trigger.click();
     await cardBack.waitFor();
     assert.equal(await back.count(), 0);
+    await cardBack.press("Enter");
+    assert.ok(await back.evaluate((button) => document.activeElement === button));
+    await back.press("Enter");
+    assert.ok(await cardBack.evaluate((button) => document.activeElement === button));
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the customization drawer animates growing and shrinking within its height cap", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&customization`);
+    await page.addStyleTag({
+      content: '[data-slot="drawer-content"] { transition-delay: 5s !important; }',
+    });
+    await page.getByRole("button", { name: "Customize", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Customize your experience" });
+    const body = drawer.locator('[data-slot="drawer-content"]');
+    const cardBack = drawer.getByRole("button", { name: "Card back", exact: true });
+    const back = drawer.getByRole("button", { name: "Back", exact: true });
+
+    for (const direction of ["grow", "shrink"] as const) {
+      await (direction === "grow" ? cardBack : back).click();
+      await page.waitForFunction(() =>
+        document
+          .querySelector('[data-slot="drawer-content"]')
+          ?.getAnimations()
+          .some(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "height",
+          ),
+      );
+      const { duration, frames } = await body.evaluate((element) => {
+        const transition = element.getAnimations().find(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "height",
+        );
+        if (!transition?.effect) throw new Error("Missing drawer height transition");
+        const drawer = element.closest('[role="dialog"]')!;
+        const { delay = 0, duration } = transition.effect.getTiming();
+        const frames = [0, 0.35, 1].map((progress) => {
+          transition.currentTime = delay + progress * Number(duration);
+          const { height, bottom } = drawer.getBoundingClientRect();
+          return { height, bottom };
+        });
+        transition.finish();
+        return { duration, frames };
+      });
+      assert.equal(duration, 350);
+      const [start, middle, end] =
+        direction === "grow" ? frames : frames.reverse();
+      assert.ok(start && middle && end);
+      assert.ok(start.height < middle.height && middle.height < end.height);
+      assert.ok(end.height <= 641);
+      assert.ok(frames.every(({ bottom }) => Math.abs(bottom - 844) <= 1));
+    }
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await cardBack.click();
+    await page.waitForFunction(() => {
+      const drawer = document.querySelector('[role="dialog"]');
+      return drawer && Math.abs(drawer.getBoundingClientRect().height - 640) <= 1;
+    });
+    assert.equal(await body.evaluate((element) => element.getAnimations().length), 0);
+  } finally {
+    await page.close();
+  }
+});
+
+void test("every mobile avatar and card back option has a visible black label", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&customization`);
+    await page.getByRole("button", { name: "Customize", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Customize your experience" });
+    const expectedLabels = {
+      Avatar: [
+        "Rabbit", "Cat", "Dog", "Elephant", "Hen", "Koala", "Jellyfish",
+        "Owl", "Squirrel",
+      ],
+      "Card back": [
+        "Standard", "Waves", "Geometric", "Kaleidoscope", "Orbit", "Filigree",
+        "Gingham", "Mosaic", "Green", "Teal", "Blue", "Purple", "Pink", "Red",
+        "Orange", "Gold",
+      ],
+    };
+
+    for (const [name, expected] of Object.entries(expectedLabels)) {
+      await drawer.getByRole("button", { name, exact: true }).click();
+      const pane = drawer.getByRole("region", { name });
+      await pane.waitFor();
+      const labels = await pane
+        .locator("button[aria-pressed] > span")
+        .evaluateAll((options) =>
+          options.map((label) => ({
+            text: label.textContent,
+            color: getComputedStyle(label).color,
+            visible: label.getBoundingClientRect().height > 1,
+          })),
+        );
+      assert.deepEqual(
+        labels,
+        expected.map((text) => ({ text, color: "rgb(0, 0, 0)", visible: true })),
+      );
+      await pane.getByRole("button", { name: "Back", exact: true }).click();
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+for (const entry of ["lobby", "settings"] as const) {
+  void test(`the mobile Card back pane scrolls by touch from ${entry}`, async () => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 568 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    page.setDefaultTimeout(5000);
+    try {
+      const accountSettings = entry === "settings";
+      await page.goto(
+        `${address}/?volume&${accountSettings ? "account-customization" : "customization"}`,
+      );
+      await page
+        .getByRole("button", {
+          name: accountSettings ? "Settings" : "Customize",
+          exact: true,
+        })
+        .tap();
+      const drawer = page.getByRole("dialog", {
+        name: accountSettings ? "Settings" : "Customize your experience",
+      });
+      if (accountSettings) {
+        await drawer.getByRole("button", { name: "Settings", exact: true }).tap();
+      }
+      await drawer.getByRole("button", { name: /Card back/i }).tap();
+      const pane = drawer.getByRole("region", { name: "Card back" });
+      await pane
+        .getByRole("button", { name: "Standard", exact: true })
+        .scrollIntoViewIfNeeded();
+      assert.ok(
+        await drawer.evaluate(
+          (element) =>
+            element.getBoundingClientRect().height <= window.innerHeight * 0.8 + 1,
+        ),
+      );
+
+      const touch = await page.context().newCDPSession(page);
+      const drag = async (x: number, y: number, distance: number) => {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        });
+        for (let step = 1; step <= 6; step++) {
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y + Math.round((step * distance) / 6) }],
+          });
+        }
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      };
+
+      const body = drawer.locator('[data-slot="drawer-content"]');
+      const bodyBox = await body.boundingBox();
+      assert.ok(bodyBox);
+      const x = Math.round(bodyBox.x + bodyBox.width / 2);
+      const scrollPicker = async (y: number, distance: number) => {
+        const start = await body.evaluate((element) => element.scrollTop);
+        await drag(x, y, distance);
+        await page.waitForFunction(
+          ({ start, distance }) => {
+            const element = document.querySelector('[data-slot="drawer-content"]');
+            return (
+              element && (element.scrollTop - start) * Math.sign(-distance) > 30
+            );
+          },
+          { start, distance },
+        );
+        await body.evaluate(async (element) => {
+          let previous = element.scrollTop;
+          for (
+            let frame = 0, stableFrames = 0;
+            frame < 120 && stableFrames < 5;
+            frame++
+          ) {
+            await new Promise(requestAnimationFrame);
+            stableFrames = previous === element.scrollTop ? stableFrames + 1 : 0;
+            previous = element.scrollTop;
+          }
+        });
+      };
+
+      // Locator taps scroll their target into view, so verify that a real
+      // swipe brings the last option onscreen before tapping it.
+      const bottomY = Math.round(bodyBox.y + bodyBox.height - 48);
+      await scrollPicker(bottomY, -340);
+      const gold = pane.getByRole("button", { name: "Gold card back", exact: true });
+      const isGoldOnscreen = () =>
+        gold.evaluate((element) => element.getBoundingClientRect().bottom <= window.innerHeight);
+      if (!(await isGoldOnscreen())) {
+        await scrollPicker(bottomY, -160);
+      }
+      assert.ok(await isGoldOnscreen());
+      await gold.tap();
+      // Chromium can consume the first tap to stop momentum scrolling.
+      if (await gold.getAttribute("aria-pressed") === "false") await gold.tap();
+      await gold.and(page.locator('[aria-pressed="true"]')).waitFor();
+
+      await scrollPicker(Math.round(bodyBox.y + 65), 180);
+
+      const handle = drawer.getByRole("button", { name: "Close drawer" });
+      const handleBox = await handle.boundingBox();
+      assert.ok(handleBox);
+      await drag(x, Math.round(handleBox.y + handleBox.height / 2), 300);
+      await drawer.waitFor({ state: "detached" });
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+void test("desktop customization opens as an anchored popover", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&customization-popover`);
+    const trigger = page.getByRole("button", { name: "Customize card front" });
+    await trigger.press("Enter");
+    const popover = page.getByRole("dialog", { name: "Customize card front" });
+    const option = popover.getByRole("button", { name: "Antique*" });
+    await option.click();
+    assert.equal(await option.getAttribute("aria-pressed"), "true");
+    const [anchor, popup] = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
+    assert.ok(anchor && popup && popup.y >= anchor.y + anchor.height);
+    await page.keyboard.press("Escape");
+    await popover.waitFor({ state: "detached" });
+    assert.ok(await trigger.evaluate((button) => document.activeElement === button));
   } finally {
     await page.close();
   }
@@ -614,6 +887,13 @@ void test("mobile settings stay reachable and board cards keep their original si
 
       await settings.click();
       await page.getByText("Voting", { exact: true }).waitFor();
+      const players = page.getByRole("button", { name: "Players", exact: true });
+      assert.equal(await players.getAttribute("aria-expanded"), "false");
+      await players.press("Enter");
+      assert.equal(await players.getAttribute("aria-expanded"), "true");
+      assert.equal(await players.evaluate((element) => getComputedStyle(element).filter), "none");
+      await players.press("Enter");
+      assert.equal(await players.getAttribute("aria-expanded"), "false");
       await page.keyboard.press("Escape");
       await page.waitForFunction(
         () => document.activeElement?.getAttribute("aria-label") === "Settings",
@@ -843,7 +1123,7 @@ void test("kick confirmation uses the same button for mouse and touch", async ()
       socket.on("leaveRoom", (payload: unknown) => requests.push(payload));
       const kickButton = page.getByRole("button", { name: "Kick player" });
       const confirmButton = page.getByRole("button", { name: "Confirm kick" });
-      const tooltip = page.getByRole("tooltip");
+      const tooltip = page.locator('[data-slot="tooltip-content"]');
 
       if (!hasTouch) {
         await kickButton.hover();
@@ -1857,6 +2137,10 @@ void test(
         if (seats === 4) snapshot.players.host!.username = "Manny";
         tableClients.get(roomCode)!.emit("fixtureSnapshot", snapshot);
         await table.mount();
+        await page
+          .locator("#hosticon span[title]")
+          .filter({ hasText: snapshot.players.host!.username })
+          .waitFor();
         await page.addStyleTag({
           content: "#hosticon span[title] { color: #ff00ff; }",
         });
@@ -1873,6 +2157,12 @@ void test(
             const seat = document.getElementById("guest1container");
             return seat && seat.getBoundingClientRect().width > 50 === desktop;
           }, desktop);
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            });
+          });
           const panelSelectors = [
             "#board",
             "#playerContainer > div",
@@ -2370,7 +2660,7 @@ void test(
       await page.getByRole("dialog", { name: "Round over!" }).waitFor();
 
       const backdrop = await page
-        .locator('[data-state="open"][class~="bg-black/70"]')
+        .locator('[data-open][class~="bg-black/70"]')
         .elementHandle();
       assert.ok(backdrop);
       await page.waitForFunction(

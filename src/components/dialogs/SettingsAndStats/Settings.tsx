@@ -233,41 +233,43 @@ function Settings({
       </div>
 
       <AlertDialog open={showDeleteUserDialog}>
-        <AlertDialogTrigger asChild>
-          <Button
-            variant={"destructive"}
-            disabled={saveButtonText !== "Save"}
-            className={`baseFlex !absolute right-[-19px] top-[-19px] min-w-[36px] !px-2 transition-all ${hoveringOnDeleteButton ? "gap-2" : "gap-0"} `}
-            onMouseEnter={() => setHoveringOnDeleteButton(true)}
-            onMouseLeave={() => setHoveringOnDeleteButton(false)}
-            onClick={() => setShowDeleteUserDialog(true)}
-          >
-            <FaTrashAlt />
-            <AnimatePresence>
-              {hoveringOnDeleteButton && (
-                <motion.div
-                  key={"deleteAccountText"}
-                  initial={{
-                    opacity: 0,
-                    width: 0,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    width: "auto",
-                  }}
-                  exit={{
-                    opacity: 0,
-                    width: 0,
-                  }}
-                  transition={{ duration: 0.3, ease: "easeOut" }}
-                  className="text-sm"
-                >
-                  Delete account
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Button>
-        </AlertDialogTrigger>
+        <AlertDialogTrigger
+          render={
+            <Button
+              variant={"destructive"}
+              disabled={saveButtonText !== "Save"}
+              className={`baseFlex !absolute right-[-19px] top-[-19px] min-w-[36px] !px-2 transition-all ${hoveringOnDeleteButton ? "gap-2" : "gap-0"} `}
+              onMouseEnter={() => setHoveringOnDeleteButton(true)}
+              onMouseLeave={() => setHoveringOnDeleteButton(false)}
+              onClick={() => setShowDeleteUserDialog(true)}
+            >
+              <FaTrashAlt />
+              <AnimatePresence>
+                {hoveringOnDeleteButton && (
+                  <motion.div
+                    key={"deleteAccountText"}
+                    initial={{
+                      opacity: 0,
+                      width: 0,
+                    }}
+                    animate={{
+                      opacity: 1,
+                      width: "auto",
+                    }}
+                    exit={{
+                      opacity: 0,
+                      width: 0,
+                    }}
+                    transition={{ duration: 0.3, ease: "easeOut" }}
+                    className="text-sm"
+                  >
+                    Delete account
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </Button>
+          }
+        />
 
         <AlertDialogContent>
           <AlertDialogTitle className="font-semibold">

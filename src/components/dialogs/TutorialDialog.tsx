@@ -8,7 +8,6 @@ import mobileLabeledPlayerContainer from "../../../public/tutorial/mobileLabeled
 import boardPlacementExample from "../../../public/tutorial/boardPlacementExample.jpg";
 import { GiClubs, GiHearts, GiSpades } from "react-icons/gi";
 import squeakStackPlacementExample from "../../../public/tutorial/squeakStackPlacementExample.png";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "~/components/ui/button";
 import { useRoomStore } from "~/context/RoomContext";
 import {
@@ -26,10 +25,10 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
 
   return (
     <DialogContent className="baseVertFlex h-[95%] w-[95%] !justify-start overflow-y-scroll rounded-md rounded-t-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 shadow-lg tablet:max-h-[90dvh] tablet:max-w-4xl">
-      <VisuallyHidden>
+      <div className="sr-only">
         <DialogTitle>How to play</DialogTitle>
         <DialogDescription>Learn how to play Squeak</DialogDescription>
-      </VisuallyHidden>
+      </div>
 
       <div className="baseFlex sticky left-0 top-0 z-10 w-full rounded-t-md bg-gradient-to-br from-green-800 to-green-850 py-3 shadow-lg sm:py-4 tablet:max-w-4xl">
         {/* FYI: had a regular bottom border implementation, however a Safari 18.2 caused the border to be

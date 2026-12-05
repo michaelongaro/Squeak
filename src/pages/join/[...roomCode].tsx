@@ -7,7 +7,7 @@ import { BiArrowBack } from "react-icons/bi";
 import { FaUsers } from "react-icons/fa";
 import { IoSettingsSharp } from "react-icons/io5";
 import { MdCopyAll } from "react-icons/md";
-import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
+import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
 import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerName from "~/components/playerIcons/PlayerName";
@@ -566,17 +566,19 @@ function JoinRoom() {
                   open={showTutorialDialog}
                   onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
                 >
-                  <DialogTrigger asChild>
-                    <Button
-                      variant={"text"}
-                      aria-label="How to play"
-                      includeMouseEvents
-                      onClick={() => setShowTutorialDialog(true)}
-                      className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
-                    >
-                      <MdQuestionMark className="size-5" />
-                    </Button>
-                  </DialogTrigger>
+                  <DialogTrigger
+                    render={
+                      <Button
+                        variant={"text"}
+                        aria-label="How to play"
+                        includeMouseEvents
+                        onClick={() => setShowTutorialDialog(true)}
+                        className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
+                      >
+                        <MdQuestionMark className="size-5" />
+                      </Button>
+                    }
+                  />
 
                   <TutorialDialog setShowDialog={setShowTutorialDialog} />
                 </Dialog>
@@ -749,7 +751,7 @@ function JoinRoom() {
                             />
                           </div>
                         </div>
-                        <PlayerCustomizationSheet />
+                        <PlayerCustomizationDrawer />
                       </div>
                     )}
                   </div>

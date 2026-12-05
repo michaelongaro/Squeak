@@ -31,7 +31,7 @@ import {
 import useLeaveRoom from "../../hooks/useLeaveRoom";
 import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
 import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
-import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
+import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
 import { Label } from "~/components/ui/label";
 import { Button } from "~/components/ui/button";
 import { useRouter } from "next/router";
@@ -427,17 +427,19 @@ function CreateRoom() {
             open={showTutorialDialog}
             onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
           >
-            <DialogTrigger asChild>
-              <Button
-                variant={"text"}
-                aria-label="How to play"
-                includeMouseEvents
-                onClick={() => setShowTutorialDialog(true)}
-                className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
-              >
-                <MdQuestionMark className="size-5" />
-              </Button>
-            </DialogTrigger>
+            <DialogTrigger
+              render={
+                <Button
+                  variant={"text"}
+                  aria-label="How to play"
+                  includeMouseEvents
+                  onClick={() => setShowTutorialDialog(true)}
+                  className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
+                >
+                  <MdQuestionMark className="size-5" />
+                </Button>
+              }
+            />
 
             <TutorialDialog setShowDialog={setShowTutorialDialog} />
           </Dialog>
@@ -545,7 +547,7 @@ function CreateRoom() {
                     />
                   </div>
                 </div>
-                <PlayerCustomizationSheet />
+                <PlayerCustomizationDrawer />
               </div>
             )}
           </div>
@@ -808,7 +810,7 @@ function CreateRoom() {
                         />
                       </div>
                     </div>
-                    <PlayerCustomizationSheet />
+                    <PlayerCustomizationDrawer />
                   </div>
                 )}
               </div>

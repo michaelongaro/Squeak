@@ -1,4 +1,3 @@
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { AnimatePresence } from "framer-motion";
 import {
   Dialog,
@@ -40,12 +39,12 @@ function RoundDialog({
               clearingRoundCards={roundCardPhase === "clearing"}
             />
           ) : dealingRoundCards ? (
-            <VisuallyHidden key="dealing">
+            <div className="sr-only" key="dealing">
               <DialogTitle>Starting round {currentRound}</DialogTitle>
               <DialogDescription>
                 The decks are being prepared for the upcoming round
               </DialogDescription>
-            </VisuallyHidden>
+            </div>
           ) : null}
         </AnimatePresence>
       </DialogContent>

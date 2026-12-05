@@ -93,9 +93,9 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.15 }}
-      className="baseVertFlex h-full w-full !items-start gap-2"
+      className="baseVertFlex w-full !items-start gap-2"
     >
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-zinc-200">
+      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
@@ -142,7 +142,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         </Button>
       </div>
 
-      <div className="baseVertFlex h-full w-full !items-start !justify-start gap-2 overflow-hidden">
+      <div className="baseVertFlex relative w-full !items-start gap-2">
         <AnimatePresence mode={"popLayout"} initial={false}>
           {friends === undefined ||
           friendInviteIDs === undefined ||
@@ -153,7 +153,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="baseFlex h-full w-full"
+              className="baseFlex w-full py-6"
             >
               <div
                 className="inline-block size-8 animate-spin rounded-full border-[2px] border-lightGreen border-t-transparent text-lightGreen"
@@ -172,11 +172,11 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "-15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex min-h-full w-full !items-start !justify-start gap-4 overflow-auto p-2"
+                  className="baseVertFlex w-full !items-start gap-4 p-2"
                 >
                   <>
                     {friends.length === 0 ? (
-                      <div className="baseVertFlex h-full w-full gap-4 text-darkGreen">
+                      <div className="baseVertFlex w-full gap-4 py-6 text-darkGreen">
                         <FaMagnifyingGlass className="size-6" />
                         You don&apos;t have any friends yet.
                       </div>
@@ -197,20 +197,12 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                               }}
                               className="baseVertFlex w-full !items-start gap-4 transition-all"
                             >
-                              <Accordion
-                                type="single"
-                                collapsible
-                                className="w-full"
-                              >
+                              <Accordion className="w-full">
                                 <AccordionItem
                                   value="item-1"
                                   className="border-darkGreen text-darkGreen"
                                 >
-                                  <AccordionTrigger>
-                                    <Button
-                                      variant={"sheet"}
-                                      className="baseFlex mb-1 !w-full !justify-start gap-2 !rounded-md border-darkGreen !py-8"
-                                    >
+                                  <AccordionTrigger className="min-h-16">
                                       <div className="baseFlex gap-4">
                                         <PlayerIcon
                                           avatarPath={friend.avatarPath}
@@ -225,7 +217,6 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                                           </div>
                                         </div>
                                       </div>
-                                    </Button>
                                   </AccordionTrigger>
                                   <AccordionContent className="baseFlex my-4 w-full">
                                     <div className={`baseFlex w-full gap-4`}>
@@ -288,14 +279,16 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                                       </Button>
 
                                       <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                          <Button
-                                            variant="destructive"
-                                            className="gap-2"
-                                          >
-                                            <FaTrashAlt size={"1rem"} />
-                                          </Button>
-                                        </AlertDialogTrigger>
+                                        <AlertDialogTrigger
+                                          render={
+                                            <Button
+                                              variant="destructive"
+                                              className="gap-2"
+                                            >
+                                              <FaTrashAlt size={"1rem"} />
+                                            </Button>
+                                          }
+                                        />
                                         <AlertDialogContent>
                                           <AlertDialogHeader className="baseFlex w-full">
                                             <AlertDialogTitle className="w-72">
@@ -306,34 +299,40 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                                             </AlertDialogTitle>
                                           </AlertDialogHeader>
                                           <AlertDialogFooter className="baseFlex mt-4 !flex-row gap-8">
-                                            <AlertDialogCancel asChild>
-                                              <Button
-                                                variant={"secondary"}
-                                                className="m-0 w-24"
-                                              >
-                                                Cancel
-                                              </Button>
-                                            </AlertDialogCancel>
-                                            <AlertDialogAction asChild>
-                                              <Button
-                                                variant={"destructive"}
-                                                className="m-0 w-24"
-                                                onClick={() => {
-                                                  setTimeout(() => {
-                                                    socket.emit(
-                                                      "modifyFriendData",
-                                                      {
-                                                        action: "removeFriend",
-                                                        initiatorID: userID,
-                                                        targetID: friend.userId,
-                                                      },
-                                                    );
-                                                  }, 350);
-                                                }}
-                                              >
-                                                Confirm
-                                              </Button>
-                                            </AlertDialogAction>
+                                            <AlertDialogCancel
+                                              render={
+                                                <Button
+                                                  variant={"secondary"}
+                                                  className="m-0 w-24"
+                                                >
+                                                  Cancel
+                                                </Button>
+                                              }
+                                            />
+                                            <AlertDialogAction
+                                              render={
+                                                <Button
+                                                  variant={"destructive"}
+                                                  className="m-0 w-24"
+                                                  onClick={() => {
+                                                    setTimeout(() => {
+                                                      socket.emit(
+                                                        "modifyFriendData",
+                                                        {
+                                                          action:
+                                                            "removeFriend",
+                                                          initiatorID: userID,
+                                                          targetID:
+                                                            friend.userId,
+                                                        },
+                                                      );
+                                                    }, 350);
+                                                  }}
+                                                >
+                                                  Confirm
+                                                </Button>
+                                              }
+                                            />
                                           </AlertDialogFooter>
                                         </AlertDialogContent>
                                       </AlertDialog>
@@ -354,14 +353,14 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex min-h-full w-full !items-start !justify-start gap-4 overflow-auto p-2"
+                  className="baseVertFlex w-full !items-start gap-4 p-2"
                 >
                   <>
                     {
                       // no friend invites or room invites
                       friendInviteIDs?.length === 0 &&
                         roomInviteIDs?.length === 0 && (
-                          <div className="baseVertFlex h-full w-full gap-4 text-darkGreen">
+                          <div className="baseVertFlex w-full gap-4 py-6 text-darkGreen">
                             <FaMagnifyingGlass className="size-6" />
                             No pending invites.
                           </div>

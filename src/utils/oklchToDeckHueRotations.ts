@@ -7,4 +7,4 @@ export const oklchToDeckHueRotations = {
   "oklch(64.02% 0.171 15.38)": 232, // red
   "oklch(62.09% 0.147 39.98)": 259, // orange
   "oklch(58.16% 0.114 93.07)": 300, // gold
-};
+} as const;

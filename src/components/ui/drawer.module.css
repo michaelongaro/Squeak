@@ -1,0 +1,59 @@
+.backdrop {
+  opacity: calc(0.65 * (1 - var(--drawer-swipe-progress, 0)));
+  transition: opacity 280ms ease-out;
+}
+
+.popup {
+  --drawer-max-height: min(80dvh, 40rem);
+  --drawer-handle-height: 3rem;
+  --drawer-bottom-inset: env(safe-area-inset-bottom, 0px);
+
+  max-height: var(--drawer-max-height);
+  padding-bottom: var(--drawer-bottom-inset);
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 280ms ease-out;
+}
+
+.handleRow {
+  height: var(--drawer-handle-height);
+  touch-action: none;
+}
+
+.content {
+  height: min(
+    var(--drawer-content-height),
+    calc(
+      var(--drawer-max-height) - var(--drawer-handle-height) -
+        var(--drawer-bottom-inset)
+    )
+  );
+  transition: height 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  transform: translateY(100%);
+}
+
+.backdrop[data-ending-style],
+.popup[data-ending-style] {
+  transition-duration: calc(280ms * var(--drawer-swipe-strength, 1));
+}
+
+.backdrop[data-swiping],
+.popup[data-swiping] {
+  transition-duration: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .popup,
+  .content {
+    transition: none;
+  }
+}

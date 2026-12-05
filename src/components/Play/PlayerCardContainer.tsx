@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useContext, useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStoreFields } from "../../context/RoomContext";
@@ -13,7 +13,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { IoSettingsSharp } from "react-icons/io5";
 import Buzzer from "./Buzzer";
 import StaticCard from "~/components/Play/StaticCard";
-import { SheetTrigger } from "~/components/ui/sheet";
+import { DrawerTrigger } from "~/components/ui/drawer";
+import { SettingsDrawerContext } from "~/components/drawers/SettingsDrawerContext";
 interface IPlayerCardContainer {
   cardContainerClass: string | undefined;
 }
@@ -27,6 +28,7 @@ const cardClassMap = {
 
 function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
   const userID = useUserIDContext();
+  const settingsDrawer = useContext(SettingsDrawerContext);
 
   const {
     mirrorPlayerContainer,
@@ -643,15 +645,18 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
             alignWith="bottom"
           />
 
-          <SheetTrigger
-            aria-label="Settings"
-            className={`${playClasses.settingsTrigger} group z-[150] grid size-11 place-items-center rounded-md text-lightGreen active:brightness-50 tablet:hidden`}
-          >
-            <IoSettingsSharp
-              aria-hidden="true"
-              className="size-5 transition-transform duration-200 group-active:rotate-[25deg] group-data-[state=open]:rotate-[25deg]"
-            />
-          </SheetTrigger>
+          {settingsDrawer && (
+            <DrawerTrigger
+              handle={settingsDrawer}
+              aria-label="Settings"
+              className={`${playClasses.settingsTrigger} group z-[150] grid size-11 place-items-center rounded-md text-lightGreen active:brightness-50 tablet:hidden`}
+            >
+              <IoSettingsSharp
+                aria-hidden="true"
+                className="size-5 transition-transform duration-200 group-active:rotate-[25deg] group-data-popup-open:rotate-[25deg]"
+              />
+            </DrawerTrigger>
+          )}
         </div>
       )}
     </div>

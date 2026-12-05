@@ -1,8 +1,7 @@
-import { Slot } from "@radix-ui/react-slot";
+import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { useState } from "react";
-import { AiOutlineCheck } from "react-icons/ai";
 import { GiClubs, GiDiamonds, GiHearts, GiSpades } from "react-icons/gi";
 
 import { IoIosArrowForward } from "react-icons/io";
@@ -23,8 +22,8 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-lightGreen underline-offset-4 hover:underline",
         text: "text-lightGreen",
-        sheet:
-          "text-darkGreen border-darkGreen bg-zinc-200 w-full !rounded-none h-full baseFlex relative z-[500] w-full py-4",
+        drawer:
+          "relative w-full rounded-none border-darkGreen/20 bg-white py-4 text-darkGreen hover:bg-green-50 active:bg-green-50",
       },
       size: {
         default: "h-10 px-4 py-2",
@@ -44,12 +43,10 @@ export interface ButtonProps
   extends
     React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
   forceActive?: boolean;
   disabled?: boolean;
   showCardSuitAccents?: boolean;
   showArrow?: boolean;
-  showCheckmark?: boolean;
   includeMouseEvents?: boolean;
 }
 
@@ -60,11 +57,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant,
       size,
-      asChild = false,
       forceActive = false,
       showCardSuitAccents,
       showArrow,
-      showCheckmark,
       includeMouseEvents,
       // ^ this one is purely only for buttons wrapped by <TooltipProvider>, since
       // the tooltip provider doesn't seem to work well with pointer leave events
@@ -72,8 +67,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const Comp = asChild ? Slot : "button";
-
     const disabled = props.disabled;
 
     const [isActive, setIsActive] = useState(false);
@@ -90,7 +83,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     if (variant === "text") {
       return (
-        <Comp
+        <ButtonPrimitive
           onPointerEnter={() => {
             setBrightness(0.75);
           }}
@@ -119,42 +112,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {...props}
         >
           {children}
-        </Comp>
+        </ButtonPrimitive>
       );
     }
 
-    if (variant === "sheet") {
+    if (variant === "drawer") {
       return (
-        <Comp
-          onPointerEnter={(event) => {
-            if (event.pointerType === "touch") return;
-            setIsActive(true);
-          }}
-          onPointerLeave={() => {
-            setIsActive(false);
-          }}
-          onPointerCancel={() => {
-            setIsActive(false);
-          }}
-          onPointerDown={() => {
-            setIsActive(true);
-          }}
-          onPointerUp={() => {
-            setIsActive(false);
-          }}
-          onClickCapture={() => {
-            setIsActive(false);
-          }}
-          onLostPointerCapture={() => {
-            setIsActive(false);
-          }}
-          onBlur={() => {
-            setIsActive(false);
-          }}
-          className={cn(
-            buttonVariants({ variant, size, className }),
-            `relative ${isActive ? "brightness-75" : ""}`,
-          )}
+        <ButtonPrimitive
+          className={cn(buttonVariants({ variant, size, className }))}
           ref={ref}
           {...props}
         >
@@ -169,16 +134,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {showArrow && (
             <IoIosArrowForward size={"1rem"} className="absolute right-4" />
           )}
-          {showCheckmark && (
-            <AiOutlineCheck size={"1rem"} className="absolute right-4" />
-          )}
-        </Comp>
+        </ButtonPrimitive>
       );
     }
 
     if (variant === "destructive") {
       return (
-        <Comp
+        <ButtonPrimitive
           onMouseDown={() => {
             if (!includeMouseEvents) return;
             setBrightness(0.75);
@@ -246,13 +208,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {...props}
         >
           {children}
-        </Comp>
+        </ButtonPrimitive>
       );
     }
 
     if (variant === "secondary") {
       return (
-        <Comp
+        <ButtonPrimitive
           onMouseDown={() => {
             if (!includeMouseEvents) return;
             setBrightness(0.75);
@@ -336,26 +298,26 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {!overrideHideSuitAccents && showCardSuitAccents && (
             <>
               <GiClubs
-                className={`absolute left-1 top-1 size-[0.9rem] rotate-[315deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
+                className={`absolute top-1 left-1 size-[0.9rem] rotate-[315deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
               />
               <GiDiamonds
-                className={`absolute right-1 top-1 size-[0.9rem] rotate-[45deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
+                className={`absolute top-1 right-1 size-[0.9rem] rotate-[45deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
               />
               <GiHearts
                 className={`absolute bottom-1 left-1 size-[0.9rem] rotate-[225deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
               />
               <GiSpades
-                className={`absolute bottom-1 right-1 size-[0.9rem] rotate-[135deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
+                className={`absolute right-1 bottom-1 size-[0.9rem] rotate-[135deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
               />
             </>
           )}
-        </Comp>
+        </ButtonPrimitive>
       );
     }
 
     if (variant === "default" || variant === undefined) {
       return (
-        <Comp
+        <ButtonPrimitive
           onMouseDown={() => {
             if (!includeMouseEvents) return;
             setBrightness(0.75);
@@ -382,18 +344,18 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {...props}
         >
           {children}
-        </Comp>
+        </ButtonPrimitive>
       );
     }
 
     return (
-      <Comp
+      <ButtonPrimitive
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         {...props}
       >
         {children}
-      </Comp>
+      </ButtonPrimitive>
     );
   },
 );

@@ -10,7 +10,8 @@ import TopRightControls from "~/components/TopRightControls/TopRightControls";
 import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
 import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
-import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
+import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
+import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -26,7 +27,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
-import { Sheet } from "~/components/ui/sheet";
 import classes from "~/components/Play/Play.module.css";
 import { RoomProvider, useRoomStoreFields } from "~/context/RoomContext";
 import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
@@ -83,7 +83,7 @@ function VolumeFixture() {
   }));
   useInitializeAudioContext();
   useEffect(() => {
-    setConnectedToRoom(true);
+    setConnectedToRoom(!params.has("customization"));
     setGameData({
       players: {},
       playerIDsThatLeftMidgame: [],
@@ -96,7 +96,10 @@ function VolumeFixture() {
     <>
       <button type="button" className="m-16">Enable audio</button>
       <TopRightControls />
-      {params.has("customization") && <PlayerCustomizationSheet />}
+      {params.has("customization") && <PlayerCustomizationDrawer />}
+      {params.has("customization-popover") && (
+        <PlayerCustomizationPopover type="front" />
+      )}
     </>
   );
 }
@@ -283,9 +286,7 @@ createRoot(document.getElementById("root")!).render(
             <Toaster />
           </TopRightControls>
         ) : (
-          <Sheet>
-            <GameFixture />
-          </Sheet>
+          <GameFixture />
         )}
       </RoomProvider>
     </UserIDProvider>

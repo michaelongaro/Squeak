@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import logo from "public/logo/squeakLogo.svg";
 import { IoHome } from "react-icons/io5";
 
@@ -45,9 +45,12 @@ function Privacy() {
           committed to protecting your privacy. This Privacy Policy explains how
           we collect, use, disclose, and safeguard your information when you
           visit our website
-          <Button variant="link" className="h-6 !px-1" asChild>
-            <Link href="/">playsqueak.com</Link>
-          </Button>
+          <Link
+            className={buttonVariants({ variant: "link", size: null, className: "h-6 !px-1" })}
+            href="/"
+          >
+            playsqueak.com
+          </Link>
           , use our services, and interact with our platform. Please read this
           policy carefully to understand our practices regarding your personal
           information.
@@ -151,11 +154,12 @@ function Privacy() {
           You have the right to access, rectify, delete, and restrict the
           processing of your personal data. To exercise these rights, please
           contact us at
-          <Button variant="link" className="h-6 !px-1" asChild>
-            <a href="mailto:michael.ongaro.dev@gmail.com">
-              michael.ongaro.dev@gmail.com
-            </a>
-          </Button>
+          <a
+            className={buttonVariants({ variant: "link", size: null, className: "h-6 !px-1" })}
+            href="mailto:michael.ongaro.dev@gmail.com"
+          >
+            michael.ongaro.dev@gmail.com
+          </a>
           . We will respond to your request within a reasonable timeframe.
         </p>
 
@@ -179,11 +183,12 @@ function Privacy() {
         <div className="baseVertFlex mb-4 w-full !items-start">
           <div className="baseVertFlex !items-start gap-2 md:!flex-row">
             Email address:
-            <Button variant="link" className="h-6 !px-1" asChild>
-              <a href="mailto:michael.ongaro.dev@gmail.com">
-                michael.ongaro.dev@gmail.com
-              </a>
-            </Button>
+            <a
+              className={buttonVariants({ variant: "link", size: null, className: "h-6 !px-1" })}
+              href="mailto:michael.ongaro.dev@gmail.com"
+            >
+              michael.ongaro.dev@gmail.com
+            </a>
           </div>
         </div>
       </div>

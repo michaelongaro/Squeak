@@ -12,7 +12,7 @@ import LeaderboardDialog from "~/components/dialogs/LeaderboardDialog";
 import { HiOutlineExternalLink } from "react-icons/hi";
 import Image from "next/image";
 import logo from "public/logo/squeakHomepageLogo.svg";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { useRouter } from "next/router";
 import { useRoomStore } from "~/context/RoomContext";
 import Link from "next/link";
@@ -166,17 +166,19 @@ function MainOptions() {
               open={showTutorialDialog}
               onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
             >
-              <DialogTrigger asChild>
-                <Button
-                  variant={"secondary"}
-                  showCardSuitAccents
-                  onClick={() => setShowTutorialDialog(true)}
-                  className="baseFlex h-16 w-full !justify-start gap-5"
-                >
-                  <AiOutlineInfoCircle size={"1.5rem"} />
-                  How to play
-                </Button>
-              </DialogTrigger>
+              <DialogTrigger
+                render={
+                  <Button
+                    variant={"secondary"}
+                    showCardSuitAccents
+                    onClick={() => setShowTutorialDialog(true)}
+                    className="baseFlex h-16 w-full !justify-start gap-5"
+                  >
+                    <AiOutlineInfoCircle size={"1.5rem"} />
+                    How to play
+                  </Button>
+                }
+              />
 
               <TutorialDialog setShowDialog={setShowTutorialDialog} />
             </Dialog>
@@ -205,17 +207,19 @@ function MainOptions() {
               open={showLeaderboardDialog}
               onOpenChange={(isOpen) => setShowLeaderboardDialog(isOpen)}
             >
-              <DialogTrigger asChild>
-                <Button
-                  variant={"secondary"}
-                  showCardSuitAccents
-                  onClick={() => setShowLeaderboardDialog(true)}
-                  className="baseFlex h-16 w-full !justify-start gap-5"
-                >
-                  <IoStatsChart size={"1.5rem"} />
-                  Leaderboard
-                </Button>
-              </DialogTrigger>
+              <DialogTrigger
+                render={
+                  <Button
+                    variant={"secondary"}
+                    showCardSuitAccents
+                    onClick={() => setShowLeaderboardDialog(true)}
+                    className="baseFlex h-16 w-full !justify-start gap-5"
+                  >
+                    <IoStatsChart size={"1.5rem"} />
+                    Leaderboard
+                  </Button>
+                }
+              />
 
               <LeaderboardDialog setShowDialog={setShowLeaderboardDialog} />
             </Dialog>
@@ -272,14 +276,15 @@ function MainOptions() {
         </div>
       )}
 
-      <Button variant={"link"} asChild>
-        <Link
-          href="/privacy"
-          className="absolute bottom-[-2rem] text-sm !font-medium desktop:bottom-3"
-        >
-          Privacy Policy
-        </Link>
-      </Button>
+      <Link
+        href="/privacy"
+        className={buttonVariants({
+          variant: "link",
+          className: "absolute bottom-[-2rem] text-sm !font-medium desktop:bottom-3",
+        })}
+      >
+        Privacy Policy
+      </Link>
     </motion.div>
   );
 }

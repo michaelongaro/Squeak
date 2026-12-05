@@ -3,7 +3,6 @@ import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { motion, useAnimation } from "framer-motion";
 import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import StaticCard from "~/components/Play/StaticCard";
 
@@ -60,12 +59,12 @@ function ShufflingCountdownDialog() {
       transition={{ duration: 0.25 }}
     >
       <div className="max-h-[95dvh] w-[95dvw] max-w-80 overflow-x-hidden overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 px-8 py-8 font-medium text-lightGreen shadow-md sm:max-w-96 sm:px-16">
-        <VisuallyHidden>
+        <div className="sr-only">
           <DialogTitle>Shuffling deck for round {currentRound}</DialogTitle>
           <DialogDescription>
             The decks are being shuffled for the upcoming round
           </DialogDescription>
-        </VisuallyHidden>
+        </div>
 
         <div className="baseVertFlex gap-8">
           <div className="baseVertFlex gap-2">

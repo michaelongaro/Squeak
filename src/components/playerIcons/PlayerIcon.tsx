@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { socket } from "~/lib/socket";
 import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
@@ -14,7 +14,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { Sheet, SheetTrigger, SheetContent } from "~/components/ui/sheet";
+import { Drawer, DrawerTrigger, DrawerContent } from "~/components/ui/drawer";
 import { FiMail } from "react-icons/fi";
 import PlayerName, { getPlayerDisplayName } from "./PlayerName";
 
@@ -72,8 +72,7 @@ function PlayerIcon({
 
   const [friendInviteSent, setFriendInviteSent] = useState(false);
   const [kickTooltip, setKickTooltip] = useState<"hint" | "confirm" | null>(null);
-  const kickButtonRef = useRef<HTMLButtonElement>(null);
-  const [sendFriendInviteSheetOpen, setSendFriendInviteSheetOpen] =
+  const [sendFriendInviteDrawerOpen, setSendFriendInviteDrawerOpen] =
     useState(false);
 
   const isMobile = viewportLabel.includes("mobile");
@@ -173,29 +172,27 @@ function PlayerIcon({
                 <>
                   {isMobile ? (
                     <div className="absolute left-0 top-0 h-0 w-0">
-                      <Sheet
-                        open={sendFriendInviteSheetOpen}
-                        onOpenChange={(open) => {
-                          if (!open) setSendFriendInviteSheetOpen(false);
-                        }}
+                      <Drawer
+                        open={sendFriendInviteDrawerOpen}
+                        onOpenChange={setSendFriendInviteDrawerOpen}
                       >
-                        <SheetTrigger asChild>
-                          <Button
-                            variant={"secondary"}
-                            disabled={friendInviteSent}
-                            className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
-                            onClick={() => {
-                              setSendFriendInviteSheetOpen(true);
-                            }}
-                          >
-                            {friendInviteSent ? (
-                              <FiCheck size={"1rem"} />
-                            ) : (
-                              <AiOutlinePlus size={"1rem"} />
-                            )}
-                          </Button>
-                        </SheetTrigger>
-                        <SheetContent>
+                        <DrawerTrigger
+                          render={
+                            <Button
+                              variant={"secondary"}
+                              disabled={friendInviteSent}
+                              className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
+                              aria-label="Send friend invite"
+                            >
+                              {friendInviteSent ? (
+                                <FiCheck size={"1rem"} />
+                              ) : (
+                                <AiOutlinePlus size={"1rem"} />
+                              )}
+                            </Button>
+                          }
+                        />
+                        <DrawerContent title="Send friend invite">
                           <div className="baseVertFlex gap-4 p-4">
                             <p className="max-w-64 text-center text-lg text-darkGreen">
                               Send friend invite to &ldquo;
@@ -215,7 +212,7 @@ function PlayerIcon({
                                 setFriendInviteSent(true);
                                 setTimeout(() => {
                                   setFriendInviteSent(false);
-                                  setSendFriendInviteSheetOpen(false);
+                                  setSendFriendInviteDrawerOpen(false);
                                 }, 1000);
                               }}
                             >
@@ -223,39 +220,42 @@ function PlayerIcon({
                               <FiMail size={"1rem"} />
                             </Button>
                           </div>
-                        </SheetContent>
-                      </Sheet>
+                        </DrawerContent>
+                      </Drawer>
                     </div>
                   ) : (
                     <div className="absolute left-0 top-0 h-0 w-0">
-                      <TooltipProvider delayDuration={500}>
+                      <TooltipProvider delay={500}>
                         <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant={"secondary"}
-                              disabled={friendInviteSent}
-                              includeMouseEvents
-                              className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
-                              onClick={() => {
-                                socket.emit("modifyFriendData", {
-                                  action: "sendFriendInvite",
-                                  initiatorID: userID,
-                                  targetID: playerID,
-                                });
+                          <TooltipTrigger
+                            aria-label="Send friend invite"
+                            render={
+                              <Button
+                                variant={"secondary"}
+                                disabled={friendInviteSent}
+                                includeMouseEvents
+                                className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
+                                onClick={() => {
+                                  socket.emit("modifyFriendData", {
+                                    action: "sendFriendInvite",
+                                    initiatorID: userID,
+                                    targetID: playerID,
+                                  });
 
-                                setFriendInviteSent(true);
-                                setTimeout(() => {
-                                  setFriendInviteSent(false);
-                                }, 1000);
-                              }}
-                            >
-                              {friendInviteSent ? (
-                                <FiCheck size={"1rem"} />
-                              ) : (
-                                <AiOutlinePlus size={"1rem"} />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
+                                  setFriendInviteSent(true);
+                                  setTimeout(() => {
+                                    setFriendInviteSent(false);
+                                  }, 1000);
+                                }}
+                              >
+                                {friendInviteSent ? (
+                                  <FiCheck size={"1rem"} />
+                                ) : (
+                                  <AiOutlinePlus size={"1rem"} />
+                                )}
+                              </Button>
+                            }
+                          />
                           <TooltipContent
                             side={"bottom"}
                             className="border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 text-lightGreen"
@@ -277,61 +277,54 @@ function PlayerIcon({
                     if (event.pointerType === "mouse") setKickTooltip(null);
                   }}
                 >
-                  <TooltipProvider delayDuration={500} disableHoverableContent>
+                  <TooltipProvider delay={500}>
                     <Tooltip
                       open={kickTooltip !== null}
-                      onOpenChange={(open) => {
-                        // Radix closes tooltips on trigger presses. Confirm stays
-                        // visible until the next press or an explicit dismissal.
+                      disableHoverablePopup
+                      onOpenChange={(open, { reason }) => {
                         setKickTooltip((current) => {
-                          if (current === "confirm") return current;
+                          if (current === "confirm" && reason === "trigger-hover") {
+                            return current;
+                          }
                           return open ? "hint" : null;
                         });
                       }}
                     >
-                      <TooltipTrigger asChild>
-                        <Button
-                          ref={kickButtonRef}
-                          type="button"
-                          variant="destructive"
-                          disabled={!isMobile && friendInviteSent}
-                          includeMouseEvents={!isMobile}
-                          aria-label={
-                            kickTooltip === "confirm"
-                              ? "Confirm kick"
-                              : "Kick player"
-                          }
-                          className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
-                          onClick={() => {
-                            if (kickTooltip !== "confirm") {
-                              setKickTooltip("confirm");
-                              return;
+                      <TooltipTrigger
+                        closeOnClick={false}
+                        render={
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={!isMobile && friendInviteSent}
+                            includeMouseEvents={!isMobile}
+                            aria-label={
+                              kickTooltip === "confirm"
+                                ? "Confirm kick"
+                                : "Kick player"
                             }
+                            className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
+                            onClick={() => {
+                              if (kickTooltip !== "confirm") {
+                                setKickTooltip("confirm");
+                                return;
+                              }
 
-                            setKickTooltip(null);
-                            socket.emit("leaveRoom", {
-                              playerID,
-                              roomCode: roomConfig.code,
-                              playerWasKicked: true,
-                            });
-                          }}
-                        >
-                          <AiOutlineClose size="1rem" />
-                        </Button>
-                      </TooltipTrigger>
+                              setKickTooltip(null);
+                              socket.emit("leaveRoom", {
+                                playerID,
+                                roomCode: roomConfig.code,
+                                playerWasKicked: true,
+                              });
+                            }}
+                          >
+                            <AiOutlineClose size="1rem" />
+                          </Button>
+                        }
+                      />
                       <TooltipContent
                         side="bottom"
                         className="pointer-events-none border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
-                        onEscapeKeyDown={() => setKickTooltip(null)}
-                        onPointerDownOutside={(event) => {
-                          const target = event.detail.originalEvent.target;
-                          if (
-                            !(target instanceof Node) ||
-                            !kickButtonRef.current?.contains(target)
-                          ) {
-                            setKickTooltip(null);
-                          }
-                        }}
                       >
                         <p>
                           {kickTooltip === "confirm" ? "Confirm?" : "Kick player"}

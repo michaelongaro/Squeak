@@ -16,7 +16,6 @@ import {
   IoClose,
   IoSave,
 } from "react-icons/io5";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
   DialogContent,
   DialogDescription,
@@ -167,14 +166,14 @@ function UserSettingsAndStatsDialog({
 
   return (
     <DialogContent className="baseVertFlex w-fit overflow-hidden rounded-md border-2 border-white shadow-md">
-      <VisuallyHidden>
+      <div className="sr-only">
         <DialogTitle>{showSettings ? "Settings" : "Statistics"}</DialogTitle>
         <DialogDescription>
           {showSettings
             ? "Customize your Squeak experience with these settings."
             : "View your Squeak statistics."}
         </DialogDescription>
-      </VisuallyHidden>
+      </div>
 
       <div className="baseFlex relative w-full gap-8 rounded-t-md border-b border-white bg-green-900 py-4">
         <Button

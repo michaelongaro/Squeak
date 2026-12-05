@@ -4,7 +4,6 @@ import { api } from "~/utils/api";
 import PlayerIcon from "../playerIcons/PlayerIcon";
 import { IoClose, IoStatsChart } from "react-icons/io5";
 import { useRoomStore } from "~/context/RoomContext";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "~/components/ui/button";
 import {
   type CarouselApi,
@@ -72,12 +71,12 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
 
   return (
     <DialogContent className="baseVertFlex max-h-[90vh] w-[93vw] !justify-start overflow-hidden rounded-md border-2 border-white shadow-md lg:w-auto">
-      <VisuallyHidden>
+      <div className="sr-only">
         <DialogTitle>Leaderboard</DialogTitle>
         <DialogDescription>
           View the top Squeak players in each category
         </DialogDescription>
-      </VisuallyHidden>
+      </div>
 
       {/* combine these classes with above? */}
       <div className="baseVertFlex relative w-full !justify-start gap-8 rounded-md bg-gradient-to-br from-green-800 to-green-850 p-4 tablet:p-8">

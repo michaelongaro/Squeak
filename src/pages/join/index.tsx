@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { IoHome } from "react-icons/io5";
 import PublicRooms from "~/components/JoinRoom/PublicRooms";
-import PlayerCustomizationSheet from "~/components/sheets/PlayerCustomizationSheet";
+import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
 import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
 import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
 import { Button } from "~/components/ui/button";
@@ -233,17 +233,19 @@ function JoinRoom() {
             open={showTutorialDialog}
             onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
           >
-            <DialogTrigger asChild>
-              <Button
-                variant={"text"}
-                aria-label="How to play"
-                includeMouseEvents
-                onClick={() => setShowTutorialDialog(true)}
-                className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
-              >
-                <MdQuestionMark className="size-5" />
-              </Button>
-            </DialogTrigger>
+            <DialogTrigger
+              render={
+                <Button
+                  variant={"text"}
+                  aria-label="How to play"
+                  includeMouseEvents
+                  onClick={() => setShowTutorialDialog(true)}
+                  className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
+                >
+                  <MdQuestionMark className="size-5" />
+                </Button>
+              }
+            />
 
             <TutorialDialog setShowDialog={setShowTutorialDialog} />
           </Dialog>
@@ -364,7 +366,7 @@ function JoinRoom() {
                   />
                 </div>
               </div>
-              <PlayerCustomizationSheet />
+              <PlayerCustomizationDrawer />
             </div>
           )}
         </div>

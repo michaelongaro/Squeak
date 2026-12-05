@@ -20,7 +20,6 @@ import { BiArrowBack } from "react-icons/bi";
 import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
 import { useUserIDContext } from "../../../context/UserIDContext";
 import { Button } from "~/components/ui/button";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
 
 interface IRanking {
@@ -423,14 +422,14 @@ function Scoreboard({
         Math.max(0, rankedPlayers.length - 2)
       ];
   const dialogHeading = (
-    <VisuallyHidden>
+    <div className="sr-only">
       <DialogTitle>
         {scoreboardMetadata?.gameWinnerID ? "Game over!" : "Round over!"}
       </DialogTitle>
       <DialogDescription>
         View the final scores and rankings of the players
       </DialogDescription>
-    </VisuallyHidden>
+    </div>
   );
 
   if (useMobileScoreboard) {

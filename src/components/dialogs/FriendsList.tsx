@@ -209,27 +209,30 @@ function FriendsList({ setShowFriendsListDialog }: IFriendsList) {
                               >
                                 <TooltipProvider>
                                   <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Button
-                                        variant={"secondary"}
-                                        disabled={
-                                          !friend.online ||
-                                          friend.status === "in a game" ||
-                                          !connectedToRoom ||
-                                          friend.roomCode === roomConfig.code
-                                        }
-                                        className="size-9 rounded-full !p-0"
-                                        onClick={() =>
-                                          socket.emit("modifyFriendData", {
-                                            action: "sendRoomInvite",
-                                            initiatorID: userID,
-                                            targetID: friend.userId,
-                                          })
-                                        }
-                                      >
-                                        <FiMail size={"1.25rem"} />
-                                      </Button>
-                                    </TooltipTrigger>
+                                    <TooltipTrigger
+                                      aria-label="Invite to room"
+                                      render={
+                                        <Button
+                                          variant={"secondary"}
+                                          disabled={
+                                            !friend.online ||
+                                            friend.status === "in a game" ||
+                                            !connectedToRoom ||
+                                            friend.roomCode === roomConfig.code
+                                          }
+                                          className="size-9 rounded-full !p-0"
+                                          onClick={() =>
+                                            socket.emit("modifyFriendData", {
+                                              action: "sendRoomInvite",
+                                              initiatorID: userID,
+                                              targetID: friend.userId,
+                                            })
+                                          }
+                                        >
+                                          <FiMail size={"1.25rem"} />
+                                        </Button>
+                                      }
+                                    />
                                     <TooltipContent
                                       side={"bottom"}
                                       sideOffset={8}
@@ -242,44 +245,48 @@ function FriendsList({ setShowFriendsListDialog }: IFriendsList) {
 
                                 <TooltipProvider>
                                   <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Button
-                                        variant={"secondary"}
-                                        disabled={
-                                          !friend.online ||
-                                          friend.roomCode === null ||
-                                          friend.roomCode === roomConfig.code ||
-                                          friend.status === "in a game" ||
-                                          !friend.currentRoomIsPublic ||
-                                          friend.currentRoomIsFull === true
-                                        }
-                                        includeMouseEvents
-                                        className="size-9 rounded-full !p-0"
-                                        onClick={() => {
-                                          if (connectedToRoom) {
-                                            socket.emit("leaveRoom", {
-                                              roomCode: roomConfig.code,
-                                              userID,
-                                              playerWasKicked: false,
-                                            });
+                                    <TooltipTrigger
+                                      aria-label="Join room"
+                                      render={
+                                        <Button
+                                          variant={"secondary"}
+                                          disabled={
+                                            !friend.online ||
+                                            friend.roomCode === null ||
+                                            friend.roomCode ===
+                                              roomConfig.code ||
+                                            friend.status === "in a game" ||
+                                            !friend.currentRoomIsPublic ||
+                                            friend.currentRoomIsFull === true
                                           }
+                                          includeMouseEvents
+                                          className="size-9 rounded-full !p-0"
+                                          onClick={() => {
+                                            if (connectedToRoom) {
+                                              socket.emit("leaveRoom", {
+                                                roomCode: roomConfig.code,
+                                                userID,
+                                                playerWasKicked: false,
+                                              });
+                                            }
 
-                                          push(`/join/${friend.roomCode}`);
+                                            void push(`/join/${friend.roomCode}`);
 
-                                          socket.emit("modifyFriendData", {
-                                            action: "joinRoom",
-                                            initiatorID: userID,
-                                            roomCode: friend.roomCode,
-                                            currentRoomIsPublic:
-                                              friend.currentRoomIsPublic,
-                                          });
+                                            socket.emit("modifyFriendData", {
+                                              action: "joinRoom",
+                                              initiatorID: userID,
+                                              roomCode: friend.roomCode,
+                                              currentRoomIsPublic:
+                                                friend.currentRoomIsPublic,
+                                            });
 
-                                          setShowFriendsListDialog(false);
-                                        }}
-                                      >
-                                        <TbDoorEnter size={"1.25rem"} />
-                                      </Button>
-                                    </TooltipTrigger>
+                                            setShowFriendsListDialog(false);
+                                          }}
+                                        >
+                                          <TbDoorEnter size={"1.25rem"} />
+                                        </Button>
+                                      }
+                                    />
                                     <TooltipContent
                                       side={"bottom"}
                                       sideOffset={8}
@@ -293,39 +300,41 @@ function FriendsList({ setShowFriendsListDialog }: IFriendsList) {
                                 <Popover
                                   open={openPopoverID === friend.userId}
                                   onOpenChange={(open) => {
-                                    if (!open) setOpenPopoverID("");
+                                    setOpenPopoverID(open ? friend.userId : "");
                                   }}
                                 >
-                                  <PopoverTrigger>
-                                    <TooltipProvider>
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button
-                                            variant={"destructive"}
-                                            includeMouseEvents
-                                            className="baseFlex size-9 rounded-full !p-0"
-                                            onClick={() =>
-                                              setOpenPopoverID(friend.userId)
+                                  <TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger
+                                        render={
+                                          <PopoverTrigger
+                                            render={
+                                              <Button
+                                                variant="destructive"
+                                                includeMouseEvents
+                                                aria-label="Remove friend"
+                                                className="baseFlex size-9 rounded-full !p-0"
+                                              >
+                                                <FaTrashAlt size="1.23rem" />
+                                              </Button>
                                             }
-                                          >
-                                            <FaTrashAlt size={"1.23rem"} />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent
-                                          side={"bottom"}
-                                          sideOffset={8}
-                                          align={"end"}
-                                          className="border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
-                                        >
-                                          <p>Remove friend</p>
-                                        </TooltipContent>
-                                      </Tooltip>
-                                    </TooltipProvider>
-                                  </PopoverTrigger>
+                                          />
+                                        }
+                                      />
+                                      <TooltipContent
+                                        side="bottom"
+                                        sideOffset={8}
+                                        align="end"
+                                        className="border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
+                                      >
+                                        <p>Remove friend</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
                                   <PopoverContent
                                     redArrow
                                     align={"end"}
-                                    className="text-[hsl(0,84%,40%) border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)]"
+                                    className="border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] bg-none text-[hsl(0,84%,40%)]"
                                   >
                                     <div className="baseVertFlex w-64 gap-3 p-2">
                                       <p className="text-center text-sm font-semibold text-[hsl(0,84%,40%)]">

@@ -25,9 +25,12 @@ function PlayerCustomizationPopover({
   setLocalPlayerMetadata,
   setLocalPlayerSettings,
 }: IPlayerCustomizationPopover) {
+  const label = type === "avatar" ? "Customize avatar" : `Customize card ${type}`;
+
   return (
     <Popover>
       <PopoverTrigger
+        aria-label={label}
         className={`transition-[filter] hover:brightness-75 ${type === "avatar" ? "pb-1" : ""}`}
       >
         <PlayerCustomizationPreview
@@ -37,7 +40,7 @@ function PlayerCustomizationPopover({
           forCreateAndJoin
         />
       </PopoverTrigger>
-      <PopoverContent className={type === "back" ? "p-0" : undefined}>
+      <PopoverContent aria-label={label} className={type === "back" ? "p-0" : undefined}>
         <PlayerCustomizationPicker
           type={type}
           localPlayerMetadata={localPlayerMetadata}
