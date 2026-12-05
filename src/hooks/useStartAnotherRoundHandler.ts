@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import { socket } from "~/lib/socket";
 import { useGetRoomState, useRoomStore } from "../context/RoomContext";
-import { useUserIDContext } from "../context/UserIDContext";
 import type { IGameMetadata } from "~/types/socket";
 import { acceptGameSnapshot } from "~/utils/animatedGameUpdate";
-
-// Matches the card transitions in Play.module.css.
-export const roundCardTransitionMs = 350;
+import { roundCardTransitionMs } from "~/utils/roundTiming";
 
 function useStartAnotherRoundHandler() {
-  const userID = useUserIDContext();
   const getRoomState = useGetRoomState();
   const roundCardPhase = useRoomStore((state) => {
     const transition = state.roundCardTransition;
@@ -84,9 +80,6 @@ function useStartAnotherRoundHandler() {
 
           current.setShowShufflingCountdown(true);
           current.setShowPreFirstDeckDrawPulse(true);
-          if (current.roomConfig.hostUserID === userID) {
-            socket.emit("startGame", { roomCode, firstRound: false });
-          }
 
           clearing.current = undefined;
           current.setRoundCardTransition(undefined);
@@ -102,7 +95,7 @@ function useStartAnotherRoundHandler() {
       clearing.current = undefined;
       getRoomState().setRoundCardTransition(undefined);
     };
-  }, [clearRoundCards, getRoomState, userID]);
+  }, [clearRoundCards, getRoomState]);
 
   return { clearRoundCards, roundCardPhase };
 }

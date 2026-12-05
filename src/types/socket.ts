@@ -39,6 +39,19 @@ interface IMiscRoomMetadata {
   voterIDs?: string[];
   voteType: "rotateDecks" | "endRound" | null;
   roundStarted?: boolean;
+  roundActionPending?: boolean;
+}
+
+export interface IScoreboardAction {
+  roomCode: string;
+  round: number;
+}
+
+export interface ICurrentRoomMetadata {
+  roomConfig: IRoomConfig;
+  playerMetadata: IRoomPlayersMetadata;
+  gameData: IGameMetadata;
+  scoreboardMetadata: IScoreboardMetadata | null;
 }
 
 export interface IGameData {

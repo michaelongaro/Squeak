@@ -8,7 +8,6 @@ import classes from "./PlayerCardContainer.module.css";
 import playClasses from "./Play.module.css";
 import { type IGetBoxShadowStyles } from "./Board";
 import TablePlayerIcon from "./TablePlayerIcon";
-import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
 import { AnimatePresence, motion } from "framer-motion";
 import { IoSettingsSharp } from "react-icons/io5";
 import Buzzer from "./Buzzer";
@@ -19,12 +18,12 @@ interface IPlayerCardContainer {
   cardContainerClass: string | undefined;
 }
 
-const cardClassMap = {
-  0: classes.squeakHand0,
-  1: classes.squeakHand1,
-  2: classes.squeakHand2,
-  3: classes.squeakHand3,
-};
+const squeakPileClasses = [
+  classes.squeakHand0,
+  classes.squeakHand1,
+  classes.squeakHand2,
+  classes.squeakHand3,
+];
 
 function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
   const userID = useUserIDContext();
@@ -42,6 +41,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     decksAreBeingRotated,
     setDecksAreBeingRotated,
     originIndexForHeldSqueakCard,
+    firstHeldSqueakCardIndex,
     setHoldingADeckCard,
     setOriginIndexForHeldSqueakCard,
     setHoldingASqueakCard,
@@ -66,6 +66,9 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     decksAreBeingRotated: state.decksAreBeingRotated,
     setDecksAreBeingRotated: state.setDecksAreBeingRotated,
     originIndexForHeldSqueakCard: state.originIndexForHeldSqueakCard,
+    firstHeldSqueakCardIndex: state.holdingASqueakCard
+      ? state.heldSqueakStackLocation?.[userID]?.squeakStack[1]
+      : undefined,
     setHoldingADeckCard: state.setHoldingADeckCard,
     setOriginIndexForHeldSqueakCard: state.setOriginIndexForHeldSqueakCard,
     setHoldingASqueakCard: state.setHoldingASqueakCard,
@@ -86,8 +89,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
 
   const allowDeckHoverEffect = !viewportLabel.includes("mobile");
 
-  const cardDimensions = useResponsiveCardDimensions();
-
   useEffect(() => {
     if (!holdingADeckCard && !holdingASqueakCard) {
       setHoveredCell(null);
@@ -99,40 +100,6 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
     setHoveredCell,
     setHoveredSqueakStack,
   ]);
-
-  function getDynamicTopValue(
-    squeakStackIdx: number,
-    squeakStackLength: number,
-    cardIdx: number,
-  ) {
-    const draggedData = squeakStackDragAlterations[userID];
-
-    // early return if no dragged data, since we don't need to calculate anything
-    if (!draggedData) {
-      return `${(20 - squeakStackLength) * cardIdx}px`;
-    }
-
-    const draggedStack = draggedData?.draggedStack ?? null;
-    const squeakStackDepthAlterations =
-      draggedData?.squeakStackDepthAlterations ?? null;
-
-    // special handling for squeak stack being dragged, since it's possible
-    // only a part of the stack is being dragged
-
-    if (
-      squeakStackIdx === draggedStack?.squeakStackIdx &&
-      cardIdx >= draggedStack?.indexWithinStartStack
-    ) {
-      squeakStackLength = draggedStack.lengthOfTargetStack;
-    }
-
-    // otherwise, part of regular squeak stacks
-    else if (squeakStackDepthAlterations) {
-      squeakStackLength += squeakStackDepthAlterations[squeakStackIdx] ?? 0;
-    }
-
-    return `${(20 - squeakStackLength) * cardIdx}px`;
-  }
 
   function pointerMoveHandler(clientX: number, clientY: number) {
     if (userID === null || (!holdingADeckCard && !holdingASqueakCard)) return;
@@ -225,91 +192,108 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
           } select-none bg-gradient-to-br from-green-800 to-green-850`}
         >
           {gameData?.players[userID]?.squeakHand.map(
-            (cards, squeakStackIdx) => (
-              <div
-                key={`${userID}squeakStack${squeakStackIdx}`}
-                data-round-card
-                // @ts-expect-error asdf
-                className={`${cardClassMap[squeakStackIdx]} relative h-full w-[50px] select-none mobileLarge:w-[54px] tablet:w-[57px] desktop:w-[67px]`}
-              >
+            (cards, squeakStackIdx) => {
+              const alteration = squeakStackDragAlterations[userID];
+              const depthChange =
+                alteration?.squeakStackDepthAlterations[squeakStackIdx] ?? 0;
+              const movingStack =
+                alteration?.draggedStack?.squeakStackIdx === squeakStackIdx
+                  ? alteration.draggedStack
+                  : undefined;
+              const heldIndex =
+                squeakStackIdx === originIndexForHeldSqueakCard
+                  ? firstHeldSqueakCardIndex
+                  : undefined;
+              const visibleLength = Math.min(
+                heldIndex ?? cards.length,
+                cards.length + Math.min(0, depthChange),
+              );
+              const spacing = 20 - (visibleLength + Math.max(0, depthChange));
+              const firstMovingIndex =
+                movingStack?.indexWithinStartStack ?? heldIndex;
+              const movingSpacing =
+                20 - (movingStack?.lengthOfTargetStack ?? cards.length);
+
+              return (
                 <div
-                  id={`${userID}squeakHand${squeakStackIdx}`}
-                  style={{
-                    boxShadow: getBoxShadowStyles({
-                      id: `${userID}squeakHand${squeakStackIdx}`,
-                      squeakStackIdx: -1,
-                    }),
-                    opacity:
-                      hoveredSqueakStack !== originIndexForHeldSqueakCard &&
-                      hoveredSqueakStack === squeakStackIdx &&
-                      (holdingADeckCard || holdingASqueakCard)
-                        ? 0.35
-                        : 1,
-                    height:
-                      cards.length === 0 || cards.length === 1
-                        ? `${cardDimensions.height}px`
-                        : `${
-                            (cards.length - 1) * (20 - cards.length) +
-                            cardDimensions.height
-                          }px`,
-                  }}
-                  className="cardDimensions absolute w-full select-none rounded-[0.2rem] transition-all"
+                  key={`${userID}squeakStack${squeakStackIdx}`}
+                  data-round-card
+                  className={`${squeakPileClasses[squeakStackIdx]} relative h-full w-[var(--card-width)] select-none`}
                 >
-                  {cards.map((card, cardIdx) => (
-                    <div
-                      key={`${userID}squeakCard${card.suit}${card.value}`}
-                      id={`${userID}squeakStack${squeakStackIdx}${cardIdx}`}
-                      style={{
-                        zIndex:
-                          originIndexForHeldSqueakCard === squeakStackIdx
-                            ? 150
-                            : "auto",
-                        top: getDynamicTopValue(
-                          squeakStackIdx,
-                          cards.length,
-                          cardIdx,
-                        ),
-                        transition: "top 0.25s ease-in-out",
-                      }}
-                      className={"cardDimensions absolute left-0 select-none"}
-                      onPointerDown={() => {
-                        setOriginIndexForHeldSqueakCard(squeakStackIdx);
-                        setHoldingASqueakCard(true);
-                        setHoveredSqueakStack(null);
-                      }}
-                      onPointerUp={() => {
-                        // pointer events fire before the drop event in <Card />,
-                        // so just waiting for next event loop tick
-                        setTimeout(() => {
-                          setHoldingASqueakCard(false);
-                          setOriginIndexForHeldSqueakCard(null);
-                        }, 0);
-                      }}
-                    >
-                      <Card
-                        value={card.value}
-                        suit={card.suit}
-                        draggable={true}
-                        origin={"squeakHand"}
-                        squeakStackLocation={[squeakStackIdx, cardIdx]}
-                        ownerID={userID}
-                        hueRotation={
-                          playerMetadata[userID]?.deckHueRotation || 0
-                        }
-                        startID={`${userID}squeakStack${squeakStackIdx}${cardIdx}`}
-                        rotation={0}
-                      />
-                    </div>
-                  ))}
+                  <div
+                    id={`${userID}squeakHand${squeakStackIdx}`}
+                    style={{
+                      boxShadow: getBoxShadowStyles({
+                        id: `${userID}squeakHand${squeakStackIdx}`,
+                        squeakStackIdx: -1,
+                      }),
+                      opacity:
+                        hoveredSqueakStack !== originIndexForHeldSqueakCard &&
+                        hoveredSqueakStack === squeakStackIdx &&
+                        (holdingADeckCard || holdingASqueakCard)
+                          ? 0.35
+                          : 1,
+                      paddingBottom: Math.max(0, (visibleLength - 1) * spacing),
+                    }}
+                    className={`${classes.squeakPileHighlight} absolute w-full rounded-[0.2rem] select-none`}
+                  >
+                    {cards.map((card, cardIdx) => (
+                      <div
+                        key={`${userID}squeakCard${card.suit}${card.value}`}
+                        id={`${userID}squeakStack${squeakStackIdx}${cardIdx}`}
+                        style={{
+                          zIndex:
+                            originIndexForHeldSqueakCard === squeakStackIdx
+                              ? 150
+                              : "auto",
+                          top:
+                            cardIdx *
+                            (firstMovingIndex !== undefined &&
+                            cardIdx >= firstMovingIndex
+                              ? movingSpacing
+                              : spacing),
+                          transition: "top 0.25s ease-in-out",
+                        }}
+                        className={"cardDimensions absolute left-0 select-none"}
+                        onPointerDown={() => {
+                          setOriginIndexForHeldSqueakCard(squeakStackIdx);
+                          setHoldingASqueakCard(true);
+                          setHoveredSqueakStack(null);
+                        }}
+                        onPointerUp={() => {
+                          // pointer events fire before the drop event in <Card />,
+                          // so just waiting for next event loop tick
+                          setTimeout(() => {
+                            setHoldingASqueakCard(false);
+                            setOriginIndexForHeldSqueakCard(null);
+                          }, 0);
+                        }}
+                      >
+                        <Card
+                          value={card.value}
+                          suit={card.suit}
+                          draggable={true}
+                          origin={"squeakHand"}
+                          squeakStackLocation={[squeakStackIdx, cardIdx]}
+                          ownerID={userID}
+                          hueRotation={
+                            playerMetadata[userID]?.deckHueRotation || 0
+                          }
+                          startID={`${userID}squeakStack${squeakStackIdx}${cardIdx}`}
+                          rotation={0}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ),
+              );
+            },
           )}
 
           <div
             id={`${userID}squeakDeck`}
             data-round-deck
-            className={`${classes.squeakDeck} baseFlex h-full w-[50px] select-none mobileLarge:w-[54px] tablet:w-[57px] desktop:w-[67px]`}
+            className={`${classes.squeakDeck} baseFlex h-full w-[var(--card-width)] select-none`}
           >
             {gameData.players[userID]!.squeakDeck.length > 0 && (
               <div className="relative h-full w-full">

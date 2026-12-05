@@ -1,7 +1,6 @@
 .gridContainer,
 .reversedGridContainer {
   --panel-border-width: 2px;
-  --hand-card-width: 50px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -9,7 +8,7 @@
   justify-items: center;
   align-items: center;
   gap: 0.5rem;
-  column-gap: clamp(0px, calc((100% - 5 * var(--hand-card-width)) / 4), 0.5rem);
+  column-gap: clamp(0px, calc((100% - 5 * var(--card-width)) / 4), 0.5rem);
   height: 250px;
   width: 100%;
   padding: 0.5rem;
@@ -32,13 +31,6 @@
     ". . . playerDeck .";
 }
 
-@media (min-height: 667px) {
-  .gridContainer,
-  .reversedGridContainer {
-    --hand-card-width: 54px;
-  }
-}
-
 /* Settings is above the board at this height, freeing the rightmost slots. */
 @container (min-height: calc(570px + 8.5rem)) {
   .reversedGridContainer {
@@ -56,7 +48,7 @@
     height: 166px;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-template-rows: repeat(2, 1fr);
-    column-gap: clamp(0px, calc((100% - 7 * var(--hand-card-width)) / 6), 0.5rem);
+    column-gap: clamp(0px, calc((100% - 7 * var(--card-width)) / 6), 0.5rem);
   }
 
   .gridContainer {
@@ -73,7 +65,6 @@
 }
 
 @media (min-width: 1024px) and (min-height: 700px) {
-
   .gridContainer,
   .reversedGridContainer {
     height: 210px;
@@ -99,7 +90,6 @@
 }
 
 @media (min-height: 800px) and (min-width: 1500px) {
-
   .gridContainer,
   .reversedGridContainer {
     height: 210px;
@@ -126,6 +116,15 @@
 
 .squeakHand3 {
   grid-area: squeakHand3;
+}
+
+.squeakPileHighlight {
+  box-sizing: content-box;
+  height: var(--card-height);
+  transition:
+    padding-bottom 250ms ease-in-out,
+    box-shadow 150ms,
+    opacity 150ms;
 }
 
 .playerDeck {

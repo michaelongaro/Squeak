@@ -24,34 +24,23 @@ export function resetGameHandler(
   miscRoomData: IMiscRoomData,
 ) {
   async function resetGame({ gameIsFinished, roomCode }: IResetGame) {
-    if (
-      !socket.rooms.has(roomCode) ||
-      socket.data.playerID !== roomData[roomCode]?.roomConfig.hostUserID
-    )
-      return;
-    if (!miscRoomData[roomCode]?.scoreboardMetadata) return;
-    for (const interval of miscRoomData[roomCode]!.botIntervals)
-      clearInterval(interval);
-
-    if (miscRoomData[roomCode]) {
-      const boardTimestamps = Array.from({ length: 4 }, () =>
-        Array.from({ length: 5 }, () => 0),
-      );
-
-      miscRoomData[roomCode] = {
-        boardTimestamps,
-        preventOtherPlayersFromSqueaking: false,
-        botIntervals: [],
-        scoreboardMetadata: null,
-        currentVotes: [],
-        voteType: null,
-      };
-    }
-
     const room = roomData[roomCode];
     const game = gameData[roomCode];
+    const misc = miscRoomData[roomCode];
+    if (!room || !game || !misc?.scoreboardMetadata) return;
+    for (const interval of misc.botIntervals)
+      clearInterval(interval);
 
-    if (!room || !game) return;
+    miscRoomData[roomCode] = {
+      boardTimestamps: Array.from({ length: 4 }, () =>
+        Array.from({ length: 5 }, () => 0),
+      ),
+      preventOtherPlayersFromSqueaking: false,
+      botIntervals: [],
+      scoreboardMetadata: null,
+      currentVotes: [],
+      voteType: null,
+    };
 
     if (gameIsFinished) {
       for (const playerID of game.playerIDsThatLeftMidgame) {
@@ -143,5 +132,12 @@ export function resetGameHandler(
     });
   }
 
-  socket.on("resetGame", resetGame);
+  socket.on("resetGame", (request: IResetGame) => {
+    if (
+      socket.rooms.has(request.roomCode) &&
+      socket.data.playerID === roomData[request.roomCode]?.roomConfig.hostUserID
+    )
+      return resetGame(request);
+  });
+  return resetGame;
 }

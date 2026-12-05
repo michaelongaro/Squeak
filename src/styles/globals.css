@@ -13,8 +13,35 @@
   @apply flex flex-col items-center justify-center;
 }
 
+:root {
+  --card-width: 50px;
+  --card-height: 65px;
+}
+
+@media (min-height: 667px) {
+  :root {
+    --card-width: 54px;
+    --card-height: 70px;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 700px) {
+  :root {
+    --card-width: 57px;
+    --card-height: 74px;
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 800px) {
+  :root {
+    --card-width: 67px;
+    --card-height: 87px;
+  }
+}
+
 .cardDimensions {
-  @apply h-[65px] w-[50px] mobileLarge:h-[70px] mobileLarge:w-[54px] tablet:h-[74px] tablet:w-[57px] desktop:h-[87px] desktop:w-[67px];
+  width: var(--card-width);
+  height: var(--card-height);
 }
 
 /* you very well might have to programmatically set the percentage back to 0% when

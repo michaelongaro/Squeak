@@ -11,6 +11,7 @@ import postcss from "postcss";
 import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
 import { broadcastRoomActionCountdownHandler } from "../../src/server/socket/handlers/broadcastRoomActionCountdownHandler";
+import { gracefulReconnectHandler } from "../../src/server/socket/handlers/gracefulReconnectHandler";
 import {
   drawFromDeck,
   drawFromDeckHandler,
@@ -22,6 +23,8 @@ import { squeakToBoard } from "../../src/server/socket/helpers/squeakToBoard";
 import type {
   IGameData,
   IGameMetadata,
+  IMiscRoomData,
+  IRoomData,
   IRoomPlayersMetadata,
   IScoreboardMetadata,
   PlayerSocket,
@@ -42,6 +45,8 @@ Object.assign(globalThis, {
 });
 const { startGameHandler } =
   await import("../../src/server/socket/handlers/startGameHandler");
+const { resetGameHandler } =
+  await import("../../src/server/socket/handlers/resetGameHandler");
 let browser: Browser;
 let io: Server;
 let address: string;
@@ -807,7 +812,7 @@ function sendSnapshot(roomCode: string) {
 async function openTable(
   seats: number,
   viewport: { width: number; height: number },
-  options?: { hasTouch?: boolean; inGameControls?: boolean },
+  options?: { hasTouch?: boolean; inGameControls?: boolean; resume?: boolean },
 ) {
   const roomCode = `GAME${++nextRoom}`;
   gameData[roomCode] = makeGame(seats);
@@ -824,6 +829,7 @@ async function openTable(
   const params = new URLSearchParams({ room: roomCode });
   if (options?.hasTouch !== undefined) params.set("lobby", "");
   if (options?.inGameControls) params.set("in-game", "");
+  if (options?.resume) params.set("resume", "");
   const [, socket] = await Promise.all([
     page.goto(`${address}/?${params}`),
     Promise.race([connected, scriptError]),
@@ -1469,6 +1475,59 @@ async function dragStackToCell(page: Page, stack: number, cell = "00") {
   );
 }
 
+void test("a squeak pile border tracks the cards left behind and the current card height", async () => {
+  const table = await openTable(2, { width: 390, height: 844 });
+  const { page, roomCode } = table;
+  try {
+    gameData[roomCode]!.players.host!.squeakHand[0] = [
+      { value: "K", suit: "H" },
+      { value: "Q", suit: "C" },
+      { value: "J", suit: "H" },
+      { value: "10", suit: "C" },
+    ];
+    sendSnapshot(roomCode);
+    await table.mount();
+
+    async function expectDepth(depth: number) {
+      await page.waitForFunction((extraHeight) => {
+        const stack = document.getElementById("hostsqueakHand0")!;
+        const card = document.getElementById("hostsqueakStack00")!;
+        return stack.offsetHeight === card.offsetHeight + extraHeight;
+      }, depth);
+    }
+
+    await expectDepth(48);
+    for (const [index, depth] of [
+      [2, 18],
+      [0, 0],
+    ] as const) {
+      const card = page.locator(`#hostsqueakStack0${index}`);
+      await card.scrollIntoViewIfNeeded();
+      const selected = await card.boundingBox();
+      assert.ok(selected);
+      const x = selected.x + selected.width / 2;
+      await page.mouse.move(x, selected.y + 5);
+      await page.mouse.down();
+      await page.mouse.move(x + 10, selected.y + 55);
+      await expectDepth(depth);
+      await page.mouse.up();
+      await expectDepth(48);
+    }
+
+    for (const [width, height] of [
+      [390, 640],
+      [1600, 750],
+      [1600, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expectDepth(48);
+    }
+  } finally {
+    await table.close();
+  }
+});
+
 void test(
   "dragging an opening Ace to the board renders it and refills its Squeak stack",
   { timeout: 15_000 },
@@ -1506,6 +1565,36 @@ void test(
     }
   },
 );
+
+void test("a mobile squeak refill flips both faces during the flight and lands in the empty pile", async () => {
+  const table = await openTable(2, { width: 390, height: 844 });
+  const { page, roomCode } = table;
+  try {
+    const player = gameData[roomCode]!.players.host!;
+    player.squeakHand[0] = [openingAce];
+    const refill = player.squeakDeck.at(-1)!;
+    sendSnapshot(roomCode);
+    await table.mount();
+
+    await Promise.all([
+      page.waitForFunction(() => {
+        const front = document.querySelector(
+          '#hostsqueakDeck img[aria-hidden="true"]',
+        );
+        const back = front?.previousElementSibling;
+        return (
+          (front?.getAnimations().length ?? 0) > 0 &&
+          (back?.getAnimations().length ?? 0) > 0
+        );
+      }),
+      dragStackToCell(page, 0),
+    ]);
+    await expectPile(page, "hostsqueakHand0", [`${refill.value}${refill.suit} card`]);
+    await expectPile(page, "hostsqueakDeck", [], 12);
+  } finally {
+    await table.close();
+  }
+});
 
 void test("opponent card flights stay behind the mobile settings backdrop", async () => {
   const table = await openTable(
@@ -1988,6 +2077,101 @@ void test(
   },
 );
 
+function scoreboardHandlers(
+  roomCode: string,
+  { roomConfig, players }: ReturnType<typeof sendSnapshot>,
+) {
+  const scoreboardMetadata: IScoreboardMetadata = {
+    gameWinnerID: null,
+    roundWinnerID: "host",
+    playerRoundDetails: Object.fromEntries(
+      Object.keys(players).map((playerID, index) => [
+        playerID,
+        {
+          playerID,
+          cardsPlayed: [openingAce],
+          squeakModifier: 0,
+          oldScore: 0,
+          newScore: 1,
+          oldRanking: index + 1,
+          newRanking: index + 1,
+        },
+      ]),
+    ),
+  };
+  const roomData: IRoomData = { [roomCode]: { roomConfig, players } };
+  const misc: IMiscRoomData = {
+    [roomCode]: {
+      boardTimestamps: Array.from({ length: 4 }, () => Array<number>(5).fill(0)),
+      preventOtherPlayersFromSqueaking: false,
+      botIntervals: [],
+      scoreboardMetadata,
+      currentVotes: [],
+      voteType: null,
+    },
+  };
+
+  return (socket: PlayerSocket) => {
+    gracefulReconnectHandler(io, socket, roomData, gameData, misc);
+    const reset = resetGameHandler(io, socket, gameData, roomData, misc);
+    const start = startGameHandler(io, socket, roomData, gameData, misc);
+    broadcastRoomActionCountdownHandler(
+      io,
+      socket,
+      roomData,
+      gameData,
+      misc,
+      reset,
+      start,
+    );
+    if (socket.rooms.has(roomCode))
+      socket.emit("fixtureScoreboard", scoreboardMetadata);
+  };
+}
+
+void test(
+  "the mobile scoreboard can start the next round after reconnecting",
+  { timeout: 25_000 },
+  async () => {
+    const table = await openTable(
+      2,
+      { width: 390, height: 844 },
+      { resume: true },
+    );
+    const { page, roomCode } = table;
+    const client = tableClients.get(roomCode)!;
+    const configure = scoreboardHandlers(roomCode, sendSnapshot(roomCode));
+    io.on("connection", configure);
+    try {
+      await table.mount();
+      configure(client);
+      const start = page.getByRole("button", { name: "Start next round" });
+      await start.waitFor();
+
+      const disconnected = once(client, "disconnect");
+      await page.context().setOffline(true);
+      client.conn.close();
+      await disconnected;
+      await start.click({ timeout: 11_000 });
+      await page.getByRole("status", { name: "loading" }).waitFor();
+      assert.equal(gameData[roomCode]!.currentRound, 1);
+
+      const reconnected = once(io, "connection");
+      await page.context().setOffline(false);
+      const [resumed] = (await reconnected) as [PlayerSocket];
+      await page.getByText("Next round starting in").waitFor();
+
+      // The server should still finish the round transition if the host drops again.
+      resumed.conn.close();
+      await page.locator("#hostsqueakHand0 img").waitFor({ timeout: 8000 });
+      assert.equal(gameData[roomCode]!.currentRound, 2);
+    } finally {
+      io.off("connection", configure);
+      await table.close();
+    }
+  },
+);
+
 void test(
   "starting the next round clears gameplay cards while scoreboard cards stay visible",
   { timeout: 25_000 },
@@ -2001,36 +2185,9 @@ void test(
       previousRound.players.host!.hand = [{ value: "K", suit: "H" }];
       previousRound.players.guest1!.squeakHand[0] = [{ value: "Q", suit: "H" }];
       previousRound.players.guest2!.deck = [];
-      const { players } = sendSnapshot(roomCode);
+      const configure = scoreboardHandlers(roomCode, sendSnapshot(roomCode));
       await table.mount();
-
-      broadcastRoomActionCountdownHandler(io, client);
-      client.once("resetGame", () => {
-        gameData[roomCode] = makeGame(3, 2);
-        io.in(roomCode).emit("startNewRound", {
-          roomCode,
-          gameData: gameData[roomCode],
-        });
-      });
-      const startGame = once(client, "startGame");
-      client.emit("fixtureScoreboard", {
-        gameWinnerID: null,
-        roundWinnerID: "host",
-        playerRoundDetails: Object.fromEntries(
-          Object.keys(players).map((playerID, index) => [
-            playerID,
-            {
-              playerID,
-              cardsPlayed: [openingAce],
-              squeakModifier: 0,
-              oldScore: 0,
-              newScore: 1,
-              oldRanking: index + 1,
-              newRanking: index + 1,
-            },
-          ]),
-        ),
-      } satisfies IScoreboardMetadata);
+      configure(client);
 
       const oldDecks = await page
         .locator("#playContainer [data-round-deck]")
@@ -2121,7 +2278,9 @@ void test(
         await page.locator("#playContainer [data-round-deck]:has(img)").count(),
         6,
       );
-      assert.deepEqual(await startGame, [{ roomCode, firstRound: false }]);
+      const opened = page.locator("#hostsqueakHand0 img");
+      await opened.waitFor({ state: "attached" });
+      assert.equal(gameData[roomCode]!.currentRound, 2);
     } finally {
       await table.close();
     }
@@ -2884,6 +3043,22 @@ void test(
       assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 300);
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 220);
       assert.deepEqual(await stopSampling.evaluate((stop) => stop()), []);
+
+      const shuffleFrames = await shuffle
+        .locator("#animatedShufflingCard1")
+        .evaluate((card) => {
+          const animation = card.getAnimations()[0]!;
+          const previousTime = animation.currentTime;
+          const transforms = [3000, 4300, 5200].map((time) => {
+            animation.currentTime = time;
+            return getComputedStyle(card).transform;
+          });
+          animation.currentTime = previousTime;
+          return transforms;
+        });
+      assert.notEqual(shuffleFrames[0], shuffleFrames[1]);
+      assert.equal(shuffleFrames[0], shuffleFrames[2]);
+
       await page.getByRole("dialog").waitFor({ state: "detached", timeout: 8000 });
 
       await page.setViewportSize({ width: 700, height: 365 });

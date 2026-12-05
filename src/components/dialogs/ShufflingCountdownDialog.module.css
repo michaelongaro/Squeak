@@ -1,0 +1,53 @@
+.shufflingCard {
+  position: absolute;
+  top: var(--shuffle-card-top);
+  left: 50%;
+  transform: translate3d(-50%, var(--shuffle-card-rest), 0) rotateX(25deg)
+    rotateZ(50deg);
+  animation: shuffle-cards 5.5s ease-in-out both;
+}
+
+@keyframes shuffle-cards {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, calc(-1 * var(--shuffle-card-top)), 0)
+      rotateX(25deg) rotateZ(50deg);
+  }
+
+  18%,
+  48%,
+  63%,
+  93%,
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, var(--shuffle-card-rest), 0) rotateX(25deg)
+      rotateZ(50deg);
+  }
+
+  26%,
+  71% {
+    opacity: 1;
+    transform: translate3d(var(--shuffle-card-out), var(--shuffle-card-rest), 0)
+      rotateX(25deg) rotateZ(50deg);
+  }
+
+  34%,
+  79% {
+    opacity: 1;
+    transform: translate3d(var(--shuffle-card-out), var(--shuffle-card-fan), 0)
+      rotateX(25deg) rotateZ(50deg);
+  }
+
+  40%,
+  85% {
+    opacity: 1;
+    transform: translate3d(-50%, var(--shuffle-card-fan), 0) rotateX(25deg)
+      rotateZ(50deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shufflingCard {
+    animation: none;
+  }
+}

@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../context/UserIDContext";
-import { useRoomStoreFields } from "../context/RoomContext";
-import { type IMoveBackToLobby } from "~/types/socket";
+import { useGetRoomState, useRoomStoreFields } from "../context/RoomContext";
+import type { ICurrentRoomMetadata, IMoveBackToLobby } from "~/types/socket";
 import { useRouter } from "next/router";
 
 function useReturnToRoomHandler() {
   const userID = useUserIDContext();
   const { push } = useRouter();
+  const getRoomState = useGetRoomState();
 
   const { roomConfig, setRoomConfig, setPlayerMetadata, setGameData } =
     useRoomStoreFields((state) => ({
@@ -21,12 +22,27 @@ function useReturnToRoomHandler() {
     useState<IMoveBackToLobby | null>(null);
 
   useEffect(() => {
+    function handleRejoinedLobby(snapshot: ICurrentRoomMetadata) {
+      if (
+        snapshot.roomConfig.code === getRoomState().roomConfig.code &&
+        !snapshot.roomConfig.gameStarted
+      ) {
+        setDataFromBackend({
+          roomConfig: snapshot.roomConfig,
+          players: snapshot.playerMetadata,
+          gameData: snapshot.gameData,
+        });
+      }
+    }
+
     socket.on("moveBackToLobby", setDataFromBackend);
+    socket.on("currentRoomMetadata", handleRejoinedLobby);
 
     return () => {
       socket.off("moveBackToLobby", setDataFromBackend);
+      socket.off("currentRoomMetadata", handleRejoinedLobby);
     };
-  }, []);
+  }, [getRoomState]);
 
   useEffect(() => {
     if (dataFromBackend !== null) {

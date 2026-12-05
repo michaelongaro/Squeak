@@ -1,0 +1,35 @@
+.squeakDrawBack,
+.squeakDrawFront {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  animation-duration: 375ms;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+}
+
+.squeakDrawBack {
+  animation-name: squeak-draw-back;
+  box-shadow: 0 0 4px rgb(0 0 0);
+}
+
+.squeakDrawFront {
+  animation-name: squeak-draw-front;
+}
+
+@keyframes squeak-draw-back {
+  from {
+    transform: perspective(450px) rotateY(0deg);
+  }
+  to {
+    transform: perspective(450px) rotateY(180deg);
+  }
+}
+
+@keyframes squeak-draw-front {
+  from {
+    transform: perspective(450px) rotateY(-180deg);
+  }
+  to {
+    transform: perspective(450px) rotateY(0deg);
+  }
+}

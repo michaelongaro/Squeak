@@ -12,6 +12,7 @@ import useInitialCardDrawForSqueakStack from "~/hooks/useInitialCardDrawForSquea
 import { getCardAssetPath } from "~/utils/getCardAssetPath";
 import { getCardBackStyle } from "~/utils/getCardBackStyle";
 import useCardDragTilt from "~/hooks/useCardDragTilt";
+import classes from "./Card.module.css";
 
 function getTransitionStyles(
   heldStackOffset: IPosition | null,
@@ -136,6 +137,7 @@ function Card({
   });
   const [dragStart, setDragStart] = useState<IPosition>({ x: 0, y: 0 });
   const [forceShowCardFront, setForceShowCardFront] = useState(false);
+  const [flippingSqueakDraw, setFlippingSqueakDraw] = useState(false);
 
   const [applyZIndexOffset, setApplyZIndexOffset] = useState(false);
 
@@ -147,42 +149,31 @@ function Card({
 
   const inMovingSqueakStack = heldStackOffset !== null;
 
-  // really dislike this being "necessary", but for whatever reason
-  // heldSqueakStackLocation and squeakStackDragAlterations were just
-  // not being reset always, I think the issue was exacerbated on lower end devices?
-  // UPDATE: this might not be necessary anymore since we started to use direct react state
-  // previous values in callback. I'm going to leave it in for now, but I think it can be removed
-  const [initSqueakStackResetComplete, setInitSqueakStackResetComplete] =
-    useState(false);
+  const initSqueakStackResetComplete = useRef(false);
 
   useEffect(() => {
-    if (initSqueakStackResetComplete) return;
-    setInitSqueakStackResetComplete(true);
+    if (
+      squeakStackLocation === undefined ||
+      initSqueakStackResetComplete.current
+    )
+      return;
+    initSqueakStackResetComplete.current = true;
 
-    if (squeakStackLocation !== undefined) {
-      setHeldSqueakStackLocation((prev) => {
-        return {
-          ...prev,
-          [ownerID]: null,
-        };
-      });
+    // A fresh card can follow an interrupted animation or land during a live drag.
+    if (ownerID === userID && getRoomState().holdingASqueakCard) return;
 
-      setSqueakStackDragAlterations((prev) => {
-        return {
-          ...prev,
-          [ownerID]: {
-            squeakStackDepthAlterations: [0, 0, 0, 0],
-            draggedStack: undefined,
-          },
-        };
-      });
-    }
+    setHeldSqueakStackLocation((prev) => ({ ...prev, [ownerID]: null }));
+    setSqueakStackDragAlterations((prev) => ({
+      ...prev,
+      [ownerID]: { squeakStackDepthAlterations: [0, 0, 0, 0] },
+    }));
   }, [
+    getRoomState,
     ownerID,
     setHeldSqueakStackLocation,
     squeakStackLocation,
-    initSqueakStackResetComplete,
     setSqueakStackDragAlterations,
+    userID,
   ]);
 
   const moveCard = useCallback(
@@ -201,13 +192,18 @@ function Card({
       } = getRoomState();
 
       const returningToOrigin = newPosition.x === 0 && newPosition.y === 0;
-      const source = returningToOrigin ? null : document.getElementById(startID);
+      const source = returningToOrigin
+        ? null
+        : origin === "squeakDeck"
+          ? cardRef.current.parentElement
+          : document.getElementById(startID);
       if (!returningToOrigin && !source) return;
 
       const playContainer = cardRef.current.closest("#playContainer");
       let start: number | undefined;
       let done = false;
       let flipTimer: ReturnType<typeof setTimeout> | undefined;
+      let heldStackDestination: IPosition | undefined;
 
       function animationEndHandler() {
         clearTimeout(flipTimer);
@@ -282,7 +278,10 @@ function Card({
         }
 
         callbackFunction?.();
-        if (flip) setForceShowCardFront(false);
+        if (flip) {
+          if (origin === "squeakDeck") setFlippingSqueakDraw(false);
+          else setForceShowCardFront(false);
+        }
 
         if (origin === "deck") {
           setCardOffsetPosition({
@@ -291,13 +290,12 @@ function Card({
           });
         }
 
-        if (squeakStackLocation) {
-          setHeldSqueakStackLocation((prev) => {
-            return {
-              ...prev,
-              [ownerID]: null,
-            };
-          });
+        if (heldStackDestination) {
+          setHeldSqueakStackLocation((prev) =>
+            prev?.[ownerID]?.location === heldStackDestination
+              ? { ...prev, [ownerID]: null }
+              : prev,
+          );
         }
       }
 
@@ -403,6 +401,7 @@ function Card({
         setHoldingASqueakCard(false);
       }
 
+      let destination: IPosition;
       if (returningToOrigin) {
         if (hoveredCell) {
           setProposedCardBoxShadow({
@@ -421,20 +420,9 @@ function Card({
           });
         }
 
-        setCardOffsetPosition({ x: 0, y: 0 });
-
-        if (squeakStackLocation) {
-          setHeldSqueakStackLocation((prev) => {
-            return {
-              ...prev,
-              [ownerID]: {
-                squeakStack: squeakStackLocation,
-                location: { x: 0, y: 0 },
-              },
-            };
-          });
-        }
-      } else if (source) {
+        destination = { x: 0, y: 0 };
+      } else {
+        if (!source) return;
         const { x: currentX, y: currentY } = source.getBoundingClientRect();
 
         const { x: endXCoordinate, y: endYCoordinate } =
@@ -445,31 +433,27 @@ function Card({
             pseudoVerticalDepthDifferential,
           );
 
-        setCardOffsetPosition({
-          x: endXCoordinate,
-          y: endYCoordinate,
-        });
+        destination = { x: endXCoordinate, y: endYCoordinate };
+      }
 
-        if (squeakStackLocation) {
-          setHeldSqueakStackLocation((prev) => {
-            return {
-              ...prev,
-              [ownerID]: {
-                squeakStack: squeakStackLocation,
-                location: { x: endXCoordinate, y: endYCoordinate },
-              },
-            };
-          });
-        }
+      setCardOffsetPosition(destination);
+      if (squeakStackLocation) {
+        heldStackDestination = destination;
+        setHeldSqueakStackLocation((prev) => ({
+          ...prev,
+          [ownerID]: { squeakStack: squeakStackLocation, location: destination },
+        }));
       }
 
       // helps to differentiate the moving card from the rest of the deck. previously
       // I had box shadows on all moving cards but I think it caused performance issues
-      if (origin === "deck" || origin === "squeakDeck") {
+      if (origin === "deck") {
         imageRef.current.style.boxShadow = "0px 0px 4px 0px rgb(0, 0, 0)";
       }
 
-      if (flip) {
+      if (flip && origin === "squeakDeck") {
+        setFlippingSqueakDraw(true);
+      } else if (flip) {
         if (!cardRef.current) return;
 
         imageRef.current.style.transform =
@@ -485,7 +469,7 @@ function Card({
             "rotateY(0deg)",
           );
 
-          if (origin === "deck" || origin === "squeakDeck") {
+          if (origin === "deck") {
             imageRef.current.style.boxShadow = "none";
           }
         }, 188);
@@ -874,6 +858,15 @@ function Card({
     handleTouchMove,
   ]);
 
+  const showsBack = showCardBack && !forceShowCardFront;
+  const frontSrc =
+    !showsBack || flippingSqueakDraw
+      ? getCardAssetPath({
+          suit: suit ?? "C",
+          value: value ?? "A",
+          deckVariant,
+        }).src
+      : undefined;
   const image = (
     <img
       ref={imageRef}
@@ -886,7 +879,7 @@ function Card({
       style={{
         width: width,
         height: height,
-        ...(showCardBack && !forceShowCardFront
+        ...(showsBack
           ? getCardBackStyle(cardBackVariant, hueRotation)
           : { filter: "none" }),
         transform:
@@ -901,9 +894,9 @@ function Card({
             : "scale(1)",
         transition: "transform 375ms ease-out",
       }}
-      className="cardDimensions pointer-events-none relative left-0 top-0 select-none rounded-[0.2rem]"
+      className={`cardDimensions pointer-events-none relative left-0 top-0 select-none rounded-[0.2rem] ${flippingSqueakDraw ? classes.squeakDrawBack : ""}`}
       src={
-        showCardBack && !forceShowCardFront
+        showsBack
           ? getCardAssetPath({
               suit: suit ?? "C",
               value: value ?? "A",
@@ -911,17 +904,9 @@ function Card({
               showCardBack: true,
               cardBackVariant,
             }).src
-          : getCardAssetPath({
-              suit: suit ?? "C",
-              value: value ?? "A",
-              deckVariant,
-            }).src
+          : frontSrc
       }
-      alt={
-        showCardBack && !forceShowCardFront
-          ? "Back of card"
-          : `${value}${suit} card`
-      }
+      alt={showsBack ? "Back of card" : `${value}${suit} card`}
       draggable="false"
     />
   );
@@ -970,7 +955,20 @@ function Card({
           {image}
         </div>
       ) : (
-        image
+        <>
+          {image}
+          {flippingSqueakDraw && (
+            // eslint-disable-next-line @next/next/no-img-element -- Use the preloaded card asset during the flip.
+            <img
+              aria-hidden="true"
+              alt=""
+              draggable="false"
+              fetchPriority="high"
+              src={frontSrc}
+              className={`${classes.squeakDrawFront} cardDimensions pointer-events-none absolute left-0 top-0 rounded-[0.2rem]`}
+            />
+          )}
+        </>
       )}
     </div>
   );

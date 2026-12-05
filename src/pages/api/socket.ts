@@ -65,9 +65,13 @@ export default function SocketHandler(
 
     updatePlayerMetadataHandler(io, socket, roomData);
 
-    broadcastRoomActionCountdownHandler(io, socket);
-
-    startGameHandler(io, socket, roomData, gameData, miscRoomData);
+    const startGame = startGameHandler(
+      io,
+      socket,
+      roomData,
+      gameData,
+      miscRoomData,
+    );
 
     // game/room handlers
     drawFromDeckHandler(io, socket, gameData, miscRoomData);
@@ -76,7 +80,22 @@ export default function SocketHandler(
 
     roundOverHandler(io, socket, gameData, roomData, miscRoomData);
 
-    resetGameHandler(io, socket, gameData, roomData, miscRoomData);
+    const resetGame = resetGameHandler(
+      io,
+      socket,
+      gameData,
+      roomData,
+      miscRoomData,
+    );
+    broadcastRoomActionCountdownHandler(
+      io,
+      socket,
+      roomData,
+      gameData,
+      miscRoomData,
+      resetGame,
+      startGame,
+    );
 
     leaveRoomHandler(io, socket, gameData, roomData, miscRoomData);
 

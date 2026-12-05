@@ -13,7 +13,7 @@ import {
 } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
 import PlayerName from "../../playerIcons/PlayerName";
-import { roundCardTransitionMs } from "~/hooks/useStartAnotherRoundHandler";
+import type { ICurrentRoomMetadata, IScoreboardAction } from "~/types/socket";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
 import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
@@ -77,6 +77,23 @@ interface IPlayerColorVariants {
     textColor: string;
     animatedCardsBackgroundColor: string;
   };
+}
+
+interface PendingHostAction {
+  request: IScoreboardAction;
+  acknowledged: boolean;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+function sendHostAction(action: PendingHostAction) {
+  if (!socket.connected || action.acknowledged) return;
+  socket.timeout(5000).emit(
+    "broadcastRoomActionCountdown",
+    action.request,
+    (error: Error | null, accepted: boolean) => {
+      if (!error && accepted) action.acknowledged = true;
+    },
+  );
 }
 
 // FYI: Highly dislike how this component is structured. It's a mess.
@@ -145,6 +162,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   const [confettiPopperShrink, setConfettiPopperShrink] =
     useState<boolean>(false);
 
+  const pendingHostAction = useRef<PendingHostAction | null>(null);
   const leftConfettiCannonRef = useRef<HTMLImageElement>(null);
   const rightConfettiCannonRef = useRef<HTMLImageElement>(null);
 
@@ -258,82 +276,66 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   ]);
 
   useEffect(() => {
-    let startRoundTimer: ReturnType<typeof setTimeout> | undefined;
+    let returnTimers: ReturnType<typeof setTimeout>[] = [];
 
-    function handleStartRoundCountdown(hostUserID: string) {
-      if (startRoundTimer !== undefined) return;
-
-      const fadeStartedAt = onStartNextRound();
+    function handleStartRoundCountdown() {
+      onStartNextRound();
       setShowCountdown(true);
       setCountdownType("startRound");
       setCountdownValue(1);
-
-      if (userID === hostUserID) {
-        const revealAt = fadeStartedAt + roundCardTransitionMs + 1000;
-        startRoundTimer = setTimeout(() => {
-          socket.emit("resetGame", {
-            roomCode: roomConfig.code,
-            gameIsFinished: false,
-          });
-        }, Math.max(0, revealAt - performance.now()));
-      }
     }
 
-    function handleReturnToRoomCountdown(hostUserID: string) {
+    function handleReturnToRoomCountdown() {
+      if (returnTimers.length > 0) return;
       setShowCountdown(true);
       setCountdownType("returnToRoom");
+      returnTimers = [3, 2, 1].map((value, index) =>
+        setTimeout(() => setCountdownValue(value), 500 + index * 1000),
+      );
+      returnTimers.push(setTimeout(() => setPlayerIDWhoSqueaked(null), 3000));
+    }
 
-      setTimeout(() => {
-        setCountdownValue(3);
-
-        setTimeout(() => {
-          setCountdownValue(2);
-
-          setTimeout(() => {
-            setCountdownValue(1);
-
-            setTimeout(() => {
-              setPlayerIDWhoSqueaked(null);
-
-              if (userID === hostUserID) {
-                socket.emit("resetGame", {
-                  roomCode: roomConfig.code,
-                  gameIsFinished: true,
-                });
-              }
-            }, 500);
-          }, 1000);
-        }, 1000);
-      }, 500);
+    function retryAfterRejoin(snapshot: ICurrentRoomMetadata) {
+      const action = pendingHostAction.current;
+      if (
+        action &&
+        snapshot.scoreboardMetadata &&
+        snapshot.roomConfig.code === action.request.roomCode &&
+        snapshot.gameData.currentRound === action.request.round
+      ) {
+        sendHostAction(action);
+      }
     }
 
     socket.on("startRoundCountdown", handleStartRoundCountdown);
     socket.on("returnToRoomCountdown", handleReturnToRoomCountdown);
+    socket.on("currentRoomMetadata", retryAfterRejoin);
 
     return () => {
       socket.off("startRoundCountdown", handleStartRoundCountdown);
       socket.off("returnToRoomCountdown", handleReturnToRoomCountdown);
-      clearTimeout(startRoundTimer);
+      socket.off("currentRoomMetadata", retryAfterRejoin);
+      returnTimers.forEach(clearTimeout);
+      clearTimeout(pendingHostAction.current?.timer);
+      pendingHostAction.current = null;
     };
-  }, [onStartNextRound, roomConfig.code, setPlayerIDWhoSqueaked, userID]);
+  }, [onStartNextRound, setPlayerIDWhoSqueaked]);
 
   function handleHostAction() {
-    if (!scoreboardMetadata) return;
+    if (!scoreboardMetadata || pendingHostAction.current) return;
 
+    const actionLabel = hostActionButtonText;
     setHostActionButtonText("Loading");
     const action = {
-      code: roomConfig.code,
-      hostUserID: userID,
-      type:
-        scoreboardMetadata.gameWinnerID === null ? "startRound" : "returnToRoom",
+      request: { roomCode: roomConfig.code, round: gameData.currentRound },
+      acknowledged: false,
+      timer: setTimeout(() => {
+        pendingHostAction.current = null;
+        setHostActionButtonText(actionLabel);
+      }, 6500),
     };
-    const broadcast = () => socket.emit("broadcastRoomActionCountdown", action);
-    if (action.type === "startRound") {
-      onStartNextRound();
-      broadcast();
-    } else {
-      setTimeout(broadcast, 1000);
-    }
+    pendingHostAction.current = action;
+    sendHostAction(action);
   }
 
   const playerColorVariants = useMemo(() => {

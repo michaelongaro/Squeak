@@ -16,7 +16,7 @@ export function gracefulReconnectHandler(
       const room = roomData[roomCode];
       if (room?.players[userID]) {
         socket.data.playerID = userID;
-        void socket.join(roomCode);
+        await socket.join(roomCode);
         socket.emit("currentRoomMetadata", {
           roomConfig: room.roomConfig,
           playerMetadata: room.players,

@@ -3,19 +3,7 @@ import { acceptGameSnapshot } from "../utils/animatedGameUpdate";
 import { useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
-import type { IRoomConfig } from "~/types/room";
-import type {
-  IGameMetadata,
-  IRoomPlayersMetadata,
-  IScoreboardMetadata,
-} from "~/types/socket";
-
-interface ICurrentRoomMetadata {
-  roomConfig: IRoomConfig;
-  playerMetadata: IRoomPlayersMetadata;
-  gameData: IGameMetadata;
-  scoreboardMetadata: IScoreboardMetadata | null;
-}
+import type { ICurrentRoomMetadata } from "~/types/socket";
 
 function useGracefullyReconnectToSocket() {
   const userID = useUserIDContext();

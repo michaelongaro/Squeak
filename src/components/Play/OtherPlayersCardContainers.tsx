@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useRoomStoreFields } from "../../context/RoomContext";
-import useResponsiveCardDimensions from "../../hooks/useResponsiveCardDimensions";
 import Card from "./Card";
 import { FaRedoAlt } from "react-icons/fa";
 import classes from "./OtherPlayersCardContainers.module.css";
@@ -97,8 +96,6 @@ function OtherPlayersCardContainers({
     };
   }, [viewportLabel]);
 
-  const cardDimensions = useResponsiveCardDimensions();
-
   const getCardBackVariant = (playerID: string) =>
     playerMetadata[playerID]?.cardBackVariant || "Standard";
 
@@ -157,12 +154,10 @@ function OtherPlayersCardContainers({
             >
               <div
                 style={{
-                  width: `${cardDimensions.width}px`,
-                  height: `${cardDimensions.height}px`,
                   top: `${topOffsetsFromBoard[idx]}px`,
-                  left: `${-cardDimensions.width / 2}px`,
+                  left: "calc(var(--card-width) / -2)",
                 }}
-                className="absolute"
+                className="cardDimensions absolute"
               >
                 {gameData.players[playerID]?.squeakHand.map(
                   (cards, squeakStackIdx) => (
@@ -174,13 +169,7 @@ function OtherPlayersCardContainers({
                         id={`${playerID}squeakHand${squeakStackIdx}`}
                         data-round-card
                         style={{
-                          height:
-                            cards.length === 0 || cards.length === 1
-                              ? `${cardDimensions.height}px`
-                              : `${
-                                  (cards.length - 1) * (20 - cards.length) +
-                                  cardDimensions.height
-                                }px`,
+                          height: "var(--card-height)",
                         }}
                         className="absolute h-full w-full select-none"
                       >
@@ -189,7 +178,7 @@ function OtherPlayersCardContainers({
                             key={`${playerID}squeakCard${card.suit}${card.value}`}
                             id={`${playerID}squeakStack${squeakStackIdx}${cardIdx}`}
                             className={
-                              "cardDimenions absolute left-0 top-0 select-none"
+                              "cardDimensions absolute left-0 top-0 select-none"
                             }
                           >
                             <Card
@@ -401,13 +390,7 @@ function OtherPlayersCardContainers({
                     id={`${playerID}squeakHand${squeakStackIdx}`}
                     data-round-card
                     style={{
-                      height:
-                        cards.length === 0 || cards.length === 1
-                          ? `${cardDimensions.height}px`
-                          : `${
-                              (cards.length - 1) * (20 - cards.length) +
-                              cardDimensions.height
-                            }px`,
+                      height: `calc(var(--card-height) + ${Math.max(0, cards.length - 1) * (20 - cards.length)}px)`,
                     }}
                     className="absolute h-full w-full select-none"
                   >

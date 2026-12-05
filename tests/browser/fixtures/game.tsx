@@ -34,6 +34,7 @@ import { UserIDProvider, useUserIDContext } from "~/context/UserIDContext";
 import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "~/hooks/useScoreboardData";
+import useGracefullyReconnectToSocket from "~/hooks/useGracefullyReconnectToSocket";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
 import useStartAnotherRoundHandler from "~/hooks/useStartAnotherRoundHandler";
 import { socket } from "~/lib/socket";
@@ -146,6 +147,7 @@ function GameFixture() {
   useResetDeckFromCardDraw();
   useScoreboardData();
   useSharedBoardUpdates();
+  useGracefullyReconnectToSocket();
 
   useEffect(() => {
     if (!userID) return;
@@ -162,8 +164,12 @@ function GameFixture() {
       setRoomConfig(data.roomConfig);
       setMounted(true);
     };
+    let readyOnce = false;
     const ready = () => {
-      if (params.has("in-game")) setConnectedToRoom(true);
+      if (readyOnce && params.has("resume")) return;
+      readyOnce = true;
+      if (params.has("in-game") || params.has("resume"))
+        setConnectedToRoom(true);
       socket.emit("fixtureReady", roomCode);
     };
     const showScores = (scores: IScoreboardMetadata) => {

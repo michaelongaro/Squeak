@@ -29,13 +29,7 @@ function useCardDrawFromSqueakDeck({
   const getRoomState = useGetRoomState();
 
   const animateDraw = useEffectEvent((update: GameUpdate<IDrawFromSqueakDeck>) => {
-    const {
-      playerID,
-      cardsInInitialPile,
-      cardsInTargetPile,
-      indexToDrawTo,
-      newCard,
-    } = update.data;
+    const { playerID, indexToDrawTo, newCard } = update.data;
 
     if (
       suit === undefined ||
@@ -46,7 +40,7 @@ function useCardDrawFromSqueakDeck({
     )
       return;
 
-    const { setGameData, viewportLabel } = getRoomState();
+    const { setGameData } = getRoomState();
 
     const endID = `${playerID}squeakHand${indexToDrawTo}`;
 
@@ -55,21 +49,8 @@ function useCardDrawFromSqueakDeck({
       ?.getBoundingClientRect();
 
     if (endLocation) {
-      const endX = endLocation.x;
-      const endY = endLocation.y;
-
-      // pseudo depth doesn't apply to the first card a the pile
-      const adjustedCardsInTargetPile =
-        cardsInTargetPile === 1 ? 0 : cardsInTargetPile;
-      const adjustedCardsInInitialPile =
-        cardsInInitialPile === 1 ? 0 : cardsInInitialPile;
-      const dynamicMultiplier = viewportLabel.includes("mobile") ? 0.15 : 0.3;
-
       moveCard({
-        newPosition: { x: endX, y: endY },
-        pseudoVerticalDepthDifferential:
-          (adjustedCardsInTargetPile - adjustedCardsInInitialPile) *
-          dynamicMultiplier,
+        newPosition: { x: endLocation.x, y: endLocation.y },
         flip: true,
         callbackFunction: () => {
           setGameData((current) =>

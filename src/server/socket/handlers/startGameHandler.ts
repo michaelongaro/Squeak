@@ -27,150 +27,149 @@ export function startGameHandler(
   gameData: IGameData,
   miscRoomData: IMiscRoomData,
 ) {
-  socket.on(
-    "startGame",
-    async ({
-      roomCode,
-      firstRound,
-    }: {
-      roomCode: string;
-      firstRound: boolean;
-    }) => {
-      const room = roomData[roomCode];
-      const players = roomData[roomCode]?.players;
+  interface StartGame {
+    roomCode: string;
+    firstRound: boolean;
+  }
 
-      if (!room || !players) return;
-      if (
-        !socket.rooms.has(roomCode) ||
-        socket.data.playerID !== room.roomConfig.hostUserID
-      )
-        return;
+  async function startGame({ roomCode, firstRound }: StartGame) {
+    const room = roomData[roomCode];
+    const players = roomData[roomCode]?.players;
 
-      const misc = miscRoomData[roomCode];
-      if (
-        !misc ||
-        misc.roundStarted ||
-        (firstRound && room.roomConfig.gameStarted)
-      )
-        return;
-      if (!firstRound && !gameData[roomCode]?.players) return;
-      misc.roundStarted = true;
+    if (!room || !players) return;
+    const misc = miscRoomData[roomCode];
+    if (
+      !misc ||
+      misc.roundStarted ||
+      (firstRound && room.roomConfig.gameStarted)
+    )
+      return;
+    if (!firstRound && !gameData[roomCode]?.players) return;
+    misc.roundStarted = true;
 
-      if (firstRound) {
-        const board = Array.from({ length: 4 }, () =>
-          Array.from({ length: 5 }, () => null),
-        );
+    if (firstRound) {
+      const board = Array.from({ length: 4 }, () =>
+        Array.from({ length: 5 }, () => null),
+      );
 
-        const playerCards: IPlayerCardsMetadata = {};
-        // loop through players and create + get their cards
-        for (const playerID of Object.keys(players)) {
-          playerCards[playerID] = {
-            ...generateDeckAndSqueakCards(),
-            totalPoints: 0,
-            rankInRoom: -1,
-          };
-        }
-
-        gameData[roomCode] = {
-          board,
-          players: playerCards,
-          currentRound: 1,
-          playerIDsThatLeftMidgame: [],
+      const playerCards: IPlayerCardsMetadata = {};
+      // loop through players and create + get their cards
+      for (const playerID of Object.keys(players)) {
+        playerCards[playerID] = {
+          ...generateDeckAndSqueakCards(),
+          totalPoints: 0,
+          rankInRoom: -1,
         };
-
-        room.roomConfig.gameStarted = true;
       }
 
-      void recordAnalytics({
-        gamesStarted: firstRound ? 1 : 0,
-        roundsStarted: 1,
-      });
+      gameData[roomCode] = {
+        board,
+        players: playerCards,
+        currentRound: 1,
+        playerIDsThatLeftMidgame: [],
+      };
 
-      const currentRoomPlayers = roomData[roomCode]?.players;
-      if (!currentRoomPlayers) return;
+      room.roomConfig.gameStarted = true;
+    }
 
-      const playerIDs = Object.keys(currentRoomPlayers);
-      const dealStagger = playerIDs.length > 5 ? 100 : 400;
-      const navigationDelay = firstRound ? 1500 : 0;
-      playerIDs.forEach((playerID, seatIndex) => {
-        for (let stack = 0; stack < 4; stack++) {
+    void recordAnalytics({
+      gamesStarted: firstRound ? 1 : 0,
+      roundsStarted: 1,
+    });
+
+    const currentRoomPlayers = roomData[roomCode]?.players;
+    if (!currentRoomPlayers) return;
+
+    const playerIDs = Object.keys(currentRoomPlayers);
+    const dealStagger = playerIDs.length > 5 ? 100 : 400;
+    const navigationDelay = firstRound ? 1500 : 0;
+    playerIDs.forEach((playerID, seatIndex) => {
+      for (let stack = 0; stack < 4; stack++) {
+        scheduleRoundTask(
+          gameData,
+          roomCode,
+          () =>
+            drawInitialSqueakStackCardFromDeck({
+              indexToDrawTo: stack,
+              playerID,
+              roomCode,
+              gameData,
+              io,
+            }),
+          navigationDelay + 1500 + stack * 500 + seatIndex * dealStagger,
+        );
+      }
+    });
+
+    const miscRoomDataObj = miscRoomData[roomCode];
+
+    if (!miscRoomDataObj) return;
+
+    scheduleRoundTask(
+      gameData,
+      roomCode,
+      () => {
+        for (const [index, playerID] of Object.keys(
+          currentRoomPlayers,
+        ).entries()) {
+          const player = currentRoomPlayers[playerID || ""];
+          const botDifficulty = player?.botDifficulty;
+
+          if (!player || !playerID || botDifficulty === undefined) continue;
+
+          let botInterval: NodeJS.Timeout | null = null;
           scheduleRoundTask(
             gameData,
             roomCode,
-            () =>
-              drawInitialSqueakStackCardFromDeck({
-                indexToDrawTo: stack,
-                playerID,
-                roomCode,
-                gameData,
-                io,
-              }),
-            navigationDelay + 1500 + stack * 500 + seatIndex * dealStagger,
-          );
+            () => {
+              if (miscRoomDataObj.preventOtherPlayersFromSqueaking) return;
+              botInterval = setInterval(
+                () =>
+                  botMoveHandler(
+                    io,
+                    roomCode,
+                    gameData,
+                    roomData,
+                    miscRoomData,
+                    playerID,
+                  ),
+                botDifficultyDelay[botDifficulty] +
+                  (Math.floor(Math.random() * 1000) - 500), // random offset by +- 500ms to make bot moves less predictable
+              );
+
+              if (botInterval) miscRoomDataObj.botIntervals.push(botInterval);
+            },
+            1500 * index,
+          ); // TODO: still test out better variations with delay..
         }
+      },
+      3500,
+    ); // roughly the time it takes for the cards to be dealt to the players on client side, including
+    // the extra delay from inner setTimeout above
+
+    if (firstRound && prisma) {
+      io.in(roomCode).emit("navigateToPlayScreen", {
+        gameData: gameData[roomCode],
+        roomConfig: roomData[roomCode]?.roomConfig,
       });
 
-      const miscRoomDataObj = miscRoomData[roomCode];
-
-      if (!miscRoomDataObj) return;
-
-      scheduleRoundTask(
-        gameData,
-        roomCode,
-        () => {
-          for (const [index, playerID] of Object.keys(
-            currentRoomPlayers,
-          ).entries()) {
-            const player = currentRoomPlayers[playerID || ""];
-            const botDifficulty = player?.botDifficulty;
-
-            if (!player || !playerID || botDifficulty === undefined) continue;
-
-            let botInterval: NodeJS.Timeout | null = null;
-            scheduleRoundTask(
-              gameData,
-              roomCode,
-              () => {
-                if (miscRoomDataObj.preventOtherPlayersFromSqueaking) return;
-                botInterval = setInterval(
-                  () =>
-                    botMoveHandler(
-                      io,
-                      roomCode,
-                      gameData,
-                      roomData,
-                      miscRoomData,
-                      playerID,
-                    ),
-                  botDifficultyDelay[botDifficulty] +
-                    (Math.floor(Math.random() * 1000) - 500), // random offset by +- 500ms to make bot moves less predictable
-                );
-
-                if (botInterval) miscRoomDataObj.botIntervals.push(botInterval);
-              },
-              1500 * index,
-            ); // TODO: still test out better variations with delay..
-          }
+      await prisma.room.update({
+        where: {
+          code: roomCode,
         },
-        3500,
-      ); // roughly the time it takes for the cards to be dealt to the players on client side, including
-      // the extra delay from inner setTimeout above
+        data: {
+          gameStarted: true,
+        },
+      });
+    }
+  }
 
-      if (firstRound && prisma) {
-        io.in(roomCode).emit("navigateToPlayScreen", {
-          gameData: gameData[roomCode],
-          roomConfig: roomData[roomCode]?.roomConfig,
-        });
-
-        await prisma.room.update({
-          where: {
-            code: roomCode,
-          },
-          data: {
-            gameStarted: true,
-          },
-        });
-      }
-    },
-  );
+  socket.on("startGame", (request: StartGame) => {
+    if (
+      socket.rooms.has(request.roomCode) &&
+      socket.data.playerID === roomData[request.roomCode]?.roomConfig.hostUserID
+    )
+      return startGame(request);
+  });
+  return startGame;
 }
