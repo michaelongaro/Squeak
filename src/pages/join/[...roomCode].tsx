@@ -22,7 +22,11 @@ import {
 } from "obscenity";
 import { useUserIDContext } from "../../context/UserIDContext";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
-import { type IGameMetadata, type IRoomPlayersMetadata } from "~/types/socket";
+import type {
+  ICurrentRoomMetadata,
+  IGameMetadata,
+  IRoomPlayersMetadata,
+} from "~/types/socket";
 import { MAX_ROOM_PLAYERS, type IRoomConfig } from "~/types/room";
 import { Label } from "~/components/ui/label";
 import { Input } from "~/components/ui/input";
@@ -148,6 +152,14 @@ function JoinRoom() {
       setRoomConfig(roomConfig);
     }
 
+    function handleRejoinedGame({
+      roomConfig: currentRoom,
+    }: ICurrentRoomMetadata) {
+      if (currentRoom.code === roomCode && currentRoom.gameStarted) {
+        void push(`/game/${currentRoom.code}`);
+      }
+    }
+
     function handleStartRoundCountdown() {
       setShowCountdown(true);
 
@@ -168,12 +180,14 @@ function JoinRoom() {
     socket.on("roomConfigUpdated", handleRoomConfigUpdated);
     socket.on("navigateToPlayScreen", handleNavigateToPlayScreen);
     socket.on("startRoundCountdown", handleStartRoundCountdown);
+    socket.on("currentRoomMetadata", handleRejoinedGame);
 
     return () => {
       socket.off("playerMetadataUpdated", handlePlayerMetadataUpdated);
       socket.off("roomConfigUpdated", handleRoomConfigUpdated);
       socket.off("navigateToPlayScreen", handleNavigateToPlayScreen);
       socket.off("startRoundCountdown", handleStartRoundCountdown);
+      socket.off("currentRoomMetadata", handleRejoinedGame);
     };
   }, [
     setConnectedToRoom,
@@ -181,7 +195,7 @@ function JoinRoom() {
     setPlayerMetadata,
     setRoomConfig,
     push,
-    roomConfig.code,
+    roomCode,
   ]);
 
   const dynamicallyHandleInitializationFlow = useCallback(() => {

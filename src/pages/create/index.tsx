@@ -9,6 +9,8 @@ import {
   type IRoomPlayersMetadata,
   type IGameMetadata,
   type IRoomPlayer,
+  type ILobbyStartAction,
+  type ICurrentRoomMetadata,
 } from "~/types/socket";
 import { IoSettingsSharp } from "react-icons/io5";
 import { FaRobot } from "react-icons/fa6";
@@ -156,6 +158,8 @@ function CreateRoom() {
   ]);
 
   useEffect(() => {
+    let countdownTimers: ReturnType<typeof setTimeout>[] = [];
+
     function handleRoomWasCreated({
       roomConfig,
       playerMetadata,
@@ -198,26 +202,20 @@ function CreateRoom() {
     }
 
     function handleStartRoundCountdown() {
+      if (countdownTimers.length > 0) return;
       setShowCountdown(true);
+      setStartRoundCountdownValue(3);
+      countdownTimers = [2, 1].map((value, index) =>
+        setTimeout(() => setStartRoundCountdownValue(value), 1500 + index * 1000),
+      );
+    }
 
-      setTimeout(() => {
-        setStartRoundCountdownValue(3);
-
-        setTimeout(() => {
-          setStartRoundCountdownValue(2);
-
-          setTimeout(() => {
-            setStartRoundCountdownValue(1);
-
-            setTimeout(() => {
-              socket.emit("startGame", {
-                roomCode: roomConfig.code,
-                firstRound: true,
-              });
-            }, 500);
-          }, 1000);
-        }, 1000);
-      }, 500);
+    function handleRejoinedGame({
+      roomConfig: currentRoom,
+    }: ICurrentRoomMetadata) {
+      if (currentRoom.code === roomConfig.code && currentRoom.gameStarted) {
+        void push(`/game/${currentRoom.code}`);
+      }
     }
 
     socket.on("roomWasCreated", handleRoomWasCreated);
@@ -225,6 +223,7 @@ function CreateRoom() {
     socket.on("roomConfigUpdated", handleRoomConfigUpdated);
     socket.on("navigateToPlayScreen", handleNavigateToPlayScreen);
     socket.on("startRoundCountdown", handleStartRoundCountdown);
+    socket.on("currentRoomMetadata", handleRejoinedGame);
 
     return () => {
       socket.off("roomWasCreated", handleRoomWasCreated);
@@ -232,6 +231,8 @@ function CreateRoom() {
       socket.off("roomConfigUpdated", handleRoomConfigUpdated);
       socket.off("navigateToPlayScreen", handleNavigateToPlayScreen);
       socket.off("startRoundCountdown", handleStartRoundCountdown);
+      socket.off("currentRoomMetadata", handleRejoinedGame);
+      countdownTimers.forEach(clearTimeout);
     };
   }, [
     setConnectedToRoom,
@@ -250,6 +251,17 @@ function CreateRoom() {
         socket.emit("createRoom", roomConfig, playerMetadata[userID]);
       }, 1000);
     }
+  }
+
+  function requestGameStart() {
+    setStartGameButtonText("Loading");
+    socket.timeout(5000).emit(
+      "broadcastRoomActionCountdown",
+      { code: roomConfig.code, type: "startRound" } satisfies ILobbyStartAction,
+      (error: Error | null, accepted: boolean) => {
+        if (error || !accepted) setStartGameButtonText("Start game");
+      },
+    );
   }
 
   function updateRoomConfig(key: string, value: any) {
@@ -738,15 +750,11 @@ function CreateRoom() {
                   className="baseFlex"
                 >
                   <Button
-                    disabled={roomConfig.playersInRoom < 2}
-                    onClick={() => {
-                      setStartGameButtonText("Loading");
-                      socket.emit("broadcastRoomActionCountdown", {
-                        code: roomConfig.code,
-                        hostUserID: userID,
-                        type: "startRound",
-                      });
-                    }}
+                    disabled={
+                      roomConfig.playersInRoom < MIN_ROOM_PLAYERS ||
+                      startGameButtonText === "Loading"
+                    }
+                    onClick={requestGameStart}
                     className="h-11 w-[14rem] font-medium"
                   >
                     <AnimatePresence mode={"popLayout"} initial={false}>

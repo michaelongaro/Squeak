@@ -47,6 +47,11 @@ export interface IScoreboardAction {
   round: number;
 }
 
+export interface ILobbyStartAction {
+  code: string;
+  type: "startRound";
+}
+
 export interface ICurrentRoomMetadata {
   roomConfig: IRoomConfig;
   playerMetadata: IRoomPlayersMetadata;

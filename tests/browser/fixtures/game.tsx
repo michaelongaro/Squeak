@@ -13,6 +13,8 @@ import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
 import CreateRoom from "~/pages/create";
+import JoinRoom from "~/pages/join/[...roomCode]";
+import Play from "~/pages/game/[...roomCode]";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -35,6 +37,7 @@ import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "~/hooks/useScoreboardData";
 import useGracefullyReconnectToSocket from "~/hooks/useGracefullyReconnectToSocket";
+import useRejoinRoom from "~/hooks/useRejoinRoom";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
 import useStartAnotherRoundHandler from "~/hooks/useStartAnotherRoundHandler";
 import { socket } from "~/lib/socket";
@@ -48,7 +51,7 @@ import { acceptGameSnapshot } from "~/utils/animatedGameUpdate";
 
 const params = new URLSearchParams(location.search);
 const roomCode = params.get("room")!;
-localStorage.setItem("squeak-userID", "host");
+localStorage.setItem("squeak-userID", params.get("player") ?? "host");
 
 interface FixtureSnapshot {
   gameData: IGameMetadata;
@@ -111,6 +114,39 @@ function VolumeFixture() {
       )}
       {params.has("ping") && <GameConnectionStatus roomCode="TEST" />}
     </>
+  );
+}
+
+function RoomFixture() {
+  const [path, setPath] = useState(window.location.pathname);
+  useRejoinRoom();
+  useGracefullyReconnectToSocket();
+
+  useEffect(() => {
+    if (!params.has("lobby-start") && !params.has("multiplayer")) return;
+
+    let active = true;
+    const handleNavigation = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", handleNavigation);
+    void fetch("/api/socket").then((response) => {
+      if (active && response.ok) socket.connect();
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("popstate", handleNavigation);
+      socket.disconnect();
+    };
+  }, []);
+
+  const RoomPage = path.startsWith("/game/")
+    ? Play
+    : path.startsWith("/join/")
+      ? JoinRoom
+      : CreateRoom;
+  return (
+    <TopRightControls>
+      <RoomPage />
+    </TopRightControls>
   );
 }
 
@@ -295,10 +331,8 @@ createRoot(document.getElementById("root")!).render(
       <RoomProvider>
         {params.has("volume") ? (
           <VolumeFixture />
-        ) : params.has("create") ? (
-          <TopRightControls>
-            <CreateRoom />
-          </TopRightControls>
+        ) : params.has("create") || params.has("multiplayer") ? (
+          <RoomFixture />
         ) : params.has("in-game") ? (
           <TopRightControls>
             <GameFixture />

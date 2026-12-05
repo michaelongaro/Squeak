@@ -1,11 +1,13 @@
 import type { Server } from "socket.io";
 import type {
   IGameData,
+  ILobbyStartAction,
   IMiscRoomData,
   IRoomData,
   IScoreboardAction,
   PlayerSocket,
 } from "~/types/socket";
+import { MIN_ROOM_PLAYERS } from "~/types/room";
 import { roundCardTransitionMs } from "~/utils/roundTiming";
 import { scheduleRoundTask } from "../helpers/scheduleRoundTask";
 import type { resetGameHandler } from "./resetGameHandler";
@@ -23,18 +25,37 @@ export function broadcastRoomActionCountdownHandler(
   socket.on(
     "broadcastRoomActionCountdown",
     (
-      { roomCode, round }: IScoreboardAction,
+      action: ILobbyStartAction | IScoreboardAction,
       acknowledge?: (accepted: boolean) => void,
     ) => {
-      const hostUserID = roomData[roomCode]?.roomConfig.hostUserID;
+      if (!action || typeof action !== "object") {
+        acknowledge?.(false);
+        return;
+      }
+      const startingGame = "code" in action;
+      const roomCode = startingGame ? action.code : action.roomCode;
+      const room = roomData[roomCode];
       const misc = miscRoomData[roomCode];
+      const hostUserID = room?.roomConfig.hostUserID;
       if (
+        !room ||
+        !misc ||
         !hostUserID ||
         !socket.rooms.has(roomCode) ||
-        socket.data.playerID !== hostUserID ||
-        gameData[roomCode]?.currentRound !== round ||
-        !misc?.scoreboardMetadata
+        socket.data.playerID !== hostUserID
       ) {
+        acknowledge?.(false);
+        return;
+      }
+
+      const scoreboard = misc.scoreboardMetadata;
+      const canStart = startingGame
+        ? action.type === "startRound" &&
+          !room.roomConfig.gameStarted &&
+          room.roomConfig.playersInRoom >= MIN_ROOM_PLAYERS
+        : scoreboard !== null &&
+          gameData[roomCode]?.currentRound === action.round;
+      if (!canStart) {
         acknowledge?.(false);
         return;
       }
@@ -46,19 +67,33 @@ export function broadcastRoomActionCountdownHandler(
       misc.roundActionPending = true;
       acknowledge?.(true);
 
-      const gameIsFinished = misc.scoreboardMetadata.gameWinnerID !== null;
-      const room = io.in(roomCode);
+      const recipients = io.in(roomCode);
+      if (startingGame) {
+        recipients.emit("startRoundCountdown", hostUserID);
+        setTimeout(() => {
+          if (roomData[roomCode] !== room || miscRoomData[roomCode] !== misc)
+            return;
+          misc.roundActionPending = false;
+          void startGame({ roomCode, firstRound: true }).catch(
+            (error: unknown) => console.error(error),
+          );
+        }, 3000);
+        return;
+      }
+
+      const { round } = action;
+      const gameIsFinished = scoreboard?.gameWinnerID != null;
       if (gameIsFinished) {
         scheduleRoundTask(
           gameData,
           roomCode,
           () => {
-            room.emit("returnToRoomCountdown", hostUserID);
+            recipients.emit("returnToRoomCountdown", hostUserID);
           },
           1000,
         );
       } else {
-        room.emit("startRoundCountdown", hostUserID);
+        recipients.emit("startRoundCountdown", hostUserID);
       }
 
       // Once accepted, the round advances even if the host's phone disconnects.

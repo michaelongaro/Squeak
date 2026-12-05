@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type RequestListener,
+  type Server as HttpServer,
+} from "node:http";
+import type { NextApiRequest, NextApiResponse } from "next";
 import { relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import tailwindcss from "@tailwindcss/postcss";
@@ -10,6 +15,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import postcss from "postcss";
 import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
+import { io as connectSocket } from "socket.io-client";
 import { broadcastRoomActionCountdownHandler } from "../../src/server/socket/handlers/broadcastRoomActionCountdownHandler";
 import { gracefulReconnectHandler } from "../../src/server/socket/handlers/gracefulReconnectHandler";
 import {
@@ -20,6 +26,7 @@ import { proposedCardDropHandler } from "../../src/server/socket/handlers/propos
 import { drawInitialSqueakStackCardFromDeck } from "../../src/server/socket/helpers/drawInitialSqueakStackCardFromDeck";
 import { handToBoard } from "../../src/server/socket/helpers/handToBoard";
 import { squeakToBoard } from "../../src/server/socket/helpers/squeakToBoard";
+import type { IRoomConfig } from "../../src/types/room";
 import type {
   IGameData,
   IGameMetadata,
@@ -34,12 +41,32 @@ import { createDeck } from "../../src/utils/generateDeckAndSqueakCards";
 const gameData: IGameData = {};
 const tableClients = new Map<string, Socket>();
 const roomReady = new Map<string, (socket: Socket) => void>();
+const storedRooms = new Map<string, IRoomConfig>();
 const openingAce = { value: "A", suit: "H" };
 process.env.SKIP_ENV_VALIDATION = "1";
 process.env.DATABASE_URL = "postgresql://test:test@127.0.0.1:1/test";
 Object.assign(globalThis, {
   prisma: {
-    room: { update: async () => ({}) },
+    room: {
+      create: async ({ data }: { data: IRoomConfig }) => {
+        storedRooms.set(data.code, structuredClone(data));
+        return data;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { code: string };
+        data: Partial<IRoomConfig>;
+      }) => {
+        const room = storedRooms.get(where.code);
+        if (room) Object.assign(room, structuredClone(data));
+        return room;
+      },
+      findUnique: async ({ where }: { where: { code: string } }) =>
+        storedRooms.get(where.code) ?? null,
+    },
+    stats: { findUnique: async () => null },
     analytics: { upsert: async () => ({}) },
   },
 });
@@ -47,9 +74,21 @@ const { startGameHandler } =
   await import("../../src/server/socket/handlers/startGameHandler");
 const { resetGameHandler } =
   await import("../../src/server/socket/handlers/resetGameHandler");
+const { default: socketHandler } = await import("../../src/pages/api/socket");
+const { prisma } = await import("../../src/server/db");
+const { roomsRouter } = await import("../../src/server/api/routers/rooms");
+const { generateAndEmitScoreboard } =
+  await import("../../src/server/socket/handlers/roundOverHandler");
+const { removeRoomState, socketState } =
+  await import("../../src/server/socket/state");
+const roomCaller = roomsRouter.createCaller({
+  auth: { userId: null },
+  prisma,
+} as Parameters<typeof roomsRouter.createCaller>[0]);
 let browser: Browser;
 let io: Server;
 let address: string;
+let serveFixture: RequestListener;
 let nextRoom = 0;
 
 before(async () => {
@@ -72,10 +111,18 @@ before(async () => {
             ({ path }) => {
               if (path === "next/router") {
                 return {
-                  contents: `export const useRouter = () => {
+                  contents: `const push = async (destination) => {
+                    document.documentElement.dataset.fixtureRoute = destination;
+                    if (new URLSearchParams(location.search).has("multiplayer")) {
+                      history.pushState(null, "", destination + location.search);
+                      dispatchEvent(new PopStateEvent("popstate"));
+                    }
+                    return true;
+                  };
+                  export const useRouter = () => {
                     const params = new URLSearchParams(location.search);
-                    const path = params.has("in-game") ? "/game/TEST" : params.has("create") ? "/create" : "/";
-                    return { asPath: path, route: path };
+                    const path = params.has("multiplayer") ? location.pathname : params.has("in-game") ? "/game/TEST" : params.has("create") ? "/create" : "/";
+                    return { asPath: path, route: path, push, query: { roomCode: path.split("/").slice(2) } };
                   };`,
                 };
               }
@@ -89,18 +136,39 @@ before(async () => {
                 };
               }
               return {
+                resolveDir: process.cwd(),
                 contents:
                   path === "@clerk/nextjs"
                     ? `const isSignedIn = new URLSearchParams(location.search).has("account-customization");
                        export const useAuth = () => ({ isLoaded: true, isSignedIn, userId: isSignedIn ? "host" : null });`
-                    : `const user = new URLSearchParams(location.search).has("account-customization") ? {
+                    : `import { useEffect, useState } from "react";
+                       const user = new URLSearchParams(location.search).has("account-customization") ? {
                          username: "host", avatarPath: "/avatars/rabbit.svg", color: "#168216",
                          cardBackVariant: "Standard", deckHueRotation: 0, deckVariant: "Simple",
                          squeakPileOnLeft: true, desktopNotifications: false,
                        } : undefined;
                        const mutation = { useMutation: () => ({ mutate: () => {} }) };
+                       function useRoomByCode({ roomCode, playerID }, { enabled }) {
+                         const [data, setData] = useState();
+                         useEffect(() => {
+                           if (!enabled) return;
+                           const controller = new AbortController();
+                           const query = new URLSearchParams({ roomCode, playerID });
+                           void fetch("/fixture-room?" + query, { signal: controller.signal })
+                             .then((response) => response.json())
+                             .then((result) => {
+                               if (!controller.signal.aborted) setData(result);
+                             })
+                             .catch((error) => {
+                               if (!controller.signal.aborted) console.error(error);
+                             });
+                           return () => controller.abort();
+                         }, [enabled, roomCode, playerID]);
+                         return { data };
+                       }
                        export const api = {
                          useUtils: () => ({}),
+                         rooms: { findRoomByCode: { useQuery: useRoomByCode } },
                          users: { getUserByID: { useQuery: () => ({ data: user }) }, getUsersFromIDList: { useQuery: () => ({ data: [] }) }, updateUser: mutation, delete: mutation },
                        };`,
               };
@@ -138,9 +206,9 @@ before(async () => {
     globalStyles,
     { from: "src/styles/globals.css" },
   );
-  const server = createServer((request, response) => {
+  serveFixture = (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path === "/") {
+    if (path === "/" || path === "/create" || /^\/(join|game)\/\d+$/.test(path)) {
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/game.css"><div id="root"></div><script defer src="/game.js"></script>',
@@ -172,7 +240,8 @@ before(async () => {
     } else {
       response.writeHead(404).end();
     }
-  });
+  };
+  const server = createServer(serveFixture);
   io = new Server(server, { path: "/api/socket" });
   io.on("connection", (socket: PlayerSocket) => {
     let pingSamples = 0;
@@ -1322,6 +1391,268 @@ for (const [seats, viewport] of [
     },
   );
 }
+
+async function openLobbyServer() {
+  const server: HttpServer & { io?: Server } = createServer(
+    (request, response) => {
+      const url = new URL(request.url ?? "/", "http://localhost");
+      if (url.pathname === "/api/socket") {
+        socketHandler(request as NextApiRequest, response as NextApiResponse);
+      } else if (url.pathname === "/fixture-room") {
+        void roomCaller
+          .findRoomByCode({
+            roomCode: url.searchParams.get("roomCode") ?? "",
+            playerID: url.searchParams.get("playerID") ?? undefined,
+          })
+          .then((room) => {
+            response.setHeader("Content-Type", "application/json");
+            response.end(JSON.stringify(room ?? null));
+          })
+          .catch((error: unknown) => {
+            console.error(error);
+            response.writeHead(500).end();
+          });
+      } else {
+        serveFixture(request, response);
+      }
+    },
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const bound = server.address();
+  assert.ok(bound && typeof bound === "object");
+  return {
+    server,
+    address: `http://127.0.0.1:${bound.port}`,
+    close: async (roomCode?: string) => {
+      if (roomCode) {
+        removeRoomState(roomCode);
+        storedRooms.delete(roomCode);
+      }
+      if (server.io) await server.io.close();
+      else server.close();
+    },
+  };
+}
+
+void test(
+  "the real lobby button starts the countdown and enters the first round",
+  { timeout: 15_000 },
+  async () => {
+    const { server, address: lobbyAddress, close } = await openLobbyServer();
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const guest = connectSocket(lobbyAddress, {
+      path: "/api/socket",
+      autoConnect: false,
+    });
+    let roomCode: string | undefined;
+    try {
+      await page.goto(`${lobbyAddress}/?create&lobby-start`);
+      await page.getByRole("textbox", { name: "Name" }).fill("Host");
+      await page.getByRole("button", { name: "Create", exact: true }).click();
+      await page.getByRole("button", { name: "Add Bot" }).waitFor();
+      [roomCode] = Object.keys(socketState.roomData);
+      assert.ok(roomCode);
+
+      const connected = new Promise<void>((resolve) =>
+        guest.once("connect", resolve),
+      );
+      guest.connect();
+      await connected;
+      assert.equal(
+        await guest.timeout(2000).emitWithAck("joinRoom", {
+          code: roomCode,
+          userID: "guest",
+          playerMetadata: {
+            username: "Guest",
+            avatarPath: "/avatars/rabbit.svg",
+            color: "oklch(64.45% 0.183 344.51)",
+            cardBackVariant: "Standard",
+            deckHueRotation: 0,
+          },
+        }),
+        undefined,
+      );
+
+      assert.equal(
+        await guest.timeout(2000).emitWithAck("broadcastRoomActionCountdown", {
+          code: roomCode,
+          type: "startRound",
+        }),
+        false,
+      );
+
+      const guestCountdown = new Promise<string>((resolve) =>
+        guest.once("startRoundCountdown", resolve),
+      );
+      const gameStarted = new Promise<void>((resolve) =>
+        guest.once("navigateToPlayScreen", () => resolve()),
+      );
+      const firstDeal = new Promise<void>((resolve) =>
+        guest.once("initialCardDrawnForSqueakStack", () => resolve()),
+      );
+      await page.getByRole("button", { name: "Start game", exact: true }).click();
+      await page.getByText("Game starting in").waitFor();
+      assert.equal(await guestCountdown, "host");
+
+      assert.ok(server.io);
+      const host = [...server.io.sockets.sockets.values()].find(
+        (socket: PlayerSocket) => socket.data.playerID === "host",
+      );
+      assert.ok(host);
+      const disconnected = once(host, "disconnect");
+      await page.context().setOffline(true);
+      host.conn.close();
+      await disconnected;
+      await gameStarted;
+      await page.context().setOffline(false);
+
+      await page.waitForFunction(
+        (route) => document.documentElement.dataset.fixtureRoute === route,
+        `/game/${roomCode}`,
+      );
+      await firstDeal;
+      assert.equal(socketState.gameData[roomCode]?.currentRound, 1);
+      assert.equal(socketState.roomData[roomCode]?.roomConfig.gameStarted, true);
+    } finally {
+      guest.disconnect();
+      await page.close();
+      await close(roomCode);
+    }
+  },
+);
+
+void test(
+  "guests join the lobby, enter the game, and advance through repeated round starts",
+  { timeout: 65_000 },
+  async () => {
+    const { server, address: lobbyAddress, close } = await openLobbyServer();
+    const players = await Promise.all(
+      [
+        { id: "host", name: "Host", viewport: { width: 1600, height: 900 } },
+        { id: "guest", name: "Guest", viewport: { width: 390, height: 844 } },
+        {
+          id: "reconnecting-guest",
+          name: "Taylor",
+          viewport: { width: 390, height: 844 },
+        },
+      ].map(async (player) => ({
+        ...player,
+        page: await browser.newPage({ viewport: player.viewport }),
+      })),
+    );
+    const [host, guest, reconnectingGuest] = players;
+    assert.ok(host && guest && reconnectingGuest);
+    const errors: Error[] = [];
+    for (const { page } of players) {
+      page.on("pageerror", (error) => errors.push(error));
+    }
+    let roomCode: string | undefined;
+    try {
+      await host.page.goto(`${lobbyAddress}/create?multiplayer`);
+      await host.page.getByRole("textbox", { name: "Name" }).fill(host.name);
+      await host.page.getByRole("button", { name: "Create", exact: true }).click();
+      await host.page.getByRole("button", { name: "Add Bot" }).waitFor();
+      [roomCode] = Object.keys(socketState.roomData);
+      assert.ok(roomCode);
+      const code = roomCode;
+
+      for (const { id, name, page } of [guest, reconnectingGuest]) {
+        await page.goto(`${lobbyAddress}/join/${code}?multiplayer&player=${id}`);
+        await page.getByRole("textbox", { name: "Name" }).fill(name);
+        await page.getByRole("button", { name: "Join room", exact: true }).click();
+        await page.getByRole("button", { name: "Copy invite link" }).waitFor();
+      }
+      assert.deepEqual(
+        storedRooms.get(code)?.playerIDsInRoom,
+        players.map(({ id }) => id),
+      );
+      const roomIO = server.io;
+      assert.ok(roomIO);
+
+      await host.page.getByRole("button", { name: "Start game", exact: true }).click();
+      await guest.page.getByText("Game starting in").waitFor({ timeout: 5000 });
+      const guestSocket = [...roomIO.sockets.sockets.values()].find(
+        (socket: PlayerSocket) => socket.data.playerID === reconnectingGuest.id,
+      );
+      assert.ok(guestSocket);
+      const disconnected = once(guestSocket, "disconnect");
+      await reconnectingGuest.page.context().setOffline(true);
+      guestSocket.conn.close();
+      await disconnected;
+
+      const gamePath = `/game/${code}`;
+      await Promise.all(
+        [host, guest].map(({ page }) =>
+          page.waitForURL((url) => url.pathname === gamePath, { timeout: 8000 }),
+        ),
+      );
+      await reconnectingGuest.page.context().setOffline(false);
+      await reconnectingGuest.page.waitForURL(
+        (url) => url.pathname === gamePath,
+        { timeout: 8000 },
+      );
+
+      async function expectReadyRound(round: number) {
+        await Promise.all(
+          players.map(({ id, page }) =>
+            page
+              .locator(`#playContainer #${id}squeakHand3 img`)
+              .waitFor({ timeout: 8000 }),
+          ),
+        );
+        const game = socketState.gameData[code];
+        assert.ok(game);
+        assert.equal(game.currentRound, round);
+        assert.equal(socketState.miscRoomData[code]?.roundStarted, true);
+        await Promise.all(
+          players.map(async ({ id, page }) => {
+            await expectOpeningPiles(page, game, id);
+            await page
+              .getByRole("dialog")
+              .waitFor({ state: "hidden", timeout: 8500 });
+          }),
+        );
+      }
+
+      await expectReadyRound(1);
+      for (const round of [2, 3]) {
+        // Finish the round through the same scoring path as an end-round vote.
+        const scores = generateAndEmitScoreboard({
+          io: roomIO,
+          ...socketState,
+          playerWhoSqueakedID: "",
+          roomCode: code,
+        });
+        assert.ok(scores);
+        assert.equal(scores.gameWinnerID, null);
+        await Promise.all(
+          players.map(({ page }) =>
+            page
+              .getByRole("dialog", { name: "Round over!" })
+              .waitFor({ timeout: 5000 }),
+          ),
+        );
+        await host.page.getByRole("button", { name: "Start next round" }).click({
+          timeout: 12_000,
+        });
+        await Promise.all(
+          players.map(({ page }) =>
+            page
+              .getByRole("dialog", { name: `Shuffling deck for round ${round}` })
+              .waitFor({ timeout: 6000 }),
+          ),
+        );
+        await expectReadyRound(round);
+      }
+    } finally {
+      await Promise.all(players.map(({ page }) => page.close()));
+      await close(roomCode);
+      assert.deepEqual(errors, []);
+    }
+  },
+);
 
 void test(
   "starting a game delivers the actual timed opening deal to the browser",
