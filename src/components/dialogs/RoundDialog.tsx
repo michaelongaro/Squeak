@@ -33,11 +33,7 @@ function RoundDialog({
           {showShufflingCountdown ? (
             <ShufflingCountdownDialog key="shuffle" />
           ) : showScoreboard ? (
-            <Scoreboard
-              key="scoreboard"
-              onStartNextRound={onStartNextRound}
-              clearingRoundCards={roundCardPhase === "clearing"}
-            />
+            <Scoreboard key="scoreboard" onStartNextRound={onStartNextRound} />
           ) : dealingRoundCards ? (
             <div className="sr-only" key="dealing">
               <DialogTitle>Starting round {currentRound}</DialogTitle>

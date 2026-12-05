@@ -13,7 +13,6 @@ import {
 } from "../../../context/RoomContext";
 import PlayerIcon from "../../playerIcons/PlayerIcon";
 import PlayerName from "../../playerIcons/PlayerName";
-import playClasses from "~/components/Play/Play.module.css";
 import { roundCardTransitionMs } from "~/hooks/useStartAnotherRoundHandler";
 import { FaTrophy } from "react-icons/fa6";
 import { BiArrowBack } from "react-icons/bi";
@@ -21,6 +20,7 @@ import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
 import { useUserIDContext } from "../../../context/UserIDContext";
 import { Button } from "~/components/ui/button";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
+import styles from "./Scoreboard.module.css";
 
 interface IRanking {
   [key: number]: string;
@@ -51,6 +51,25 @@ function squeakModifierLabel(modifier: number) {
   return modifier < 0 ? "Squeak penalty" : "Squeak bonus";
 }
 
+function updatePlayerScoresFade(list: HTMLDivElement) {
+  const { scrollTop, scrollHeight, clientHeight } = list;
+  const maxScroll = scrollHeight - clientHeight;
+  // Scroll positions can be fractional even though the heights are rounded.
+  const offset = Math.round(scrollTop);
+  list.toggleAttribute("data-scroll-up", maxScroll > 0 && offset > 0);
+  list.toggleAttribute("data-scroll-down", maxScroll > 0 && offset < maxScroll);
+}
+
+function observePlayerScores(list: HTMLDivElement | null) {
+  const content = list?.firstElementChild;
+  if (!list || !content) return;
+
+  const observer = new ResizeObserver(() => updatePlayerScoresFade(list));
+  observer.observe(list);
+  observer.observe(content);
+  return () => observer.disconnect();
+}
+
 interface IPlayerColorVariants {
   [userID: string]: {
     baseColor: string;
@@ -62,13 +81,7 @@ interface IPlayerColorVariants {
 
 // FYI: Highly dislike how this component is structured. It's a mess.
 
-function Scoreboard({
-  onStartNextRound,
-  clearingRoundCards,
-}: {
-  onStartNextRound: () => number;
-  clearingRoundCards: boolean;
-}) {
+function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   const userID = useUserIDContext();
   const getRoomState = useGetRoomState();
   const reducedMotion = useReducedMotion();
@@ -381,7 +394,6 @@ function Scoreboard({
   // The SVG opens downward and canvas-confetti measures angles counterclockwise.
   const leftCannonTransform = `rotate(${270 - cannonAngles.left}deg) scale(${cannonScale})`;
   const rightCannonTransform = `rotate(${270 - cannonAngles.right}deg) scale(${cannonScale})`;
-  const roundCardPhase = clearingRoundCards ? "clearing" : undefined;
   const initialSlidesFinished =
     reducedMotion ||
     rankedPlayers.every(
@@ -441,10 +453,7 @@ function Scoreboard({
         exit={{ opacity: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.25 }}
       >
-        <div
-          data-round-card-phase={roundCardPhase}
-          className={`${playClasses.roundCards} max-h-[95dvh] w-[95dvw] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md`}
-        >
+        <div className="max-h-[95dvh] w-[95dvw] max-w-xl overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md">
           {dialogHeading}
 
           {scoreboardMetadata?.playerRoundDetails && currentPlayerStats && (
@@ -474,64 +483,70 @@ function Scoreboard({
                 </div>
 
                 <motion.div
+                  ref={observePlayerScores}
                   layoutScroll
+                  onScroll={(event) =>
+                    updatePlayerScoresFade(event.currentTarget)
+                  }
                   role="group"
                   aria-label="Player scores"
-                  className="baseVertFlex max-h-[min(11rem,24dvh)] w-full !justify-start gap-2 overflow-y-auto"
+                  className={`${styles.playerScores} max-h-[min(11rem,24dvh)] w-full overflow-y-auto`}
                 >
-                  {rankedPlayers.map((player) => (
-                    <motion.button
-                      type="button"
-                      aria-pressed={selectedPlayerID === player.playerID}
-                      key={player.playerID}
-                      onClick={() => selectPlayer(player.playerID)}
-                      layout="position"
-                      transition={{ layout: rankTransition }}
-                      style={{
-                        gridTemplateColumns: "50px auto 50px",
-                        backgroundColor:
-                          playerColorVariants[player.playerID]?.baseColor,
-                        color: playerColorVariants[player.playerID]?.textColor,
-                        boxShadow:
-                          selectedPlayerID === player.playerID
-                            ? // white box shadow
-                              "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
-                            : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
-                        zIndex: player.oldRanking !== player.newRanking ? 1 : 0,
-                      }}
-                      className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md"
-                    >
-                      <div className="baseFlex h-8 w-[50px]">
-                        <div className="baseFlex h-8 w-[25px] !justify-start">
-                          {ranking[
-                            showNewRankings
-                              ? player.newRanking
-                              : player.oldRanking
-                          ] ?? "-"}
+                  <div className="baseVertFlex w-full gap-2">
+                    {rankedPlayers.map((player) => (
+                      <motion.button
+                        type="button"
+                        aria-pressed={selectedPlayerID === player.playerID}
+                        key={player.playerID}
+                        onClick={() => selectPlayer(player.playerID)}
+                        layout="position"
+                        transition={{ layout: rankTransition }}
+                        style={{
+                          gridTemplateColumns: "50px auto 50px",
+                          backgroundColor:
+                            playerColorVariants[player.playerID]?.baseColor,
+                          color: playerColorVariants[player.playerID]?.textColor,
+                          boxShadow:
+                            selectedPlayerID === player.playerID
+                              ? // white box shadow
+                                "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
+                              : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
+                          zIndex: player.oldRanking !== player.newRanking ? 1 : 0,
+                        }}
+                        className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md"
+                      >
+                        <div className="baseFlex h-8 w-[50px]">
+                          <div className="baseFlex h-8 w-[25px] !justify-start">
+                            {ranking[
+                              showNewRankings
+                                ? player.newRanking
+                                : player.oldRanking
+                            ] ?? "-"}
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
-                        <span>
-                          <PlayerName player={playerMetadata[player.playerID]} />
-                        </span>
-                      </div>
-
-                      <div className="baseFlex h-8 w-[50px]">
-                        <div className="baseFlex h-8 w-[25px] !justify-end">
-                          <AnimatedNumbers
-                            value={
-                              animateTotalValue
-                                ? player.newScore
-                                : player.oldScore
-                            }
-                            padding={10}
-                            fontSize={16}
-                          />
+                        <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
+                          <span>
+                            <PlayerName player={playerMetadata[player.playerID]} />
+                          </span>
                         </div>
-                      </div>
-                    </motion.button>
-                  ))}
+
+                        <div className="baseFlex h-8 w-[50px]">
+                          <div className="baseFlex h-8 w-[25px] !justify-end">
+                            <AnimatedNumbers
+                              value={
+                                animateTotalValue
+                                  ? player.newScore
+                                  : player.oldScore
+                              }
+                              padding={10}
+                              fontSize={16}
+                            />
+                          </div>
+                        </div>
+                      </motion.button>
+                    ))}
+                  </div>
                 </motion.div>
               </div>
 
@@ -543,7 +558,6 @@ function Scoreboard({
                   }
                   className="baseVertFlex w-full"
                 >
-                  {/* avatar + username */}
                   <div
                     style={{
                       backgroundColor:
@@ -559,7 +573,7 @@ function Scoreboard({
                           ]!.playerID
                         ]?.textColor ?? "black",
                     }}
-                    className="baseVertFlex h-18 w-full gap-2 rounded-t-md py-1 text-sm font-semibold"
+                    className="w-full rounded-t-md px-2 py-1.5 text-center text-sm font-semibold"
                   >
                     Score breakdown
                   </div>
@@ -1101,8 +1115,7 @@ function Scoreboard({
       transition={{ duration: reducedMotion ? 0 : 0.25 }}
     >
       <div
-        data-round-card-phase={roundCardPhase}
-        className={`${playClasses.roundCards} max-h-[95dvh] w-[95dvw] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
+        className={`max-h-[95dvh] w-[95dvw] overflow-y-auto rounded-lg border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen shadow-md ${desktopWidth}`}
       >
         {dialogHeading}
 

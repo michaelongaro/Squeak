@@ -84,6 +84,13 @@ function App({ Component, pageProps }: ComponentWithPageLayout) {
   return (
     <ClerkProvider
       publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+      localization={{
+        formFieldLabel__username: "Name",
+        formFieldLabel__emailAddress_username: "Email address or name",
+        formFieldInputPlaceholder__username: "Enter your name",
+        formFieldInputPlaceholder__emailAddress_username:
+          "Enter your email address or name",
+      }}
       appearance={{
         options: { showOptionalFields: true },
         variables: {

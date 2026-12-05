@@ -306,16 +306,20 @@ function JoinRoom() {
             className="baseVertFlex my-auto gap-4 rounded-md border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 px-6 py-4 text-lightGreen sm:px-12 sm:py-8"
           >
             <div className="baseVertFlex gap-4">
-              <p className="text-nowrap font-semibold">
-                Enter a username to join the room
+              <p className="font-semibold text-nowrap">
+                Enter a name to join the room
               </p>
 
               <div className="baseFlex gap-2">
-                <Label className="text-lightGreen">Username</Label>
+                <Label htmlFor="invite-player-name" className="text-lightGreen">
+                  Name
+                </Label>
                 <div className="relative">
                   <Input
+                    id="invite-player-name"
                     type="text"
-                    placeholder="username"
+                    autoComplete="off"
+                    placeholder="Your name here..."
                     maxLength={16}
                     onFocus={() => setFocusedInInput(true)}
                     onBlur={() => setFocusedInInput(false)}
@@ -362,7 +366,7 @@ function JoinRoom() {
                     style={{
                       opacity: focusedInInput || username.length === 0 ? 1 : 0,
                     }}
-                    className="absolute right-1 top-0 text-xl text-red-600 transition-opacity"
+                    className="absolute top-0 right-1 text-xl text-red-600 transition-opacity"
                   >
                     *
                   </div>
@@ -375,9 +379,9 @@ function JoinRoom() {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15 }}
-                        className="baseVertFlex absolute right-[-33px] top-11 z-[200] whitespace-nowrap rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm text-[hsl(0,84%,40%)] shadow-md tablet:right-[-235px] tablet:top-0"
+                        className="baseVertFlex absolute top-11 right-[-33px] z-[200] rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm whitespace-nowrap text-[hsl(0,84%,40%)] shadow-md tablet:top-0 tablet:right-[-235px]"
                       >
-                        <div>Username not allowed,</div>
+                        <div>Name not allowed,</div>
                         <div className="text-center">
                           please choose another one
                         </div>
@@ -495,7 +499,7 @@ function JoinRoom() {
               transition={{ duration: 0.5 }}
               className="baseVertFlex relative gap-8"
             >
-              <div className="baseFlex sticky left-0 top-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
+              <div className="baseFlex sticky top-0 left-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
                 <Button
                   variant={"secondary"}
                   disabled={showExitRoomSpinner}
@@ -586,11 +590,11 @@ function JoinRoom() {
 
               <div className="baseVertFlex gap-8 text-lightGreen">
                 <fieldset className="baseVertFlex gap-4 rounded-md border-2 border-white p-4">
-                  <legend className="baseFlex gap-2 pl-4 pr-4 text-left text-lg">
+                  <legend className="baseFlex gap-2 pr-4 pl-4 text-left text-lg">
                     <IoSettingsSharp size={"1.25rem"} />
                     Room settings
                   </legend>
-                  <div className="grid grid-cols-2 grid-rows-4 items-center gap-x-12 gap-y-2 text-nowrap p-2 xs:gap-x-24">
+                  <div className="grid grid-cols-2 grid-rows-4 items-center gap-x-12 gap-y-2 p-2 text-nowrap xs:gap-x-24">
                     <div>Points to win:</div>
                     {roomConfig?.pointsToWin}
 

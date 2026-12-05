@@ -1443,6 +1443,51 @@ void test(
   },
 );
 
+void test("opponent card flights stay behind the mobile settings backdrop", async () => {
+  const table = await openTable(
+    3,
+    { width: 390, height: 760 },
+    { inGameControls: true },
+  );
+  try {
+    const { page, roomCode } = table;
+    gameData[roomCode]!.players.guest1!.hand = [openingAce];
+    sendSnapshot(roomCode);
+    await table.mount();
+    await page.addStyleTag({
+      content: "[data-remote-board-play] { animation-play-state: paused; }",
+    });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Settings" });
+    await drawer.waitFor();
+
+    assert.equal(
+      handToBoard({
+        io,
+        gameData,
+        miscRoomData: {},
+        roomCode,
+        playerID: "guest1",
+        card: openingAce,
+        boardEndLocation: { row: 0, col: 0 },
+      }),
+      true,
+    );
+
+    const flightLayer = page.locator("[data-remote-board-play]").locator("..");
+    const backdrop = drawer.locator(
+      "xpath=../preceding-sibling::div[@role='presentation'][1]",
+    );
+    const [flightZ, backdropZ] = await Promise.all([
+      flightLayer.evaluate((layer) => Number(getComputedStyle(layer).zIndex)),
+      backdrop.evaluate((layer) => Number(getComputedStyle(layer).zIndex)),
+    ]);
+    assert.ok(flightZ < backdropZ);
+  } finally {
+    await table.close();
+  }
+});
+
 void test(
   "board piles keep their face until local, visible, and offscreen cards land",
   { timeout: 15_000 },
@@ -1880,7 +1925,7 @@ void test(
 );
 
 void test(
-  "starting the next round clears every old card before revealing the new decks",
+  "starting the next round clears gameplay cards while scoreboard cards stay visible",
   { timeout: 25_000 },
   async () => {
     const table = await openTable(3, { width: 1600, height: 900 });
@@ -1933,10 +1978,16 @@ void test(
         page.waitForFunction(
           () => {
             const piles = document.querySelectorAll(
-              "#playContainer [data-round-card]:has(img), #playContainer [data-round-deck], #scoreboardAnimatedCardContainerhost",
+              "#playContainer [data-round-card]:has(img), #playContainer [data-round-deck]",
+            );
+            const scoreboardCards = document.getElementById(
+              "scoreboardAnimatedCardContainerhost",
             );
             return (
-              piles.length === 10 &&
+              scoreboardCards !== null &&
+              getComputedStyle(scoreboardCards).opacity === "1" &&
+              getComputedStyle(scoreboardCards).scale === "none" &&
+              piles.length === 9 &&
               [...piles].every((pile) => {
                 const { opacity, scale } = getComputedStyle(pile);
                 return (
@@ -2312,6 +2363,70 @@ void test(
     }
   },
 );
+
+void test("the mobile scoreboard uses a compact heading and fades only scrollable edges", async () => {
+  const table = await openTable(4, { width: 390, height: 760 });
+  try {
+    const { page, roomCode } = table;
+    const { players } = sendSnapshot(roomCode);
+    tableClients.get(roomCode)!.emit("fixtureScoreboard", {
+      gameWinnerID: null,
+      roundWinnerID: "host",
+      playerRoundDetails: Object.fromEntries(
+        Object.keys(players).map((playerID, index) => [
+          playerID,
+          {
+            playerID,
+            cardsPlayed: [],
+            oldScore: 0,
+            newScore: 0,
+            squeakModifier: 0,
+            oldRanking: index + 1,
+            newRanking: index + 1,
+          },
+        ]),
+      ),
+    } satisfies IScoreboardMetadata);
+
+    const header = page.getByText("Score breakdown", { exact: true });
+    await header.waitFor();
+    assert.ok((await header.boundingBox())!.height <= 36);
+
+    const scores = await page
+      .getByRole("group", { name: "Player scores" })
+      .elementHandle();
+    const waitForFades = (top: boolean, bottom: boolean) =>
+      page.waitForFunction(
+        ({ scores, top, bottom }) => {
+          const style = getComputedStyle(scores);
+          return (
+            style.getPropertyValue("--player-scores-top-mask").trim() ===
+              (top ? "transparent" : "") &&
+            style.getPropertyValue("--player-scores-bottom-mask").trim() ===
+              (bottom ? "transparent" : "") &&
+            (style.maskImage !== "none") === (top || bottom)
+          );
+        },
+        { scores, top, bottom },
+      );
+
+    await waitForFades(false, false);
+    await page.setViewportSize({ width: 390, height: 568 });
+    await waitForFades(false, true);
+    await scores.evaluate((list) => {
+      list.scrollTop = (list.scrollHeight - list.clientHeight) / 2;
+    });
+    await waitForFades(true, true);
+    await scores.evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+    });
+    await waitForFades(true, false);
+    await page.setViewportSize({ width: 390, height: 760 });
+    await waitForFades(false, false);
+  } finally {
+    await table.close();
+  }
+});
 
 void test("scoreboard panes align on mobile and card counts fit in the horizontal layout", async () => {
   const table = await openTable(5, { width: 390, height: 760 });

@@ -1,0 +1,18 @@
+.playerScores[data-scroll-up],
+.playerScores[data-scroll-down] {
+  mask-image: linear-gradient(
+    to bottom,
+    var(--player-scores-top-mask, black),
+    black 0.75rem,
+    black calc(100% - 0.75rem),
+    var(--player-scores-bottom-mask, black)
+  );
+}
+
+.playerScores[data-scroll-up] {
+  --player-scores-top-mask: transparent;
+}
+
+.playerScores[data-scroll-down] {
+  --player-scores-bottom-mask: transparent;
+}

@@ -284,7 +284,7 @@ function Controls({
         }}
         className={`${
           asPath.includes("/game") ? "baseFlex" : "baseVertFlex"
-        } fixed right-1 top-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:right-4 lg:top-4`}
+        } fixed top-1 right-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:top-4 lg:right-4`}
       >
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
@@ -318,7 +318,9 @@ function Controls({
                       </Button>
                     }
                   />
-                  <UserSettingsAndStatsDialog setShowDialog={setShowSettingsDialog} />
+                  <UserSettingsAndStatsDialog
+                    setShowDialog={setShowSettingsDialog}
+                  />
                 </Dialog>
               ) : (
                 <TooltipProvider>
@@ -396,12 +398,12 @@ function Controls({
               </AlertDialogContent>
             </AlertDialog>
 
-            <div className="absolute right-0 top-[60px]">
+            <div className="absolute top-[60px] right-0">
               <Button
                 variant={"secondary"}
                 disabled={!connectedToRoom}
                 onClick={() => setShowVotingDialog(true)}
-                className="absolute right-0 top-0 size-11"
+                className="absolute top-0 right-0 size-11"
               >
                 <MdHowToVote size={"1.5rem"} />
               </Button>
@@ -412,7 +414,7 @@ function Controls({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.15 }}
-                  className="cooldownVoteTimer absolute right-0 top-0"
+                  className="cooldownVoteTimer absolute top-0 right-0"
                 ></motion.div>
               )}
 
@@ -451,7 +453,7 @@ function Controls({
                         disabled={!user}
                         includeMouseEvents
                         aria-label="Friends list"
-                        className="absolute right-0 top-0 size-11"
+                        className="absolute top-0 right-0 size-11"
                         onClick={() => setShowFriendsList(!showFriendsList)}
                       >
                         <FaUserFriends size={"1.5rem"} />
@@ -477,7 +479,7 @@ function Controls({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.5 }}
                   transition={{ duration: 0.25 }}
-                  className="baseFlex absolute right-[-5px] top-[-5px] size-4"
+                  className="baseFlex absolute top-[-5px] right-[-5px] size-4"
                 >
                   <div
                     style={{
@@ -508,7 +510,7 @@ function Controls({
             >
               <TooltipTrigger
                 aria-label="Rules"
-                className="!absolute bottom-3 right-3 z-[500] text-lightGreen"
+                className="!absolute right-3 bottom-3 z-[500] text-lightGreen"
                 render={
                   <DialogTrigger
                     render={
@@ -614,7 +616,7 @@ function VotingDialog({
         width: forMobile ? "100%" : "10rem",
       }}
       transition={{ duration: forMobile ? 0 : 0.15 }}
-      className={`z-200 ${forSheet ? "" : "shadow-xl"} ${!forMobile ? "absolute right-0 top-0" : ""}`}
+      className={`z-200 ${forSheet ? "" : "shadow-xl"} ${!forMobile ? "absolute top-0 right-0" : ""}`}
     >
       {/* voting modal */}
       <div
@@ -657,7 +659,7 @@ function VotingDialog({
               animate={{ opacity: 1 }}
               transition={{ duration: 0.3 }}
               className={`baseFlex w-full gap-4 ${
-                showVotingOptionButtons ? "px-4 pb-2 pt-4" : "p-4"
+                showVotingOptionButtons ? "px-4 pt-4 pb-2" : "p-4"
               }`}
             >
               {Object.keys(playerMetadata).map((playerID, idx) => {
@@ -730,7 +732,7 @@ function VotingDialog({
                           voteDirection: "for",
                         });
                       }}
-                      className="absolute left-0 top-0 h-12 w-full gap-[0.8rem] text-sm"
+                      className="absolute top-0 left-0 h-12 w-full gap-[0.8rem] text-sm"
                     >
                       Rotate decks
                       <FaArrowsRotate className="size-4" />
@@ -743,7 +745,7 @@ function VotingDialog({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.15 }}
-                        className="sheetCooldownVoteTimer absolute right-0 top-0"
+                        className="sheetCooldownVoteTimer absolute top-0 right-0"
                       ></motion.div>
                     )}
                   </div>
@@ -764,7 +766,7 @@ function VotingDialog({
                           voteDirection: "for",
                         });
                       }}
-                      className="absolute left-0 top-0 h-12 w-full gap-[0.8rem] whitespace-nowrap text-sm"
+                      className="absolute top-0 left-0 h-12 w-full gap-[0.8rem] text-sm whitespace-nowrap"
                     >
                       End the round
                       <FaForwardStep className="size-4" />
@@ -777,7 +779,7 @@ function VotingDialog({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.15 }}
-                        className="sheetCooldownVoteTimer absolute right-0 top-0"
+                        className="sheetCooldownVoteTimer absolute top-0 right-0"
                       ></motion.div>
                     )}
                   </div>
@@ -859,7 +861,7 @@ function VotingDialogToast({
             opacity: { duration: 0.15 },
             translateY: { duration: 0.35 },
           }}
-          className={`baseFlex pointer-events-auto h-full w-full max-w-96 rounded-lg bg-white shadow-lg ring-1 ring-black ring-opacity-5`}
+          className={`baseFlex ring-opacity-5 pointer-events-auto h-full w-full max-w-96 rounded-lg bg-white shadow-lg ring-1 ring-black`}
         >
           <VotingDialog
             showVotingOptionButtons={showVotingOptionButtons}
@@ -1214,11 +1216,11 @@ function SheetSettings({
 
   return (
     <>
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
+      <div className="absolute top-0 left-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
-          className="baseFlex !absolute left-2 top-0 gap-2 !p-0 text-darkGreen"
+          className="baseFlex !absolute top-0 left-2 gap-2 !p-0 text-darkGreen"
         >
           <IoIosArrowForward size={"1rem"} className="rotate-180" />
           Back
@@ -1226,17 +1228,18 @@ function SheetSettings({
       </div>
 
       <div className="baseVertFlex w-full">
-        <div className="baseFlex mb-4 mt-16 w-full gap-2">
+        <div className="baseFlex mt-16 mb-4 w-full gap-2">
           <div className="baseFlex w-full !justify-between gap-2 px-4">
             <Label htmlFor="drawerUsername" className="font-semibold">
-              Username
+              Name
             </Label>
             <div className="relative">
               <Input
                 id="drawerUsername"
                 disabled={saveButtonText !== "Save"}
                 type="text"
-                placeholder="username"
+                autoComplete="off"
+                placeholder="Your name here..."
                 className="!ring-offset-white focus-visible:ring-2"
                 maxLength={16}
                 onFocus={() => setFocusedInInput(true)}
@@ -1265,7 +1268,7 @@ function SheetSettings({
                       ? 1
                       : 0,
                 }}
-                className="absolute right-1 top-0 text-xl text-red-600 transition-opacity"
+                className="absolute top-0 right-1 text-xl text-red-600 transition-opacity"
               >
                 *
               </div>
@@ -1278,9 +1281,9 @@ function SheetSettings({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
-                    className="baseVertFlex absolute -right-2 top-12 z-[501] whitespace-nowrap rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm text-[hsl(0,84%,40%)] shadow-md tablet:right-[-255px] tablet:top-0"
+                    className="baseVertFlex absolute top-12 -right-2 z-[501] rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm whitespace-nowrap text-[hsl(0,84%,40%)] shadow-md tablet:top-0 tablet:right-[-255px]"
                   >
-                    <div>Username not allowed,</div>
+                    <div>Name not allowed,</div>
                     <div className="text-center">please choose another one</div>
                   </motion.div>
                 )}
@@ -1580,11 +1583,11 @@ function SheetStatistics({ setRenderedView }: ISheetStatistics) {
 
   return (
     <>
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
+      <div className="absolute top-0 left-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
-          className="baseFlex !absolute left-2 top-0 gap-2 !p-0 text-darkGreen"
+          className="baseFlex !absolute top-0 left-2 gap-2 !p-0 text-darkGreen"
         >
           <IoIosArrowForward size={"1rem"} className="rotate-180" />
           Back
@@ -1663,7 +1666,7 @@ function WhilePlayingSheet({
 
   return (
     <div className="baseVertFlex w-full">
-      <div className="baseFlex absolute left-[9px] top-1.5 z-[500] gap-2 text-xs text-darkGreen">
+      <div className="baseFlex absolute top-1.5 left-[9px] z-[500] gap-2 text-xs text-darkGreen">
         {playerPing === null && <TbAntennaBarsOff className="size-5" />}
 
         {playerPing !== null && playerPing < 50 && (
@@ -1746,7 +1749,7 @@ function WhilePlayingSheet({
                   {gameData.playerIDsThatLeftMidgame.includes(playerID) && (
                     <DisconnectIcon
                       darkGreenStroke
-                      className="absolute left-1/2 top-[27%] size-8 -translate-x-1/2 -translate-y-1/2"
+                      className="absolute top-[27%] left-1/2 size-8 -translate-x-1/2 -translate-y-1/2"
                     />
                   )}
                 </div>

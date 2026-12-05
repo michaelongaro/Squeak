@@ -359,7 +359,7 @@ function BoardPlayLayer({
     <div
       ref={layerRef}
       data-round-card-phase={clearingRoundCards ? "clearing" : undefined}
-      className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[300] overflow-hidden`}
+      className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[175] overflow-hidden tablet:z-[300]`}
     >
       {plays.map(
         ({

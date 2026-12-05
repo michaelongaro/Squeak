@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { useUserIDContext } from "../../../context/UserIDContext";
-import {
-  type IRoomPlayersMetadata,
-  type IRoomPlayer,
-} from "~/types/socket";
+import { type IRoomPlayersMetadata, type IRoomPlayer } from "~/types/socket";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -89,13 +86,14 @@ function Settings({
     >
       <div className="baseVertFlex gap-8">
         <div className="baseFlex gap-2">
-          <Label htmlFor="username">Username</Label>
+          <Label htmlFor="username">Name</Label>
           <div className="relative">
             <Input
               id="username"
               disabled={saveButtonText !== "Save"}
               type="text"
-              placeholder="username"
+              autoComplete="off"
+              placeholder="Your name here..."
               maxLength={16}
               onFocus={() => setFocusedInInput(true)}
               onBlur={() => setFocusedInInput(false)}
@@ -121,7 +119,7 @@ function Settings({
                     ? 1
                     : 0,
               }}
-              className="absolute right-1 top-0 text-xl text-red-600 transition-opacity"
+              className="absolute top-0 right-1 text-xl text-red-600 transition-opacity"
             >
               *
             </div>
@@ -134,9 +132,9 @@ function Settings({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
-                  className="baseVertFlex absolute -right-2 top-11 z-[200] whitespace-nowrap rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm text-[hsl(0,84%,40%)] shadow-md"
+                  className="baseVertFlex absolute top-11 -right-2 z-[200] rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm whitespace-nowrap text-[hsl(0,84%,40%)] shadow-md"
                 >
-                  <div>Username not allowed,</div>
+                  <div>Name not allowed,</div>
                   <div className="text-center">please choose another one</div>
                 </motion.div>
               )}
@@ -238,7 +236,7 @@ function Settings({
             <Button
               variant={"destructive"}
               disabled={saveButtonText !== "Save"}
-              className={`baseFlex !absolute right-[-19px] top-[-19px] min-w-[36px] !px-2 transition-all ${hoveringOnDeleteButton ? "gap-2" : "gap-0"} `}
+              className={`baseFlex !absolute top-[-19px] right-[-19px] min-w-[36px] !px-2 transition-all ${hoveringOnDeleteButton ? "gap-2" : "gap-0"} `}
               onMouseEnter={() => setHoveringOnDeleteButton(true)}
               onMouseLeave={() => setHoveringOnDeleteButton(false)}
               onClick={() => setShowDeleteUserDialog(true)}

@@ -448,11 +448,15 @@ function CreateRoom() {
         {!connectedToRoom && (
           <div className="baseVertFlex gap-4 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-4">
             <div className="baseFlex gap-2">
-              <Label className="text-lightGreen">Username</Label>
+              <Label htmlFor="create-player-name" className="text-lightGreen">
+                Name
+              </Label>
               <div className="relative">
                 <Input
+                  id="create-player-name"
                   type="text"
-                  placeholder="username"
+                  autoComplete="off"
+                  placeholder="Your name here..."
                   maxLength={16}
                   onFocus={() => setFocusedInInput(true)}
                   onBlur={() => setFocusedInInput(false)}
@@ -500,7 +504,7 @@ function CreateRoom() {
                       transition={{ duration: 0.15 }}
                       className="baseVertFlex absolute top-11 -right-2 z-[200] rounded-md border-2 border-[hsl(0,84%,60%)] bg-gradient-to-br from-red-50 to-red-100 px-4 py-2 text-sm whitespace-nowrap text-[hsl(0,84%,40%)] shadow-md tablet:top-0 tablet:right-[-255px]"
                     >
-                      <div>Username not allowed,</div>
+                      <div>Name not allowed,</div>
                       <div className="text-center">
                         please choose another one
                       </div>
