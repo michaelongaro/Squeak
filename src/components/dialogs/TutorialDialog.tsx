@@ -205,9 +205,8 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
               player placed onto a board pile is worth one point.
             </li>
             <li>
-              The player who Squeaked receives an additional ten points, while
-              every other player loses a point for every card left in their
-              Squeak pile.
+              The player who Squeaked receives an additional ten points, other
+              players lose a point for every card left in their Squeak deck.
             </li>
             <li>
               When a player reaches the room&apos;s predetermined point

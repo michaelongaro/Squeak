@@ -13,11 +13,11 @@ import {
 import { IoSettingsSharp } from "react-icons/io5";
 import { FaRobot } from "react-icons/fa6";
 import PlayerName from "~/components/playerIcons/PlayerName";
+import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
 import { FaUsers } from "react-icons/fa";
-import { Dialog, DialogTrigger } from "~/components/ui/dialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import Radio from "~/components/ui/Radio";
-import { MdCopyAll, MdQuestionMark } from "react-icons/md";
+import { MdCopyAll } from "react-icons/md";
 import { IoHome } from "react-icons/io5";
 import { BiArrowBack } from "react-icons/bi";
 import AnimatedNumbers from "~/components/ui/AnimatedNumbers";
@@ -29,16 +29,12 @@ import {
   englishRecommendedTransformers,
 } from "obscenity";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
-import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
-import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
-import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
 import { Label } from "~/components/ui/label";
 import { Button } from "~/components/ui/button";
 import { useRouter } from "next/router";
 import { avatarPaths } from "~/utils/avatarPaths";
 import { oklchToDeckHueRotations } from "~/utils/oklchToDeckHueRotations";
 import { cardBackVariants } from "~/utils/playerMetadataDefaults";
-import TutorialDialog from "~/components/dialogs/TutorialDialog";
 import {
   MAX_ROOM_PLAYERS,
   MIN_ROOM_PLAYERS,
@@ -96,7 +92,6 @@ function CreateRoom() {
     setConnectedToRoom,
     friendData,
     setGameData,
-    viewportLabel,
   } = useRoomStoreFields((state) => ({
     roomConfig: state.roomConfig,
     setRoomConfig: state.setRoomConfig,
@@ -106,7 +101,6 @@ function CreateRoom() {
     setConnectedToRoom: state.setConnectedToRoom,
     friendData: state.friendData,
     setGameData: state.setGameData,
-    viewportLabel: state.viewportLabel,
   }));
 
   const leaveRoom = useLeaveRoom({
@@ -137,7 +131,6 @@ function CreateRoom() {
   const [startRoundCountdownValue, setStartRoundCountdownValue] =
     useState<number>(3);
   const [showCountdown, setShowCountdown] = useState<boolean>(false);
-  const [showTutorialDialog, setShowTutorialDialog] = useState(false);
 
   // needs !connectedToRoom for when player inherits ownership of room after prev
   // host leaves, otherwise this effect would be overwriting the current room config
@@ -411,7 +404,7 @@ function CreateRoom() {
             style={{
               filter: "drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.2))",
             }}
-            className="mr-6 min-w-0 truncate text-xl font-medium text-lightGreen tablet:mr-0"
+            className="mr-20 min-w-0 truncate text-xl font-medium text-lightGreen tablet:mr-0"
           >
             {connectedToRoom ? (
               <>
@@ -422,27 +415,6 @@ function CreateRoom() {
               "Create room"
             )}
           </div>
-
-          <Dialog
-            open={showTutorialDialog}
-            onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
-          >
-            <DialogTrigger
-              render={
-                <Button
-                  variant={"text"}
-                  aria-label="How to play"
-                  includeMouseEvents
-                  onClick={() => setShowTutorialDialog(true)}
-                  className="baseFlex z-[500] ml-auto size-9 shrink-0 !p-0 tablet:hidden"
-                >
-                  <MdQuestionMark className="size-5" />
-                </Button>
-              }
-            />
-
-            <TutorialDialog setShowDialog={setShowTutorialDialog} />
-          </Dialog>
         </div>
 
         {!connectedToRoom && (
@@ -514,46 +486,7 @@ function CreateRoom() {
               </div>
             </div>
 
-            {viewportLabel === "tablet" || viewportLabel === "desktop" ? (
-              <div className="baseFlex gap-12 text-lightGreen">
-                <div className="baseVertFlex gap-2">
-                  <PlayerCustomizationPopover type={"avatar"} />
-                  <p className="mt-[0.3rem]">Avatar</p>
-                </div>
-                <div className="baseVertFlex gap-2">
-                  <PlayerCustomizationPopover type={"front"} />
-                  <p>Front</p>
-                </div>
-                <div className="baseVertFlex gap-2">
-                  <PlayerCustomizationPopover type={"back"} />
-                  <p>Back</p>
-                </div>
-              </div>
-            ) : (
-              <div className="baseVertFlex gap-4">
-                <div className="baseFlex gap-12">
-                  <div className="baseVertFlex gap-[15px]">
-                    <PlayerCustomizationPreview
-                      renderedView={"avatar"}
-                      forCreateAndJoin
-                    />
-                  </div>
-                  <div className="baseVertFlex gap-2">
-                    <PlayerCustomizationPreview
-                      renderedView={"front"}
-                      forCreateAndJoin
-                    />
-                  </div>
-                  <div className="baseVertFlex gap-2">
-                    <PlayerCustomizationPreview
-                      renderedView={"back"}
-                      forCreateAndJoin
-                    />
-                  </div>
-                </div>
-                <PlayerCustomizationDrawer />
-              </div>
-            )}
+            <PlayerCustomizationControls />
           </div>
         )}
 
@@ -643,12 +576,15 @@ function CreateRoom() {
             />
 
             <Label>Room code:</Label>
-            <div className="baseFlex gap-2 sm:gap-4">
-              <div className="text-lightGreen">{roomConfig.code}</div>
+            <div className="baseFlex gap-2 self-stretch sm:gap-4">
+              <div className="text-lightGreen tabular-nums">
+                {roomConfig.code}
+              </div>
 
               <Button
                 variant={"secondary"}
                 disabled={copyRoomCodeButtonText !== "Copy"}
+                className="h-full flex-1"
                 onClick={() => {
                   setCopyRoomCodeButtonText("Copied");
                   navigator.clipboard.writeText(
@@ -666,7 +602,7 @@ function CreateRoom() {
                     transition={{
                       duration: 0.25,
                     }}
-                    className="baseFlex h-12 w-[7rem] gap-2 text-sm"
+                    className="baseFlex gap-2 text-sm"
                   >
                     {copyRoomCodeButtonText}
                     {copyRoomCodeButtonText === "Copy" && (
@@ -777,46 +713,7 @@ function CreateRoom() {
 
                 <div className="h-[2px] w-full rounded-md bg-white"></div>
 
-                {viewportLabel === "tablet" || viewportLabel === "desktop" ? (
-                  <div className="baseFlex gap-12 text-lightGreen">
-                    <div className="baseVertFlex gap-2">
-                      <PlayerCustomizationPopover type={"avatar"} />
-                      <p className="mt-[0.3rem]">Avatar</p>
-                    </div>
-                    <div className="baseVertFlex gap-2">
-                      <PlayerCustomizationPopover type={"front"} />
-                      <p>Front</p>
-                    </div>
-                    <div className="baseVertFlex gap-2">
-                      <PlayerCustomizationPopover type={"back"} />
-                      <p>Back</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="baseVertFlex gap-4">
-                    <div className="baseFlex gap-12">
-                      <div className="baseVertFlex gap-[15px]">
-                        <PlayerCustomizationPreview
-                          renderedView={"avatar"}
-                          forCreateAndJoin
-                        />
-                      </div>
-                      <div className="baseVertFlex gap-2">
-                        <PlayerCustomizationPreview
-                          renderedView={"front"}
-                          forCreateAndJoin
-                        />
-                      </div>
-                      <div className="baseVertFlex gap-2">
-                        <PlayerCustomizationPreview
-                          renderedView={"back"}
-                          forCreateAndJoin
-                        />
-                      </div>
-                    </div>
-                    <PlayerCustomizationDrawer />
-                  </div>
-                )}
+                <PlayerCustomizationControls />
               </div>
             </fieldset>
 

@@ -49,7 +49,7 @@ import { FaForwardStep } from "react-icons/fa6";
 import { Input } from "~/components/ui/input";
 import { IoStatsChart } from "react-icons/io5";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
-import { CustomizationDrawerPane } from "~/components/drawers/CustomizationDrawerPane";
+import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
   RegExpMatcher,
@@ -88,10 +88,7 @@ export type AllViewLabels =
   | "Settings"
   | "Statistics"
   | "Friends list"
-  | "Friend actions"
-  | "avatar"
-  | "front"
-  | "back";
+  | "Friend actions";
 const mainViewLabels = ["Settings", "Statistics", "Friends list"] as const;
 const settingsViewLabels = ["avatar", "front", "back"] as const;
 
@@ -201,12 +198,13 @@ function Controls({
     setShowVotingOptionButtons,
   ]);
 
+  const isLobbyRoute =
+    route === "/create" || route === "/join" || route === "/join/[...roomCode]";
+
   if (viewportLabel.includes("mobile")) {
     const isGameRoute = asPath.includes("/game");
     const hasLobbyHeader =
-      route === "/create" ||
-      route === "/join" ||
-      (route === "/join/[...roomCode]" && connectedToRoom);
+      isLobbyRoute && (route !== "/join/[...roomCode]" || connectedToRoom);
 
     return (
       <Drawer
@@ -216,17 +214,36 @@ function Controls({
       >
         {(!isGameRoute || !hasPlayerCards) && (
           <div
-            className={`baseFlex fixed !z-[150] size-8 ${
+            className={`baseFlex fixed right-2 z-[150] ${
               hasLobbyHeader
-                ? "top-2.5 right-12"
+                ? "top-2 gap-1"
                 : isGameRoute
-                  ? "top-1.5 right-2"
-                  : "top-3 right-2"
+                  ? "top-1.5 size-8"
+                  : "top-3 size-8"
             }`}
           >
+            {hasLobbyHeader && (
+              <Dialog
+                open={showTutorialDialog}
+                onOpenChange={setShowTutorialDialog}
+              >
+                <DialogTrigger
+                  render={
+                    <Button
+                      variant="text"
+                      aria-label="How to play"
+                      className="size-9 !p-0"
+                    >
+                      <MdQuestionMark className="size-5" />
+                    </Button>
+                  }
+                />
+                <TutorialDialog setShowDialog={setShowTutorialDialog} />
+              </Dialog>
+            )}
             <DrawerTrigger
               aria-label="Settings"
-              className="group"
+              className={`group ${hasLobbyHeader ? "baseFlex size-9" : ""}`}
               disabled={isGameRoute && !connectedToRoom}
             >
               <div className="baseFlex relative">
@@ -276,6 +293,41 @@ function Controls({
     );
   }
 
+  const tutorialLabel = isLobbyRoute ? "How to play" : "Rules";
+  const tutorialControl = (
+    <TooltipProvider>
+      <Tooltip>
+        <Dialog open={showTutorialDialog} onOpenChange={setShowTutorialDialog}>
+          <TooltipTrigger
+            aria-label={tutorialLabel}
+            className={
+              isLobbyRoute
+                ? "text-lightGreen"
+                : "!absolute right-3 bottom-3 z-[500] text-lightGreen"
+            }
+            render={
+              <DialogTrigger
+                render={
+                  <Button variant="text" className="size-10 !p-0 md:size-11">
+                    <MdQuestionMark size="1.5rem" />
+                  </Button>
+                }
+              />
+            }
+          />
+          <TooltipContent
+            side={isLobbyRoute ? "left" : "right"}
+            sideOffset={8}
+            className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
+          >
+            <p>{tutorialLabel}</p>
+          </TooltipContent>
+          <TutorialDialog setShowDialog={setShowTutorialDialog} />
+        </Dialog>
+      </Tooltip>
+    </TooltipProvider>
+  );
+
   return (
     <>
       <div
@@ -286,6 +338,7 @@ function Controls({
           asPath.includes("/game") ? "baseFlex" : "baseVertFlex"
         } fixed top-1 right-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:top-4 lg:right-4`}
       >
+        {isLobbyRoute && tutorialControl}
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
             <div
@@ -501,44 +554,7 @@ function Controls({
         )}
       </div>
 
-      {route !== "/" && !viewportLabel.includes("mobile") && (
-        <TooltipProvider>
-          <Tooltip>
-            <Dialog
-              open={showTutorialDialog}
-              onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
-            >
-              <TooltipTrigger
-                aria-label="Rules"
-                className="!absolute right-3 bottom-3 z-[500] text-lightGreen"
-                render={
-                  <DialogTrigger
-                    render={
-                      <Button
-                        variant={"text"}
-                        includeMouseEvents
-                        className="z-[500] size-[40px] !p-0"
-                      >
-                        <MdQuestionMark size={"1.5rem"} />
-                      </Button>
-                    }
-                  />
-                }
-              />
-
-              <TooltipContent
-                side={"right"}
-                sideOffset={8}
-                className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
-              >
-                <p>Rules</p>
-              </TooltipContent>
-
-              <TutorialDialog setShowDialog={setShowTutorialDialog} />
-            </Dialog>
-          </Tooltip>
-        </TooltipProvider>
-      )}
+      {route !== "/" && !isLobbyRoute && tutorialControl}
     </>
   );
 }
@@ -1019,30 +1035,6 @@ function MainSheet({
             )}
           </motion.div>
         )}
-
-        {/* avatar/front/back views here */}
-        {(renderedView === "avatar" ||
-          renderedView === "front" ||
-          renderedView === "back") && (
-          <motion.div
-            key={`${renderedView}Picker`}
-            initial={{ opacity: 0, translateX: "100%" }}
-            animate={{ opacity: 1, translateX: "0%" }}
-            exit={{ opacity: 0, translateX: "100%" }}
-            transition={{
-              duration: 0.3,
-            }}
-            className="w-full bg-white"
-          >
-            <CustomizationDrawerPane
-              type={renderedView}
-              onBack={() => setRenderedView("Settings")}
-              localPlayerMetadata={localPlayerMetadata}
-              setLocalPlayerMetadata={setLocalPlayerMetadata}
-              setLocalPlayerSettings={setLocalPlayerSettings}
-            />
-          </motion.div>
-        )}
       </AnimatePresence>
     </div>
   );
@@ -1296,33 +1288,33 @@ function SheetSettings({
           className={`baseVertFlex w-full transition-opacity ${saveButtonText !== "Save" ? "opacity-50" : "opacity-100"}`}
         >
           {settingsViewLabels.map((label) => (
-            <Button
+            <PlayerCustomizationDrawer
               key={label}
-              variant="drawer"
-              style={{
-                borderBottomWidth: label === "back" ? "1px" : "0px",
-              }}
-              showArrow
-              className="baseFlex h-24 w-full !justify-start border-t-[1px]"
-              onClick={() => setRenderedView(label)}
-            >
-              <motion.div
-                key={`${label}PickerPreview`}
-                initial={{ opacity: 0, scale: 0.75 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.75 }}
-                transition={{ duration: 0.15 }}
-                className="baseFlex color-lightGreen h-[96px] cursor-pointer gap-4 border-darkGreen"
-              >
-                <PlayerCustomizationPreview
-                  renderedView={label}
-                  forSheet
-                  useDarkerFont
-                  transparentAvatarBackground
-                  localPlayerMetadata={localPlayerMetadata}
-                />
-              </motion.div>
-            </Button>
+              type={label}
+              localPlayerMetadata={localPlayerMetadata}
+              setLocalPlayerMetadata={setLocalPlayerMetadata}
+              setLocalPlayerSettings={setLocalPlayerSettings}
+              trigger={
+                <Button
+                  variant="drawer"
+                  style={{
+                    borderBottomWidth: label === "back" ? "1px" : "0px",
+                  }}
+                  showArrow
+                  className="baseFlex h-24 w-full !justify-start border-t"
+                >
+                  <div className="baseFlex gap-4">
+                    <PlayerCustomizationPreview
+                      renderedView={label}
+                      forSheet
+                      useDarkerFont
+                      transparentAvatarBackground
+                      localPlayerMetadata={localPlayerMetadata}
+                    />
+                  </div>
+                </Button>
+              }
+            />
           ))}
         </div>
 

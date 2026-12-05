@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "react-hot-toast";
 import Board from "~/components/Play/Board";
 import BoardPlays from "~/components/Play/BoardPlays";
+import GameConnectionStatus from "~/components/Play/GameConnectionStatus";
 import OtherPlayersCardContainers from "~/components/Play/OtherPlayersCardContainers";
 import PlayerCardContainer from "~/components/Play/PlayerCardContainer";
 import SqueakPulse from "~/components/Play/SqueakPulse";
@@ -10,8 +11,8 @@ import TopRightControls from "~/components/TopRightControls/TopRightControls";
 import MobileVotingPreview from "~/components/dialogs/MobileVotingPreview";
 import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
-import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
-import PlayerCustomizationPopover from "~/components/popovers/PlayerCustomizationPopover";
+import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
+import CreateRoom from "~/pages/create";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -92,14 +93,22 @@ function VolumeFixture() {
     });
   }, [setConnectedToRoom, setGameData]);
 
+  useEffect(() => {
+    if (!params.has("ping")) return;
+    socket.connect();
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
   return (
     <>
       <button type="button" className="m-16">Enable audio</button>
       <TopRightControls />
-      {params.has("customization") && <PlayerCustomizationDrawer />}
-      {params.has("customization-popover") && (
-        <PlayerCustomizationPopover type="front" />
+      {(params.has("customization") || params.has("customization-popover")) && (
+        <PlayerCustomizationControls />
       )}
+      {params.has("ping") && <GameConnectionStatus roomCode="TEST" />}
     </>
   );
 }
@@ -280,6 +289,10 @@ createRoot(document.getElementById("root")!).render(
       <RoomProvider>
         {params.has("volume") ? (
           <VolumeFixture />
+        ) : params.has("create") ? (
+          <TopRightControls>
+            <CreateRoom />
+          </TopRightControls>
         ) : params.has("in-game") ? (
           <TopRightControls>
             <GameFixture />

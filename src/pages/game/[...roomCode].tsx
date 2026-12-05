@@ -9,7 +9,7 @@ import useStartAnotherRoundHandler from "../../hooks/useStartAnotherRoundHandler
 import useReturnToRoomHandler from "../../hooks/useReturnToRoomHandler";
 import { motion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomStore, useRoomStoreFields } from "../../context/RoomContext";
+import { useRoomStoreFields } from "../../context/RoomContext";
 import useResetDeckFromCardDraw from "../../hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "../../hooks/useScoreboardData";
 import BoardPlays from "~/components/Play/BoardPlays";
@@ -21,19 +21,7 @@ import { useRouter } from "next/router";
 import { useAuth } from "@clerk/nextjs";
 import { api } from "~/utils/api";
 import UnableToJoinRoom from "~/components/Play/UnableToJoinRoom";
-import {
-  Tooltip,
-  TooltipProvider,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
-import {
-  TbAntennaBarsOff,
-  TbAntennaBars2,
-  TbAntennaBars3,
-  TbAntennaBars4,
-  TbAntennaBars5,
-} from "react-icons/tb";
+import GameConnectionStatus from "~/components/Play/GameConnectionStatus";
 import useRotatePlayerDecks from "~/hooks/useRotatePlayerDecks";
 import { VISIBLE_OPPONENT_SEATS } from "~/types/room";
 
@@ -56,7 +44,6 @@ function Play() {
     connectedToRoom,
     viewportLabel,
     setShowScoreboard,
-    setPlayerPing,
   } = useRoomStoreFields((state) => ({
     roomConfig: state.roomConfig,
     gameData: state.gameData,
@@ -69,7 +56,6 @@ function Play() {
     connectedToRoom: state.connectedToRoom,
     viewportLabel: state.viewportLabel,
     setShowScoreboard: state.setShowScoreboard,
-    setPlayerPing: state.setPlayerPing,
   }));
 
   const { data: roomResult } = api.rooms.findRoomByCode.useQuery(
@@ -190,36 +176,6 @@ function Play() {
     playerMetadata,
   ]);
 
-  // heartbeat ping interval to update player's ping to the server
-  useEffect(() => {
-    if (!userID || roomCode === undefined) return;
-
-    const pingInterval = setInterval(() => {
-      socket.emit("measurePlayerPing", undefined, (serverTimestamp: number) => {
-        if (typeof serverTimestamp === "number") {
-          setPlayerPing(Math.max(Date.now() - serverTimestamp, 0));
-        }
-      });
-    }, 5000);
-
-    return () => {
-      clearInterval(pingInterval);
-    };
-  }, [userID, roomCode, setPlayerPing]);
-
-  useEffect(() => {
-    function handleGoingOffline() {
-      setPlayerPing(null);
-    }
-
-    // don't need to add "online" listener because the ping will be updated when the user goes back online
-    window.addEventListener("offline", handleGoingOffline);
-
-    return () => {
-      window.removeEventListener("offline", handleGoingOffline);
-    };
-  }, [setPlayerPing]);
-
   useEffect(() => {
     return () => {
       setShowScoreboard(false);
@@ -322,7 +278,7 @@ function Play() {
         <SqueakPulse visiblePlayerIDs={visiblePlayerIDs} />
       </div>
 
-      {!viewportLabel.includes("mobile") && <PlayerPingIndicator />}
+      <GameConnectionStatus roomCode={roomCode} />
 
       <BoardPlays
         offscreenPlayerIDs={offscreenPlayerIDs}
@@ -336,46 +292,6 @@ function Play() {
         roundCardPhase={roundCardPhase}
       />
     </motion.div>
-  );
-}
-
-function PlayerPingIndicator() {
-  const playerPing = useRoomStore((state) => state.playerPing);
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger
-          aria-label={playerPing === null ? "Offline" : `Ping: ${playerPing} ms`}
-          className="absolute left-4 top-4 z-[500] text-lightGreen"
-        >
-          {playerPing === null && <TbAntennaBarsOff className="size-8" />}
-
-          {playerPing !== null && playerPing < 50 && (
-            <TbAntennaBars5 className="size-8" />
-          )}
-
-          {playerPing !== null &&
-            playerPing >= 50 &&
-            playerPing < 150 && <TbAntennaBars4 className="size-8" />}
-
-          {playerPing !== null &&
-            playerPing >= 150 &&
-            playerPing < 300 && <TbAntennaBars3 className="size-8" />}
-
-          {playerPing !== null && playerPing >= 300 && (
-            <TbAntennaBars2 className="size-8" />
-          )}
-        </TooltipTrigger>
-
-        <TooltipContent
-          side={"right"}
-          sideOffset={8}
-          className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
-        >
-          <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }
 

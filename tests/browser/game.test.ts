@@ -68,7 +68,8 @@ before(async () => {
               if (path === "next/router") {
                 return {
                   contents: `export const useRouter = () => {
-                    const path = new URLSearchParams(location.search).has("in-game") ? "/game/TEST" : "/";
+                    const params = new URLSearchParams(location.search);
+                    const path = params.has("in-game") ? "/game/TEST" : params.has("create") ? "/create" : "/";
                     return { asPath: path, route: path };
                   };`,
                 };
@@ -95,7 +96,7 @@ before(async () => {
                        const mutation = { useMutation: () => ({ mutate: () => {} }) };
                        export const api = {
                          useUtils: () => ({}),
-                         users: { getUserByID: { useQuery: () => ({ data: user }) }, updateUser: mutation, delete: mutation },
+                         users: { getUserByID: { useQuery: () => ({ data: user }) }, getUsersFromIDList: { useQuery: () => ({ data: [] }) }, updateUser: mutation, delete: mutation },
                        };`,
               };
             },
@@ -145,7 +146,7 @@ before(async () => {
         path.endsWith(".css") ? "text/css" : "text/javascript",
       );
       response.end(path === "/styles.css" ? css.css : files.get(path));
-    } else if (/^\/(cards|avatars|buzzer|scoreboard|sounds)\//.test(path)) {
+    } else if (/^\/(cards|avatars|buzzer|scoreboard|sounds|tutorial)\//.test(path)) {
       const file = resolve("public", "." + decodeURIComponent(path));
       const localPath = relative("public", file);
       if (localPath.startsWith("..")) return response.writeHead(404).end();
@@ -155,7 +156,9 @@ before(async () => {
           ? "image/webp"
           : path.endsWith(".png")
             ? "image/png"
-            : "image/svg+xml";
+            : path.endsWith(".jpg")
+              ? "image/jpeg"
+              : "image/svg+xml";
       response.setHeader("Content-Type", type);
       void readFile(file).then(
         (data) => response.end(data),
@@ -167,6 +170,15 @@ before(async () => {
   });
   io = new Server(server, { path: "/api/socket" });
   io.on("connection", (socket: PlayerSocket) => {
+    let pingSamples = 0;
+    socket.on(
+      "measurePlayerPing",
+      (_: unknown, ack: (timestamp: number) => void) => {
+        const delay = pingSamples++ === 0 ? 50 : 300;
+        // Skew the server clock to verify that elapsed time is measured locally.
+        setTimeout(() => ack(Date.now() + 60000), delay);
+      },
+    );
     socket.on("fixtureReady", (roomCode: string) => {
       socket.data.playerID = "host";
       void socket.join(roomCode);
@@ -307,61 +319,122 @@ void test("the mobile settings drawer slides fully out of view", async () => {
   }
 });
 
-void test("the customization drawer keeps its current view while closing", async () => {
+void test("the create page aligns its top-right controls and room settings across viewports", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   try {
-    await page.goto(`${address}/?volume&customization`);
-    const trigger = page.getByRole("button", { name: "Customize", exact: true });
-    const panel = page.getByRole("dialog", { name: "Customize your experience" });
-    const cardBack = panel.getByRole("button", { name: /Card back/ });
-    await trigger.click();
-    await cardBack.click();
-    const back = panel.getByRole("button", { name: "Back", exact: true });
-    await back.waitFor();
+    await page.goto(`${address}/?create`);
+    const help = page.getByRole("button", { name: "How to play", exact: true });
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    await help.waitFor();
 
-    const pause = await page.addStyleTag({
-      content: '[role="dialog"][data-ending-style] { transition-delay: 5s !important; }',
-    });
-    await panel.getByRole("button", { name: "Close drawer" }).click();
-    const closingPanel = page.locator('[role="dialog"][data-closed]');
-    await closingPanel.waitFor();
-    assert.equal(await closingPanel.getByRole("region", { name: "Card back" }).count(), 1);
-    assert.equal(await closingPanel.getByRole("heading", { name: "Card back" }).count(), 0);
+    for (const width of [390, 1500]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForFunction((mobile) => {
+        const help = document
+          .querySelector('[aria-label="How to play"]')
+          ?.getBoundingClientRect();
+        const settings = document
+          .querySelector('[aria-label="Settings"]')
+          ?.getBoundingClientRect();
+        return (
+          help && settings &&
+          (mobile ? help.right < settings.left : help.top < settings.top)
+        );
+      }, width === 390);
 
-    await closingPanel.evaluate((element) => {
-      element.getAnimations().forEach((animation) => animation.finish());
-    });
-    await pause.evaluate((style) => style.parentNode?.removeChild(style));
-    await closingPanel.waitFor({ state: "detached" });
-    await trigger.click();
-    await cardBack.waitFor();
-    assert.equal(await back.count(), 0);
-    await cardBack.press("Enter");
-    assert.ok(await back.evaluate((button) => document.activeElement === button));
-    await back.press("Enter");
-    assert.ok(await cardBack.evaluate((button) => document.activeElement === button));
+      const rightmost = await (width === 390 ? settings : help).boundingBox();
+      assert.ok(rightmost && width - rightmost.x - rightmost.width <= 16);
+
+      const visibility = await page
+        .getByRole("button", { name: "Public", exact: true })
+        .locator("..")
+        .boundingBox();
+      const roomCode = await page
+        .getByRole("button", { name: "Copy", exact: true })
+        .locator("..")
+        .boundingBox();
+      assert.ok(visibility && roomCode);
+      assert.equal(visibility.width, roomCode.width);
+      assert.equal(visibility.height, roomCode.height);
+
+      await help.click();
+      const tutorial = page.getByRole("dialog", { name: "How to play", exact: true });
+      await tutorial.getByText(
+        "The player who Squeaked receives an additional ten points, other players lose a point for every card left in their Squeak deck.",
+        { exact: true },
+      ).waitFor();
+      await page.keyboard.press("Escape");
+      await tutorial.waitFor({ state: "detached" });
+    }
   } finally {
     await page.close();
   }
 });
 
-void test("the customization drawer animates growing and shrinking within its height cap", async () => {
+void test("the desktop ping tooltip updates while open using round-trip time", async () => {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 844 } });
+  page.setDefaultTimeout(8000);
+  try {
+    await page.goto(`${address}/?volume&in-game&ping`);
+    const trigger = page.getByRole("button", { name: /^Ping: \d+ ms$/ });
+    await trigger.hover();
+    const tooltip = page.locator('[data-slot="tooltip-content"]');
+    await tooltip.getByText(/^[1-9]\d* ms$/).waitFor();
+    const firstPing = parseInt(await tooltip.innerText(), 10);
+    await page.waitForFunction((firstPing) => {
+      const text = document.querySelector('[data-slot="tooltip-content"]')?.textContent;
+      return text && parseInt(text, 10) >= Math.max(firstPing + 100, 275);
+    }, firstPing);
+  } finally {
+    await page.close();
+  }
+});
+
+void test("mobile asset buttons open their own drawers and regain focus on close", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   try {
     await page.goto(`${address}/?volume&customization`);
+    assert.equal(await page.getByRole("button", { name: "Customize", exact: true }).count(), 0);
+
+    for (const [name, option] of [
+      ["Customize avatar", "Cat"],
+      ["Customize card front", "Antique*"],
+      ["Customize card back", "Waves"],
+    ]) {
+      const trigger = page.getByRole("button", { name, exact: true });
+      await trigger.press("Enter");
+      const drawer = page.getByRole("dialog", { name, exact: true });
+      const choice = drawer.getByRole("button", { name: option, exact: true });
+      await choice.click();
+      assert.equal(await choice.getAttribute("aria-pressed"), "true");
+      assert.equal(await drawer.getByRole("button", { name: "Back", exact: true }).count(), 0);
+      await drawer.getByRole("button", { name: "Close drawer" }).click();
+      await drawer.waitFor({ state: "detached" });
+      assert.ok(await trigger.evaluate((button) => document.activeElement === button));
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the settings drawer animates growing and shrinking within its height cap", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&account-customization`);
     await page.addStyleTag({
       content: '[data-slot="drawer-content"] { transition-delay: 5s !important; }',
     });
-    await page.getByRole("button", { name: "Customize", exact: true }).click();
-    const drawer = page.getByRole("dialog", { name: "Customize your experience" });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
     const body = drawer.locator('[data-slot="drawer-content"]');
-    const cardBack = drawer.getByRole("button", { name: "Card back", exact: true });
+    const settings = drawer.getByRole("button", { name: "Settings", exact: true });
     const back = drawer.getByRole("button", { name: "Back", exact: true });
 
     for (const direction of ["grow", "shrink"] as const) {
-      await (direction === "grow" ? cardBack : back).click();
+      await (direction === "grow" ? settings : back).click();
       await page.waitForFunction(() =>
         document
           .querySelector('[data-slot="drawer-content"]')
@@ -398,12 +471,14 @@ void test("the customization drawer animates growing and shrinking within its he
       assert.ok(frames.every(({ bottom }) => Math.abs(bottom - 844) <= 1));
     }
 
+    const collapsed = await drawer.boundingBox();
+    assert.ok(collapsed);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await cardBack.click();
-    await page.waitForFunction(() => {
+    await settings.click();
+    await page.waitForFunction((collapsedHeight) => {
       const drawer = document.querySelector('[role="dialog"]');
-      return drawer && Math.abs(drawer.getBoundingClientRect().height - 640) <= 1;
-    });
+      return drawer && drawer.getBoundingClientRect().height > collapsedHeight;
+    }, collapsed.height);
     assert.equal(await body.evaluate((element) => element.getAnimations().length), 0);
   } finally {
     await page.close();
@@ -418,14 +493,12 @@ void test("every mobile avatar and card back option has a visible black label", 
   page.setDefaultTimeout(5000);
   try {
     await page.goto(`${address}/?volume&customization`);
-    await page.getByRole("button", { name: "Customize", exact: true }).click();
-    const drawer = page.getByRole("dialog", { name: "Customize your experience" });
     const expectedLabels = {
-      Avatar: [
+      "Customize avatar": [
         "Rabbit", "Cat", "Dog", "Elephant", "Hen", "Koala", "Jellyfish",
         "Owl", "Squirrel",
       ],
-      "Card back": [
+      "Customize card back": [
         "Standard", "Waves", "Geometric", "Kaleidoscope", "Orbit", "Filigree",
         "Gingham", "Mosaic", "Green", "Teal", "Blue", "Purple", "Pink", "Red",
         "Orange", "Gold",
@@ -433,10 +506,10 @@ void test("every mobile avatar and card back option has a visible black label", 
     };
 
     for (const [name, expected] of Object.entries(expectedLabels)) {
-      await drawer.getByRole("button", { name, exact: true }).click();
-      const pane = drawer.getByRole("region", { name });
-      await pane.waitFor();
-      const labels = await pane
+      await page.getByRole("button", { name, exact: true }).click();
+      const drawer = page.getByRole("dialog", { name, exact: true });
+      await drawer.waitFor();
+      const labels = await drawer
         .locator("button[aria-pressed] > span")
         .evaluateAll((options) =>
           options.map((label) => ({
@@ -449,7 +522,8 @@ void test("every mobile avatar and card back option has a visible black label", 
         labels,
         expected.map((text) => ({ text, color: "rgb(0, 0, 0)", visible: true })),
       );
-      await pane.getByRole("button", { name: "Back", exact: true }).click();
+      await drawer.getByRole("button", { name: "Close drawer" }).click();
+      await drawer.waitFor({ state: "detached" });
     }
   } finally {
     await page.close();
@@ -469,21 +543,14 @@ for (const entry of ["lobby", "settings"] as const) {
       await page.goto(
         `${address}/?volume&${accountSettings ? "account-customization" : "customization"}`,
       );
-      await page
-        .getByRole("button", {
-          name: accountSettings ? "Settings" : "Customize",
-          exact: true,
-        })
-        .tap();
-      const drawer = page.getByRole("dialog", {
-        name: accountSettings ? "Settings" : "Customize your experience",
-      });
       if (accountSettings) {
-        await drawer.getByRole("button", { name: "Settings", exact: true }).tap();
+        await page.getByRole("button", { name: "Settings", exact: true }).tap();
+        await page.getByRole("dialog", { name: "Settings", exact: true })
+          .getByRole("button", { name: "Settings", exact: true }).tap();
       }
-      await drawer.getByRole("button", { name: /Card back/i }).tap();
-      const pane = drawer.getByRole("region", { name: "Card back" });
-      await pane
+      await page.getByRole("button", { name: "Customize card back", exact: true }).tap();
+      const drawer = page.getByRole("dialog", { name: "Customize card back", exact: true });
+      await drawer
         .getByRole("button", { name: "Standard", exact: true })
         .scrollIntoViewIfNeeded();
       assert.ok(
@@ -518,14 +585,11 @@ for (const entry of ["lobby", "settings"] as const) {
       const scrollPicker = async (y: number, distance: number) => {
         const start = await body.evaluate((element) => element.scrollTop);
         await drag(x, y, distance);
+        const bodyHandle = await body.elementHandle();
         await page.waitForFunction(
-          ({ start, distance }) => {
-            const element = document.querySelector('[data-slot="drawer-content"]');
-            return (
-              element && (element.scrollTop - start) * Math.sign(-distance) > 30
-            );
-          },
-          { start, distance },
+          ({ element, start, distance }) =>
+            (element.scrollTop - start) * Math.sign(-distance) > 30,
+          { element: bodyHandle, start, distance },
         );
         await body.evaluate(async (element) => {
           let previous = element.scrollTop;
@@ -545,7 +609,7 @@ for (const entry of ["lobby", "settings"] as const) {
       // swipe brings the last option onscreen before tapping it.
       const bottomY = Math.round(bodyBox.y + bodyBox.height - 48);
       await scrollPicker(bottomY, -340);
-      const gold = pane.getByRole("button", { name: "Gold card back", exact: true });
+      const gold = drawer.getByRole("button", { name: "Gold card back", exact: true });
       const isGoldOnscreen = () =>
         gold.evaluate((element) => element.getBoundingClientRect().bottom <= window.innerHeight);
       if (!(await isGoldOnscreen())) {
