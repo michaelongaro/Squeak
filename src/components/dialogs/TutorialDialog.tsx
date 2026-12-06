@@ -84,7 +84,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         <DialogDescription>Learn how to play Squeak</DialogDescription>
       </div>
 
-      <div className="baseFlex sticky left-0 top-0 z-10 w-full rounded-t-md bg-gradient-to-br from-green-800 to-green-850 py-3 shadow-lg sm:py-4 tablet:max-w-4xl">
+      <div className="baseFlex sticky top-0 left-0 z-10 w-full rounded-t-md bg-gradient-to-br from-green-800 to-green-850 py-3 shadow-lg sm:py-4 tablet:max-w-4xl">
         {/* FYI: had a regular bottom border implementation, however a Safari 18.2 caused the border to be
         discolored/invisible... so this is the workaround */}
         <div className="absolute bottom-0 left-0 h-[1px] w-full bg-white"></div>
@@ -97,42 +97,36 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         <Button
           variant={"text"}
           size={"icon"}
-          className="!absolute right-1 top-1 size-8"
+          className="!absolute top-1 right-1 size-8"
           onClick={() => setShowDialog(false)}
         >
           <IoClose size={"1.5rem"} />
         </Button>
       </div>
 
-      <div className="baseVertFlex w-full !justify-start gap-8 p-4 py-8 md:p-8 tablet:max-w-3xl">
-        <DynamicSectionContainer
-          viewportLabel={viewportLabel}
-          title={"Preparation"}
-        >
-          <div className="baseVertFlex gap-4">
-            <div className="w-auto pt-0 text-sm text-lightGreen lg:w-[725px] lg:text-base tablet:p-4">
-              <p>
-                Squeak is a multiplayer rendition of Solitaire, otherwise known
-                as
-                <a
-                  href="https://en.wikipedia.org/wiki/Nerts"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-[2px] pl-1 underline underline-offset-[3px] lg:gap-1"
-                >
-                  Nerts
-                  <HiOutlineExternalLink className="mt-[2px] size-[15px] lg:mt-0 lg:size-4" />
-                </a>
-                . Games can be played with 2–8 players, where each player starts
-                with a regular deck of cards. After shuffling, each player
-                places 13 cards in their &quot;Squeak deck&quot;, with an
-                additional four cards from their deck face up beside it. These
-                four cards will be referred to as the player&apos;s &quot;Squeak
-                piles&quot;. Cards are drawn from the player&apos;s deck to
-                their hand three at a time, however only the top card from the
-                player&apos;s hand is available for play.
-              </p>
-            </div>
+      <div className="baseVertFlex w-full !justify-start gap-16 p-4 py-8 md:p-8 tablet:max-w-3xl">
+        <TutorialSection title="Preparation">
+          <div className="baseVertFlex w-full gap-4">
+            <p>
+              Squeak is a multiplayer rendition of Solitaire, otherwise known as
+              <a
+                href="https://en.wikipedia.org/wiki/Nerts"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-[2px] pl-1 underline underline-offset-[3px] lg:gap-1"
+              >
+                Nerts
+                <HiOutlineExternalLink className="mt-[2px] size-[15px] lg:mt-0 lg:size-4" />
+              </a>
+              . Games can be played with 2–8 players, where each player starts
+              with a regular deck of cards. After shuffling, each player places
+              13 cards in their &quot;Squeak deck&quot;, with an additional four
+              cards from their deck face up beside it. These four cards will be
+              referred to as the player&apos;s &quot;Squeak piles&quot;. Cards
+              are drawn from the player&apos;s deck to their hand three at a
+              time, however only the top card from the player&apos;s hand is
+              available for play.
+            </p>
 
             <Image
               unoptimized
@@ -142,29 +136,26 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
                   : labeledPlayerContainer
               }
               alt={"Example of a player's card placement with labels"}
-              className="h-[196px] w-[306px] rounded-md border-[1px] border-white shadow-lg tablet:h-[237px] tablet:w-[727px]"
+              className="h-auto w-[306px] rounded-md border border-white shadow-lg tablet:w-full"
               placeholder="blur"
             />
           </div>
-        </DynamicSectionContainer>
+        </TutorialSection>
 
-        <DynamicSectionContainer
-          viewportLabel={viewportLabel}
-          title={"Objective"}
-        >
-          <p className="w-auto pt-0 text-sm text-lightGreen lg:w-[725px] lg:text-base tablet:p-4">
+        <TutorialSection title="Objective">
+          <p>
             The goal of each round is to accrue as many points as possible and
             empty your Squeak deck, which reveals your Squeak button. When
             pressed, it ends the current round and adds ten extra points to your
             total. You may delay pressing the Squeak button indefinitely if you
             think you can still get more points.
           </p>
-        </DynamicSectionContainer>
+        </TutorialSection>
 
-        <DynamicSectionContainer viewportLabel={viewportLabel} title={"Rules"}>
-          <ul className="baseVertFlex w-auto list-disc !justify-start gap-8 pl-4 pt-0 text-sm text-lightGreen sm:gap-4 lg:w-[725px] lg:text-base tablet:p-4 tablet:pl-8">
+        <TutorialSection title="Rules">
+          <ul className="list-disc space-y-8 pl-4">
             <li>
-              <div className="baseVertFlex w-full !items-start !justify-start gap-4 sm:!flex-row sm:gap-8">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:gap-8">
                 <p>
                   To earn points, you must place cards on piles on the board.
                   Each pile must start with an ace, and every card placed
@@ -202,7 +193,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
               </div>
             </li>
             <li>
-              <div className="baseVertFlex w-full !items-start !justify-start gap-4 sm:!flex-row sm:gap-8">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:gap-8">
                 <p>
                   You may place cards on your squeak piles as well, however each
                   card must be of{" "}
@@ -247,13 +238,10 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
               </p>
             </li>
           </ul>
-        </DynamicSectionContainer>
+        </TutorialSection>
 
-        <DynamicSectionContainer
-          viewportLabel={viewportLabel}
-          title={"Scoring"}
-        >
-          <ul className="baseVertFlex w-auto list-disc !items-start gap-4 pl-4 pt-0 text-sm text-lightGreen lg:w-[725px] lg:text-base tablet:p-4 tablet:pl-8">
+        <TutorialSection title="Scoring">
+          <ul className="list-disc space-y-4 pl-4">
             <li>
               Points are calculated after the end of each round. Each card a
               player placed onto a board pile is worth one point.
@@ -267,10 +255,10 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
               threshold, that player has won and the game is over.
             </li>
           </ul>
-        </DynamicSectionContainer>
+        </TutorialSection>
 
-        <DynamicSectionContainer viewportLabel={viewportLabel} title={"Voting"}>
-          <ul className="baseVertFlex w-auto list-disc !items-start gap-4 pl-4 pt-0 text-sm text-lightGreen lg:w-[725px] lg:text-base tablet:p-4 tablet:pl-8">
+        <TutorialSection title="Voting">
+          <ul className="list-disc space-y-4 pl-4">
             <li>
               If a player feels that no one has a valid move to make, they may
               start a vote to rotate everyone&apos;s deck by one card. This
@@ -284,7 +272,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
             </li>
             <li>Votes require every player to agree in order to pass.</li>
           </ul>
-        </DynamicSectionContainer>
+        </TutorialSection>
       </div>
     </DialogContent>
   );
@@ -292,34 +280,19 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
 
 export default TutorialDialog;
 
-interface IDynamicSectionContainer {
-  viewportLabel: "mobile" | "mobileLarge" | "tablet" | "desktop";
-  title: string;
-  children: ReactNode;
-}
-
-function DynamicSectionContainer({
-  viewportLabel,
+function TutorialSection({
   title,
   children,
-}: IDynamicSectionContainer) {
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <>
-      {viewportLabel.includes("mobile") ? (
-        <div className="baseVertFlex w-full !items-start gap-2 px-2">
-          <p className="text-base font-medium text-lightGreen underline underline-offset-2">
-            {title}
-          </p>
-          {children}
-        </div>
-      ) : (
-        <fieldset className="mt-4 rounded-md border-2 border-white p-4">
-          <legend className="pl-4 pr-4 text-left text-base text-lightGreen lg:text-lg">
-            {title}
-          </legend>
-          {children}
-        </fieldset>
-      )}
-    </>
+    <section className="flex w-full flex-col gap-2 px-2 text-left text-sm text-lightGreen lg:text-base">
+      <h3 className="text-base font-medium underline underline-offset-2">
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }

@@ -509,13 +509,20 @@ function CreateRoom() {
           </div>
         )}
 
-        <fieldset className="w-[350px] max-w-[calc(100vw-1rem)] rounded-md border-2 border-white p-2 sm:min-w-[450px] sm:p-4">
-          <legend className="baseFlex gap-2 pr-4 pl-4 text-left text-lg text-lightGreen">
-            <IoSettingsSharp size={"1.25rem"} />
+        <section className="w-[350px] max-w-[calc(100vw-1rem)] text-lightGreen sm:w-[450px]">
+          <h2
+            id="create-room-settings-heading"
+            className="mb-2 flex items-center gap-2 text-left text-lg font-medium"
+          >
+            <IoSettingsSharp size={"1.25rem"} aria-hidden="true" />
             Room settings
-          </legend>
+          </h2>
 
-          <div className="grid grid-cols-[2fr_3fr] grid-rows-4 items-center gap-4 p-1 text-lightGreen sm:grid-cols-2 sm:gap-x-0 sm:p-2">
+          <div
+            role="group"
+            aria-labelledby="create-room-settings-heading"
+            className="grid grid-cols-[2fr_3fr] grid-rows-4 items-center gap-4 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-3 sm:grid-cols-2 sm:gap-x-0 sm:p-6"
+          >
             <Label>Points to win:</Label>
             <div className={roomStepperClassName}>
               <Button
@@ -658,17 +665,20 @@ function CreateRoom() {
               </div>
             </div>
           </div>
-        </fieldset>
+        </section>
 
         {connectedToRoom ? (
           <div className="baseVertFlex gap-8 pt-4 text-lightGreen">
-            <fieldset className="w-[350px] rounded-md border-2 border-white p-4 sm:w-auto sm:max-w-full">
-              <legend className="baseFlex h-7 gap-4 px-2 sm:px-4">
-                <div className="baseFlex gap-2 text-lg">
-                  <FaUsers size={"1.25rem"} className="ml-1" />
+            <section className="w-[350px] max-w-[calc(100vw-1rem)] sm:w-auto sm:max-w-full">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  id="create-players-heading"
+                  className="flex items-center gap-2 text-left text-lg font-medium"
+                >
+                  <FaUsers size={"1.25rem"} aria-hidden="true" />
                   Players
-                  <div className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</div>
-                </div>
+                  <span className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</span>
+                </h2>
 
                 <Button
                   variant={"secondary"}
@@ -689,8 +699,12 @@ function CreateRoom() {
                   <FaRobot size={"1.25rem"} />
                   Add Bot
                 </Button>
-              </legend>
-              <div className="baseVertFlex gap-6 p-2">
+              </div>
+              <div
+                role="group"
+                aria-labelledby="create-players-heading"
+                className="baseVertFlex gap-6 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6"
+              >
                 <div
                   style={{
                     gridTemplateRows: "auto",
@@ -737,7 +751,7 @@ function CreateRoom() {
 
                 <PlayerCustomizationControls />
               </div>
-            </fieldset>
+            </section>
 
             <AnimatePresence mode="wait">
               {!showCountdown ? (

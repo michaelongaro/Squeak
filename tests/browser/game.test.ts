@@ -398,6 +398,29 @@ void test("the mobile settings drawer slides fully out of view", async () => {
   }
 });
 
+async function assertBorderedSection(page: Page, name: string | RegExp) {
+  const heading = page.getByRole("heading", { name, exact: true });
+  const panel = page.getByRole("group", { name, exact: true });
+  await panel.waitFor();
+  const [headingBox, panelBox] = await Promise.all([
+    heading.boundingBox(),
+    panel.boundingBox(),
+  ]);
+  assert.ok(headingBox && panelBox);
+  assert.equal(headingBox.x, panelBox.x);
+  assert.ok(headingBox.y + headingBox.height < panelBox.y);
+  const borders = await panel.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [
+      style.borderTopWidth,
+      style.borderRightWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+    ];
+  });
+  assert.deepEqual(borders, ["2px", "2px", "2px", "2px"]);
+}
+
 for (const [title, path] of [
   ["Create room", "/?create"],
   ["Join room", "/join"],
@@ -434,6 +457,9 @@ for (const [title, path] of [
 
         const helpBox = await help.boundingBox();
         assert.ok(helpBox);
+        if (path === "/join") {
+          await assertBorderedSection(page, /^Public rooms/);
+        }
         if (mobile) {
           const settingsBox = await settings.boundingBox();
           assert.ok(settingsBox && helpBox.x + helpBox.width < settingsBox.x);
@@ -463,6 +489,21 @@ for (const [title, path] of [
             { exact: true },
           )
           .waitFor();
+        const headings = tutorial.getByRole("heading", { level: 3 });
+        assert.deepEqual(await headings.allTextContents(), [
+          "Preparation",
+          "Objective",
+          "Rules",
+          "Scoring",
+          "Voting",
+        ]);
+        for (const heading of await headings.all()) {
+          const layout = await heading.evaluate((element) => {
+            const style = getComputedStyle(element.parentElement!);
+            return [style.textAlign, style.borderWidth];
+          });
+          assert.deepEqual(layout, ["left", "0px"]);
+        }
         await page.keyboard.press("Escape");
         await tutorial.waitFor({ state: "detached" });
       }
@@ -496,6 +537,7 @@ void test("all room settings rows use the full panel width on mobile", async () 
 
     for (const width of [390, 320, 1024, 1500]) {
       await page.setViewportSize({ width, height: 844 });
+      await assertBorderedSection(page, "Room settings");
       const visibilityBox = await visibility.boundingBox();
       const roomCodeBox = await roomCode.boundingBox();
       assert.ok(visibilityBox && roomCodeBox);
@@ -1543,6 +1585,7 @@ void test(
       await page.getByRole("textbox", { name: "Name" }).fill("Host");
       await page.getByRole("button", { name: "Create", exact: true }).click();
       await page.getByRole("button", { name: "Add Bot" }).waitFor();
+      await assertBorderedSection(page, /^Players\b/);
       [roomCode] = Object.keys(socketState.roomData);
       assert.ok(roomCode);
 
@@ -1654,6 +1697,8 @@ void test(
         await page.getByRole("textbox", { name: "Name" }).fill(name);
         await page.getByRole("button", { name: "Join room", exact: true }).click();
         await page.getByRole("button", { name: "Copy invite link" }).waitFor();
+        await assertBorderedSection(page, "Room settings");
+        await assertBorderedSection(page, /^Players\b/);
       }
       assert.deepEqual(
         storedRooms.get(code)?.playerIDsInRoom,

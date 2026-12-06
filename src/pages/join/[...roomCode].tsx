@@ -575,92 +575,108 @@ function JoinRoom() {
               </RoomHeader>
 
               <div className="baseVertFlex gap-8 text-lightGreen">
-                <fieldset className="baseVertFlex gap-4 rounded-md border-2 border-white p-4">
-                  <legend className="baseFlex gap-2 pr-4 pl-4 text-left text-lg">
-                    <IoSettingsSharp size={"1.25rem"} />
-                    Room settings
-                  </legend>
-                  <div className="grid grid-cols-2 grid-rows-4 items-center gap-x-12 gap-y-2 p-2 text-nowrap xs:gap-x-24">
-                    <div>Points to win:</div>
-                    {roomConfig?.pointsToWin}
-
-                    <div>Players:</div>
-                    <div className="tabular-nums">
-                      {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
-                    </div>
-
-                    <div>Room visibility:</div>
-                    {roomConfig?.isPublic ? "Public" : "Private"}
-
-                    <div>Room code:</div>
-                    <div className="baseFlex !justify-start gap-4">
-                      {roomConfig?.code}
-                    </div>
-                  </div>
-
-                  <Button
-                    variant={"secondary"}
-                    disabled={copyRoomCodeButtonText !== "Copy invite link"}
-                    onClick={() => {
-                      setCopyRoomCodeButtonText("Invite link copied");
-                      navigator.clipboard.writeText(
-                        `${process.env.NEXT_PUBLIC_DOMAIN_URL}/join/${roomConfig.code}`,
-                      );
-                      setTimeout(
-                        () => setCopyRoomCodeButtonText("Copy invite link"),
-                        1750,
-                      );
-                    }}
+                <section>
+                  <h2
+                    id="join-room-settings-heading"
+                    className="mb-2 flex items-center gap-2 text-left text-lg font-medium"
                   >
-                    <AnimatePresence mode={"popLayout"} initial={false}>
-                      <motion.div
-                        key={copyRoomCodeButtonText}
-                        initial={{ opacity: 0, y: -20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 20 }}
-                        transition={{
-                          duration: 0.25,
-                        }}
-                        className="baseFlex h-12 w-[14rem] gap-2 text-sm"
-                      >
-                        {copyRoomCodeButtonText}
-                        {copyRoomCodeButtonText === "Copy invite link" && (
-                          <MdCopyAll size={"1.25rem"} />
-                        )}
-                        {copyRoomCodeButtonText === "Invite link copied" && (
-                          <svg
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            strokeWidth={2}
-                            className="text-offwhite size-5"
-                          >
-                            <motion.path
-                              initial={{ pathLength: 0 }}
-                              animate={{ pathLength: 1 }}
-                              transition={{
-                                delay: 0.2,
-                                type: "tween",
-                                ease: "easeOut",
-                                duration: 0.3,
-                              }}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M5 13l4 4L19 7"
-                            />
-                          </svg>
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </Button>
-                </fieldset>
-                <fieldset className="rounded-md border-2 border-white p-4">
-                  <legend className="baseFlex gap-2 px-4 text-left text-lg">
-                    <FaUsers size={"1.25rem"} className="ml-1" />
+                    <IoSettingsSharp size={"1.25rem"} aria-hidden="true" />
+                    Room settings
+                  </h2>
+                  <div
+                    role="group"
+                    aria-labelledby="join-room-settings-heading"
+                    className="baseVertFlex gap-4 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-4"
+                  >
+                    <div className="grid grid-cols-2 grid-rows-4 items-center gap-x-12 gap-y-2 p-2 text-nowrap xs:gap-x-24">
+                      <div>Points to win:</div>
+                      {roomConfig?.pointsToWin}
+
+                      <div>Players:</div>
+                      <div className="tabular-nums">
+                        {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
+                      </div>
+
+                      <div>Room visibility:</div>
+                      {roomConfig?.isPublic ? "Public" : "Private"}
+
+                      <div>Room code:</div>
+                      <div className="baseFlex !justify-start gap-4">
+                        {roomConfig?.code}
+                      </div>
+                    </div>
+
+                    <Button
+                      variant={"secondary"}
+                      disabled={copyRoomCodeButtonText !== "Copy invite link"}
+                      onClick={() => {
+                        setCopyRoomCodeButtonText("Invite link copied");
+                        navigator.clipboard.writeText(
+                          `${process.env.NEXT_PUBLIC_DOMAIN_URL}/join/${roomConfig.code}`,
+                        );
+                        setTimeout(
+                          () => setCopyRoomCodeButtonText("Copy invite link"),
+                          1750,
+                        );
+                      }}
+                    >
+                      <AnimatePresence mode={"popLayout"} initial={false}>
+                        <motion.div
+                          key={copyRoomCodeButtonText}
+                          initial={{ opacity: 0, y: -20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 20 }}
+                          transition={{
+                            duration: 0.25,
+                          }}
+                          className="baseFlex h-12 w-[14rem] gap-2 text-sm"
+                        >
+                          {copyRoomCodeButtonText}
+                          {copyRoomCodeButtonText === "Copy invite link" && (
+                            <MdCopyAll size={"1.25rem"} />
+                          )}
+                          {copyRoomCodeButtonText === "Invite link copied" && (
+                            <svg
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth={2}
+                              className="text-offwhite size-5"
+                            >
+                              <motion.path
+                                initial={{ pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{
+                                  delay: 0.2,
+                                  type: "tween",
+                                  ease: "easeOut",
+                                  duration: 0.3,
+                                }}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                          )}
+                        </motion.div>
+                      </AnimatePresence>
+                    </Button>
+                  </div>
+                </section>
+                <section>
+                  <h2
+                    id="join-players-heading"
+                    className="mb-2 flex items-center gap-2 text-left text-lg font-medium"
+                  >
+                    <FaUsers size={"1.25rem"} aria-hidden="true" />
                     Players
-                    <div className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</div>
-                  </legend>
-                  <div className="baseVertFlex gap-6 p-2">
+                    <span className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</span>
+                  </h2>
+                  <div
+                    role="group"
+                    aria-labelledby="join-players-heading"
+                    className="baseVertFlex gap-6 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6"
+                  >
                     <div
                       style={{
                         gridTemplateRows: "auto",
@@ -705,7 +721,7 @@ function JoinRoom() {
 
                     <PlayerCustomizationControls />
                   </div>
-                </fieldset>
+                </section>
 
                 <AnimatePresence mode="wait">
                   {!showCountdown ? (
