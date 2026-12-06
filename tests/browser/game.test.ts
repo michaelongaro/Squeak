@@ -121,8 +121,9 @@ before(async () => {
                   };
                   export const useRouter = () => {
                     const params = new URLSearchParams(location.search);
-                    const path = params.has("multiplayer") ? location.pathname : params.has("in-game") ? "/game/TEST" : params.has("create") ? "/create" : "/";
-                    return { asPath: path, route: path, push, query: { roomCode: path.split("/").slice(2) } };
+                    const path = params.has("multiplayer") || location.pathname === "/join" ? location.pathname : params.has("in-game") ? "/game/TEST" : params.has("create") ? "/create" : "/";
+                    const route = path.startsWith("/join/") ? "/join/[...roomCode]" : path;
+                    return { asPath: path, route, push, query: { roomCode: path.split("/").slice(2) } };
                   };`,
                 };
               }
@@ -166,9 +167,13 @@ before(async () => {
                          }, [enabled, roomCode, playerID]);
                          return { data };
                        }
+                       const utils = { rooms: { findRoomByCode: { reset: () => {} } } };
                        export const api = {
-                         useUtils: () => ({}),
-                         rooms: { findRoomByCode: { useQuery: useRoomByCode } },
+                         useUtils: () => utils,
+                         rooms: {
+                           findRoomByCode: { useQuery: useRoomByCode },
+                           getAllAvailableRooms: { useQuery: () => ({ data: [] }) },
+                         },
                          users: { getUserByID: { useQuery: () => ({ data: user }) }, getUsersFromIDList: { useQuery: () => ({ data: [] }) }, updateUser: mutation, delete: mutation },
                        };`,
               };
@@ -208,7 +213,7 @@ before(async () => {
   );
   serveFixture = (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (path === "/" || path === "/create" || /^\/(join|game)\/\d+$/.test(path)) {
+    if (path === "/" || path === "/create" || path === "/join" || /^\/(join|game)\/\d+$/.test(path)) {
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/game.css"><div id="root"></div><script defer src="/game.js"></script>',
@@ -393,58 +398,93 @@ void test("the mobile settings drawer slides fully out of view", async () => {
   }
 });
 
-void test("the create page aligns its top-right controls and room settings across viewports", async () => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(5000);
-  try {
-    await page.goto(`${address}/?create`);
-    const help = page.getByRole("button", { name: "How to play", exact: true });
-    const settings = page.getByRole("button", { name: "Settings", exact: true });
-    await help.waitFor();
+for (const [title, path] of [
+  ["Create room", "/?create"],
+  ["Join room", "/join"],
+] as const) {
+  void test(`${title} places desktop help in the header and mobile help beside Settings`, async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    page.setDefaultTimeout(5000);
+    try {
+      await page.goto(`${address}${path}`);
+      const header = page.locator("header").filter({ hasText: title });
+      const help = page.getByRole("button", {
+        name: "How to play",
+        exact: true,
+      });
+      const settings = page.getByRole("button", {
+        name: "Settings",
+        exact: true,
+      });
 
-    for (const width of [390, 1500]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.waitForFunction((mobile) => {
-        const help = document
-          .querySelector('[aria-label="How to play"]')
-          ?.getBoundingClientRect();
-        const settings = document
-          .querySelector('[aria-label="Settings"]')
-          ?.getBoundingClientRect();
-        return (
-          help && settings &&
-          (mobile ? help.right < settings.left : help.top < settings.top)
-        );
-      }, width === 390);
+      for (const width of [390, 1024, 1500]) {
+        const mobile = width === 390;
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForFunction((mobile) => {
+          const visibleHelp = Array.from(
+            document.querySelectorAll('button[aria-label="How to play"]'),
+          ).filter((button) => button.getClientRects().length > 0);
+          return (
+            visibleHelp.length === 1 &&
+            (visibleHelp[0]!.closest("header") === null) === mobile
+          );
+        }, mobile);
 
-      const rightmost = await (width === 390 ? settings : help).boundingBox();
-      assert.ok(rightmost && width - rightmost.x - rightmost.width <= 16);
+        const helpBox = await help.boundingBox();
+        assert.ok(helpBox);
+        if (mobile) {
+          const settingsBox = await settings.boundingBox();
+          assert.ok(settingsBox && helpBox.x + helpBox.width < settingsBox.x);
+          assert.ok(width - settingsBox.x - settingsBox.width <= 16);
+        } else {
+          const headerBox = await header.boundingBox();
+          const home = await header
+            .getByRole("button", { name: "Home" })
+            .boundingBox();
+          assert.ok(headerBox && home);
+          assert.equal(helpBox.y, home.y);
+          assert.equal(
+            headerBox.x + headerBox.width - helpBox.x - helpBox.width,
+            8,
+          );
+          assert.ok(helpBox.x > home.x + home.width);
+        }
 
-      const visibility = await page
-        .getByRole("button", { name: "Public", exact: true })
-        .locator("..")
-        .boundingBox();
-      const roomCode = await page
-        .getByRole("button", { name: "Copy", exact: true })
-        .locator("..")
-        .boundingBox();
-      assert.ok(visibility && roomCode);
-      assert.equal(visibility.width, roomCode.width);
-      assert.equal(visibility.height, roomCode.height);
+        if (title === "Create room") {
+          const visibility = await page
+            .getByRole("button", { name: "Public", exact: true })
+            .locator("..")
+            .boundingBox();
+          const roomCode = await page
+            .getByRole("button", { name: "Copy", exact: true })
+            .locator("..")
+            .boundingBox();
+          assert.ok(visibility && roomCode);
+          assert.equal(visibility.width, roomCode.width);
+          assert.equal(visibility.height, roomCode.height);
+        }
 
-      await help.click();
-      const tutorial = page.getByRole("dialog", { name: "How to play", exact: true });
-      await tutorial.getByText(
-        "The player who Squeaked receives an additional ten points, other players lose a point for every card left in their Squeak deck.",
-        { exact: true },
-      ).waitFor();
-      await page.keyboard.press("Escape");
-      await tutorial.waitFor({ state: "detached" });
+        await help.click();
+        const tutorial = page.getByRole("dialog", {
+          name: "How to play",
+          exact: true,
+        });
+        await tutorial
+          .getByText(
+            "The player who Squeaked receives an additional ten points, other players lose a point for every card left in their Squeak deck.",
+            { exact: true },
+          )
+          .waitFor();
+        await page.keyboard.press("Escape");
+        await tutorial.waitFor({ state: "detached" });
+      }
+    } finally {
+      await page.close();
     }
-  } finally {
-    await page.close();
-  }
-});
+  });
+}
 
 void test("the desktop ping tooltip updates while open using round-trip time", async () => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 844 } });

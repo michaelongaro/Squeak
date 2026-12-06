@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { IoClose } from "react-icons/io5";
 import { AiOutlineInfoCircle } from "react-icons/ai";
@@ -7,14 +7,68 @@ import labeledPlayerContainer from "../../../public/tutorial/labeledPlayerContai
 import mobileLabeledPlayerContainer from "../../../public/tutorial/mobileLabeledPlayerContainer.png";
 import boardPlacementExample from "../../../public/tutorial/boardPlacementExample.jpg";
 import { GiClubs, GiHearts, GiSpades } from "react-icons/gi";
+import { MdQuestionMark } from "react-icons/md";
 import squeakStackPlacementExample from "../../../public/tutorial/squeakStackPlacementExample.png";
 import { Button } from "~/components/ui/button";
 import { useRoomStore } from "~/context/RoomContext";
 import {
+  Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from "~/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
+
+export function TutorialButton({
+  className,
+  label = "How to play",
+  tooltipSide = "left",
+}: {
+  className?: string;
+  label?: string;
+  tooltipSide?: "left" | "right";
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <TooltipTrigger
+            aria-label={label}
+            render={
+              <DialogTrigger
+                render={
+                  <Button
+                    variant="text"
+                    className={cn("size-10 !p-0 md:size-11", className)}
+                  >
+                    <MdQuestionMark size="1.5rem" />
+                  </Button>
+                }
+              />
+            }
+          />
+          <TooltipContent
+            side={tooltipSide}
+            sideOffset={8}
+            className="baseFlex gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
+          >
+            <p>{label}</p>
+          </TooltipContent>
+          <TutorialDialog setShowDialog={setOpen} />
+        </Dialog>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 interface ITutorialDialog {
   setShowDialog: React.Dispatch<React.SetStateAction<boolean>>;

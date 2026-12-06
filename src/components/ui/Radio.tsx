@@ -1,11 +1,13 @@
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 interface IRadio {
   values: (string | number)[];
   currentValueIndex: number;
   onClickFunctions: (() => void)[];
+  className?: string;
   disabledIndicies?: number[];
   minHeight?: string;
   forMobileLeaderboard?: boolean;
@@ -15,6 +17,7 @@ function Radio({
   values,
   currentValueIndex,
   onClickFunctions,
+  className,
   disabledIndicies,
   minHeight,
   forMobileLeaderboard,
@@ -24,7 +27,10 @@ function Radio({
 
   return (
     <div
-      className={`baseFlex relative h-full w-full snap-x snap-mandatory !justify-start overflow-x-auto rounded-md border-2 border-lightGreen transition-all`}
+      className={cn(
+        "baseFlex relative h-full w-full snap-x snap-mandatory !justify-start overflow-x-auto rounded-md border-2 border-lightGreen transition-all",
+        className,
+      )}
     >
       {values.map((value, index) => (
         <RadioButton

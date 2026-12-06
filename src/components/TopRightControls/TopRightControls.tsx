@@ -76,7 +76,9 @@ import {
   TbAntennaBars4,
   TbAntennaBars5,
 } from "react-icons/tb";
-import TutorialDialog from "~/components/dialogs/TutorialDialog";
+import TutorialDialog, {
+  TutorialButton,
+} from "~/components/dialogs/TutorialDialog";
 import FriendsListSheet from "~/components/sheets/FriendsListSheet";
 
 const obscenityMatcher = new RegExpMatcher({
@@ -293,41 +295,6 @@ function Controls({
     );
   }
 
-  const tutorialLabel = isLobbyRoute ? "How to play" : "Rules";
-  const tutorialControl = (
-    <TooltipProvider>
-      <Tooltip>
-        <Dialog open={showTutorialDialog} onOpenChange={setShowTutorialDialog}>
-          <TooltipTrigger
-            aria-label={tutorialLabel}
-            className={
-              isLobbyRoute
-                ? "text-lightGreen"
-                : "!absolute right-3 bottom-3 z-[500] text-lightGreen"
-            }
-            render={
-              <DialogTrigger
-                render={
-                  <Button variant="text" className="size-10 !p-0 md:size-11">
-                    <MdQuestionMark size="1.5rem" />
-                  </Button>
-                }
-              />
-            }
-          />
-          <TooltipContent
-            side={isLobbyRoute ? "left" : "right"}
-            sideOffset={8}
-            className="baseFlex z-[500] gap-2 rounded-md border-2 bg-gradient-to-br from-green-800 to-green-850 px-4 py-1 text-lightGreen"
-          >
-            <p>{tutorialLabel}</p>
-          </TooltipContent>
-          <TutorialDialog setShowDialog={setShowTutorialDialog} />
-        </Dialog>
-      </Tooltip>
-    </TooltipProvider>
-  );
-
   return (
     <>
       <div
@@ -338,7 +305,9 @@ function Controls({
           asPath.includes("/game") ? "baseFlex" : "baseVertFlex"
         } fixed top-1 right-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:top-4 lg:right-4`}
       >
-        {isLobbyRoute && tutorialControl}
+        {route === "/join/[...roomCode]" && !connectedToRoom && (
+          <TutorialButton />
+        )}
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
             <div
@@ -554,7 +523,13 @@ function Controls({
         )}
       </div>
 
-      {route !== "/" && !isLobbyRoute && tutorialControl}
+      {route !== "/" && !isLobbyRoute && (
+        <TutorialButton
+          className="!absolute right-3 bottom-3 z-[500]"
+          label="Rules"
+          tooltipSide="right"
+        />
+      )}
     </>
   );
 }

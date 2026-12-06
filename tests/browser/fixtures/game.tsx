@@ -13,7 +13,8 @@ import RoundDialog from "~/components/dialogs/RoundDialog";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
 import CreateRoom from "~/pages/create";
-import JoinRoom from "~/pages/join/[...roomCode]";
+import JoinRoom from "~/pages/join";
+import JoinRoomByCode from "~/pages/join/[...roomCode]";
 import Play from "~/pages/game/[...roomCode]";
 import {
   AlertDialog,
@@ -140,9 +141,11 @@ function RoomFixture() {
 
   const RoomPage = path.startsWith("/game/")
     ? Play
-    : path.startsWith("/join/")
+    : path === "/join"
       ? JoinRoom
-      : CreateRoom;
+      : path.startsWith("/join/")
+        ? JoinRoomByCode
+        : CreateRoom;
   return (
     <TopRightControls>
       <RoomPage />
@@ -331,7 +334,9 @@ createRoot(document.getElementById("root")!).render(
       <RoomProvider>
         {params.has("volume") ? (
           <VolumeFixture />
-        ) : params.has("create") || params.has("multiplayer") ? (
+        ) : params.has("create") ||
+          params.has("multiplayer") ||
+          location.pathname === "/join" ? (
           <RoomFixture />
         ) : params.has("in-game") ? (
           <TopRightControls>

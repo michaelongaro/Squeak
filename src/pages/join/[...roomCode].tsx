@@ -7,6 +7,7 @@ import { BiArrowBack } from "react-icons/bi";
 import { FaUsers } from "react-icons/fa";
 import { IoSettingsSharp } from "react-icons/io5";
 import { MdCopyAll } from "react-icons/md";
+import RoomHeader from "~/components/layout/RoomHeader";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerName from "~/components/playerIcons/PlayerName";
@@ -414,11 +415,11 @@ function JoinRoom() {
               onPointerCancel={() => {
                 setHoveringOnStartGameButton(false);
               }}
-              className="baseFlex w-full !justify-between px-1.5"
+              className="baseFlex w-full !justify-between gap-3 px-1.5"
             >
               <Button
                 variant={"secondary"}
-                className="size-10"
+                className="size-10 shrink-0"
                 onClick={() => {
                   push("/");
                 }}
@@ -432,7 +433,7 @@ function JoinRoom() {
                   username.length === 0 ||
                   joinRoomText !== "Join room"
                 }
-                className="my-2 gap-4 px-6 font-medium"
+                className="my-2 gap-4 font-medium"
                 onClick={() => {
                   setJoinRoomText("Loading");
 
@@ -505,7 +506,7 @@ function JoinRoom() {
               transition={{ duration: 0.5 }}
               className="baseVertFlex relative gap-8"
             >
-              <div className="baseFlex sticky top-0 left-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
+              <RoomHeader>
                 <Button
                   variant={"secondary"}
                   disabled={showExitRoomSpinner}
@@ -571,7 +572,7 @@ function JoinRoom() {
                     "Join room"
                   )}
                 </div>
-              </div>
+              </RoomHeader>
 
               <div className="baseVertFlex gap-8 text-lightGreen">
                 <fieldset className="baseVertFlex gap-4 rounded-md border-2 border-white p-4">

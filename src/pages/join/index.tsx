@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { IoHome } from "react-icons/io5";
 import PublicRooms from "~/components/JoinRoom/PublicRooms";
+import RoomHeader from "~/components/layout/RoomHeader";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -202,7 +203,7 @@ function JoinRoom() {
       className="baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:!justify-center tablet:pt-16"
     >
       <div className="baseVertFlex relative gap-4">
-        <div className="baseFlex sticky top-0 left-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
+        <RoomHeader>
           <Button
             variant={"secondary"}
             aria-label="Home"
@@ -220,7 +221,7 @@ function JoinRoom() {
           >
             Join room
           </div>
-        </div>
+        </RoomHeader>
 
         <div className="baseVertFlex mt-4 gap-8 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-4 text-lightGreen">
           <div className="baseVertFlex !items-start gap-4">

@@ -13,6 +13,7 @@ import {
   type ICurrentRoomMetadata,
 } from "~/types/socket";
 import { IoSettingsSharp } from "react-icons/io5";
+import RoomHeader from "~/components/layout/RoomHeader";
 import { FaRobot } from "react-icons/fa6";
 import PlayerName from "~/components/playerIcons/PlayerName";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
@@ -347,7 +348,7 @@ function CreateRoom() {
       className="baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:!justify-center tablet:pt-16"
     >
       <div className="baseVertFlex relative gap-8">
-        <div className="baseFlex sticky top-0 left-0 z-[105] w-screen !justify-start gap-4 border-b-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-2 shadow-lg tablet:relative tablet:w-full tablet:bg-none tablet:shadow-none">
+        <RoomHeader>
           <Button
             variant={"secondary"}
             disabled={showExitRoomSpinner}
@@ -427,7 +428,7 @@ function CreateRoom() {
               "Create room"
             )}
           </div>
-        </div>
+        </RoomHeader>
 
         {!connectedToRoom && (
           <div className="baseVertFlex gap-4 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-4">
@@ -576,76 +577,79 @@ function CreateRoom() {
             </div>
 
             <Label>Room visibility:</Label>
-            <Radio
-              values={["Public", "Private"]}
-              currentValueIndex={["Public", "Private"].indexOf(
-                roomConfig.isPublic ? "Public" : "Private",
-              )}
-              onClickFunctions={[
-                () => updateRoomConfig("isPublic", true),
-                () => updateRoomConfig("isPublic", false),
-              ]}
-            />
+            <Label className="row-start-4">Room code:</Label>
+            <div className="col-start-2 row-span-2 row-start-3 grid grid-rows-subgrid items-center justify-self-center">
+              <Radio
+                className="h-10"
+                values={["Public", "Private"]}
+                currentValueIndex={["Public", "Private"].indexOf(
+                  roomConfig.isPublic ? "Public" : "Private",
+                )}
+                onClickFunctions={[
+                  () => updateRoomConfig("isPublic", true),
+                  () => updateRoomConfig("isPublic", false),
+                ]}
+              />
 
-            <Label>Room code:</Label>
-            <div className="baseFlex gap-2 self-stretch sm:gap-4">
-              <div className="text-lightGreen tabular-nums">
-                {roomConfig.code}
+              <div className="baseFlex gap-2 sm:gap-4">
+                <div className="text-lightGreen tabular-nums">
+                  {roomConfig.code}
+                </div>
+
+                <Button
+                  variant={"secondary"}
+                  disabled={copyRoomCodeButtonText !== "Copy"}
+                  className="w-29 shrink-0"
+                  onClick={() => {
+                    setCopyRoomCodeButtonText("Copied");
+                    navigator.clipboard.writeText(
+                      `${process.env.NEXT_PUBLIC_DOMAIN_URL}/join/${roomConfig.code}`,
+                    );
+                    setTimeout(() => setCopyRoomCodeButtonText("Copy"), 1750);
+                  }}
+                >
+                  <AnimatePresence mode={"popLayout"} initial={false}>
+                    <motion.div
+                      key={copyRoomCodeButtonText}
+                      initial={{ opacity: 0, y: -20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 20 }}
+                      transition={{
+                        duration: 0.25,
+                      }}
+                      className="baseFlex gap-2 text-sm"
+                    >
+                      {copyRoomCodeButtonText}
+                      {copyRoomCodeButtonText === "Copy" && (
+                        <MdCopyAll size={"1.25rem"} />
+                      )}
+                      {copyRoomCodeButtonText === "Copied" && (
+                        <svg
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          className="text-offwhite size-5"
+                        >
+                          <motion.path
+                            initial={{ pathLength: 0 }}
+                            animate={{ pathLength: 1 }}
+                            transition={{
+                              delay: 0.2,
+                              type: "tween",
+                              ease: "easeOut",
+                              duration: 0.3,
+                            }}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M5 13l4 4L19 7"
+                          />
+                        </svg>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </Button>
               </div>
-
-              <Button
-                variant={"secondary"}
-                disabled={copyRoomCodeButtonText !== "Copy"}
-                className="h-full flex-1"
-                onClick={() => {
-                  setCopyRoomCodeButtonText("Copied");
-                  navigator.clipboard.writeText(
-                    `${process.env.NEXT_PUBLIC_DOMAIN_URL}/join/${roomConfig.code}`,
-                  );
-                  setTimeout(() => setCopyRoomCodeButtonText("Copy"), 1750);
-                }}
-              >
-                <AnimatePresence mode={"popLayout"} initial={false}>
-                  <motion.div
-                    key={copyRoomCodeButtonText}
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 20 }}
-                    transition={{
-                      duration: 0.25,
-                    }}
-                    className="baseFlex gap-2 text-sm"
-                  >
-                    {copyRoomCodeButtonText}
-                    {copyRoomCodeButtonText === "Copy" && (
-                      <MdCopyAll size={"1.25rem"} />
-                    )}
-                    {copyRoomCodeButtonText === "Copied" && (
-                      <svg
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        className="text-offwhite size-5"
-                      >
-                        <motion.path
-                          initial={{ pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={{
-                            delay: 0.2,
-                            type: "tween",
-                            ease: "easeOut",
-                            duration: 0.3,
-                          }}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M5 13l4 4L19 7"
-                        />
-                      </svg>
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-              </Button>
             </div>
           </div>
         </fieldset>
