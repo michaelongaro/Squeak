@@ -452,20 +452,6 @@ for (const [title, path] of [
           assert.ok(helpBox.x > home.x + home.width);
         }
 
-        if (title === "Create room") {
-          const visibility = await page
-            .getByRole("button", { name: "Public", exact: true })
-            .locator("..")
-            .boundingBox();
-          const roomCode = await page
-            .getByRole("button", { name: "Copy", exact: true })
-            .locator("..")
-            .boundingBox();
-          assert.ok(visibility && roomCode);
-          assert.equal(visibility.width, roomCode.width);
-          assert.equal(visibility.height, roomCode.height);
-        }
-
         await help.click();
         const tutorial = page.getByRole("dialog", {
           name: "How to play",
@@ -485,6 +471,71 @@ for (const [title, path] of [
     }
   });
 }
+
+void test("all room settings rows use the full panel width on mobile", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?create`);
+    const settings = page.getByRole("group", { name: "Room settings" });
+    const button = (name: string) =>
+      settings.getByRole("button", { name, exact: true });
+    const visibility = button("Public").locator("..");
+    const roomCode = button("Copy").locator("..");
+    const rows = [
+      ["Points to win:", button("-25"), button("+25"), 16],
+      [
+        "Players:",
+        button("Decrease player limit"),
+        button("Increase player limit"),
+        16,
+      ],
+      ["Room visibility:", visibility, visibility, 0],
+      ["Room code:", roomCode.getByText(/^\d{6}$/), button("Copy"), 0],
+    ] as const;
+
+    for (const width of [390, 320, 1024, 1500]) {
+      await page.setViewportSize({ width, height: 844 });
+      const visibilityBox = await visibility.boundingBox();
+      const roomCodeBox = await roomCode.boundingBox();
+      assert.ok(visibilityBox && roomCodeBox);
+      assert.equal(visibilityBox.width, roomCodeBox.width);
+      assert.equal(visibilityBox.height, roomCodeBox.height);
+
+      if (width >= 640) continue;
+
+      const panel = await settings.boundingBox();
+      assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width);
+      const columnLeft = visibilityBox.x;
+      const columnRight = columnLeft + visibilityBox.width;
+      const rightInset = panel.x + panel.width - columnRight;
+      for (const [label, firstControl, lastControl, padding] of rows) {
+        const [labelBox, first, last] = await Promise.all([
+          settings.getByText(label, { exact: true }).boundingBox(),
+          firstControl.boundingBox(),
+          lastControl.boundingBox(),
+        ]);
+        assert.ok(labelBox && first && last);
+        assert.ok(
+          columnLeft - (labelBox.x + labelBox.width) >= 16,
+          `${label} should be at least 16px from the control column at ${width}px`,
+        );
+        assert.ok(
+          Math.abs(first.x - columnLeft - padding) <= 1 &&
+            Math.abs(columnRight - (last.x + last.width) - padding) <= 1,
+          `${label} controls should sit ${padding}px from both column edges at ${width}px`,
+        );
+        const leftInset = labelBox.x - panel.x;
+        assert.ok(
+          Math.abs(rightInset - leftInset) <= 1,
+          `${label} should use the full panel width at ${width}px`,
+        );
+      }
+    }
+  } finally {
+    await page.close();
+  }
+});
 
 void test("the desktop ping tooltip updates while open using round-trip time", async () => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 844 } });

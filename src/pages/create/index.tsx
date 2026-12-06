@@ -77,7 +77,7 @@ const botNames = [
 ];
 
 const roomStepperClassName =
-  "baseFlex w-full gap-4 sm:!justify-between sm:gap-2 sm:px-4";
+  "baseFlex w-full !justify-between gap-4 sm:gap-2 px-4";
 const roomStepperValueClassName = "w-8 shrink-0 text-center tabular-nums";
 
 function CreateRoom() {
@@ -207,7 +207,10 @@ function CreateRoom() {
       setShowCountdown(true);
       setStartRoundCountdownValue(3);
       countdownTimers = [2, 1].map((value, index) =>
-        setTimeout(() => setStartRoundCountdownValue(value), 1500 + index * 1000),
+        setTimeout(
+          () => setStartRoundCountdownValue(value),
+          1500 + index * 1000,
+        ),
       );
     }
 
@@ -258,7 +261,10 @@ function CreateRoom() {
     setStartGameButtonText("Loading");
     socket.timeout(5000).emit(
       "broadcastRoomActionCountdown",
-      { code: roomConfig.code, type: "startRound" } satisfies ILobbyStartAction,
+      {
+        code: roomConfig.code,
+        type: "startRound",
+      } satisfies ILobbyStartAction,
       (error: Error | null, accepted: boolean) => {
         if (error || !accepted) setStartGameButtonText("Start game");
       },
@@ -503,13 +509,13 @@ function CreateRoom() {
           </div>
         )}
 
-        <fieldset className="w-[350px] rounded-md border-2 border-white p-2 sm:min-w-[450px] sm:p-4">
+        <fieldset className="w-[350px] max-w-[calc(100vw-1rem)] rounded-md border-2 border-white p-2 sm:min-w-[450px] sm:p-4">
           <legend className="baseFlex gap-2 pr-4 pl-4 text-left text-lg text-lightGreen">
             <IoSettingsSharp size={"1.25rem"} />
             Room settings
           </legend>
 
-          <div className="grid grid-cols-[0.42fr_0.58fr] grid-rows-4 items-center gap-y-4 p-1 text-lightGreen sm:grid-cols-2 sm:p-2">
+          <div className="grid grid-cols-[2fr_3fr] grid-rows-4 items-center gap-4 p-1 text-lightGreen sm:grid-cols-2 sm:gap-x-0 sm:p-2">
             <Label>Points to win:</Label>
             <div className={roomStepperClassName}>
               <Button
@@ -578,7 +584,7 @@ function CreateRoom() {
 
             <Label>Room visibility:</Label>
             <Label className="row-start-4">Room code:</Label>
-            <div className="col-start-2 row-span-2 row-start-3 grid grid-rows-subgrid items-center justify-self-center">
+            <div className="col-start-2 row-span-2 row-start-3 grid grid-rows-subgrid items-center sm:justify-self-center">
               <Radio
                 className="h-10"
                 values={["Public", "Private"]}
@@ -591,7 +597,7 @@ function CreateRoom() {
                 ]}
               />
 
-              <div className="baseFlex gap-2 sm:gap-4">
+              <div className="flex items-center justify-between gap-2 sm:justify-center sm:gap-4">
                 <div className="text-lightGreen tabular-nums">
                   {roomConfig.code}
                 </div>
