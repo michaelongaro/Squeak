@@ -5,26 +5,7 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
-import { useEffect, useState } from "react";
-
-function calculateDelay(place: number) {
-  const baseDelay = 0.2; // Base delay in seconds
-  const delayIncrement = 0.05; // Increment delay in seconds
-
-  switch (place) {
-    case 10000:
-      return baseDelay;
-    case 1000:
-      return baseDelay + delayIncrement;
-    case 100:
-      return baseDelay + delayIncrement * 2;
-    case 10:
-      return baseDelay + delayIncrement * 3;
-    case 1:
-    default:
-      return baseDelay + delayIncrement * 4;
-  }
-}
+import { useEffect } from "react";
 
 interface AnimatedNumbers {
   value: number;
@@ -43,17 +24,19 @@ function AnimatedNumbers({
 
   return (
     <div
-      style={{ fontSize }}
+      style={{ fontSize, height }}
       className="flex space-x-0 overflow-hidden rounded"
     >
+      <span className="sr-only">{value}</span>
       {isNegative && (
         <motion.div
           key="negative-sign"
+          aria-hidden="true"
           initial={{ opacity: 0, width: 0 }}
           animate={{ opacity: 1, width: "1ch" }}
           exit={{ opacity: 0, width: 0 }}
           transition={{ duration: 0.2 }}
-          className="relative w-[1ch]"
+          className="flex w-[1ch] items-center justify-center"
         >
           -
         </motion.div>
@@ -95,24 +78,6 @@ function Digit({
     mass: 1,
   });
 
-  const [startAnimation, setStartAnimation] = useState(false);
-
-  useEffect(() => {
-    // Delay initiation based on place value
-    const delay = calculateDelay(place);
-    const timeoutId = setTimeout(() => {
-      setStartAnimation(true);
-    }, delay);
-
-    return () => clearTimeout(timeoutId);
-  }, [place]);
-
-  useEffect(() => {
-    if (startAnimation) {
-      animatedValue.set(Math.floor(value / place));
-    }
-  }, [startAnimation, value, place, animatedValue]);
-
   useEffect(() => {
     animatedValue.set(valueRoundedToPlace);
   }, [animatedValue, valueRoundedToPlace]);
@@ -120,6 +85,7 @@ function Digit({
   return (
     <motion.div
       key={place}
+      aria-hidden="true"
       style={{ height }}
       initial={{ opacity: 0, width: 0 }}
       animate={{ opacity: 1, width: "1ch" }}

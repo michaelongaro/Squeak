@@ -1,5 +1,16 @@
-.playerScores[data-scroll-up],
-.playerScores[data-scroll-down] {
+@property --player-scores-top-mask {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: black;
+}
+
+@property --player-scores-bottom-mask {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: black;
+}
+
+.playerScores {
   mask-image: linear-gradient(
     to bottom,
     var(--player-scores-top-mask, black),
@@ -7,6 +18,9 @@
     black calc(100% - 0.75rem),
     var(--player-scores-bottom-mask, black)
   );
+  transition:
+    --player-scores-top-mask 180ms ease-out,
+    --player-scores-bottom-mask 180ms ease-out;
 }
 
 .playerScores[data-scroll-up] {
@@ -15,4 +29,10 @@
 
 .playerScores[data-scroll-down] {
   --player-scores-bottom-mask: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playerScores {
+    transition: none;
+  }
 }

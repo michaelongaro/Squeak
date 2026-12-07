@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactElement } from "react";
+import { useState, type ComponentProps, type ReactElement } from "react";
 
 import PlayerCustomizationPicker from "~/components/playerIcons/PlayerCustomizationPicker";
 import PlayerCustomizationPreview from "~/components/playerIcons/PlayerCustomizationPreview";
@@ -14,13 +14,25 @@ export default function PlayerCustomizationDrawer({
   trigger,
   ...pickerProps
 }: PlayerCustomizationDrawerProps) {
+  const [touchPressed, setTouchPressed] = useState(false);
   const label =
     type === "avatar" ? "Customize avatar" : `Customize card ${type}`;
+
+  function releaseTouch() {
+    setTouchPressed(false);
+  }
 
   return (
     <Drawer>
       <DrawerTrigger
         aria-label={label}
+        className={touchPressed ? "brightness-75" : "active:brightness-75"}
+        onPointerDown={(event) => {
+          if (event.pointerType === "touch") setTouchPressed(true);
+        }}
+        onPointerUp={releaseTouch}
+        onPointerCancel={releaseTouch}
+        onLostPointerCapture={releaseTouch}
         render={
           trigger ?? (
             <button

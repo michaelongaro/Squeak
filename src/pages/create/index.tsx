@@ -32,6 +32,7 @@ import {
   englishRecommendedTransformers,
 } from "obscenity";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
+import useLobbyStartCountdown from "~/hooks/useLobbyStartCountdown";
 import { Label } from "~/components/ui/label";
 import { Button } from "~/components/ui/button";
 import { useRouter } from "next/router";
@@ -131,9 +132,7 @@ function CreateRoom() {
   const [copyRoomCodeButtonText, setCopyRoomCodeButtonText] =
     useState<string>("Copy");
 
-  const [startRoundCountdownValue, setStartRoundCountdownValue] =
-    useState<number>(3);
-  const [showCountdown, setShowCountdown] = useState<boolean>(false);
+  const { countdown, resetCountdown } = useLobbyStartCountdown();
 
   // needs !connectedToRoom for when player inherits ownership of room after prev
   // host leaves, otherwise this effect would be overwriting the current room config
@@ -159,8 +158,6 @@ function CreateRoom() {
   ]);
 
   useEffect(() => {
-    let countdownTimers: ReturnType<typeof setTimeout>[] = [];
-
     function handleRoomWasCreated({
       roomConfig,
       playerMetadata,
@@ -202,18 +199,6 @@ function CreateRoom() {
       setRoomConfig(roomConfig);
     }
 
-    function handleStartRoundCountdown() {
-      if (countdownTimers.length > 0) return;
-      setShowCountdown(true);
-      setStartRoundCountdownValue(3);
-      countdownTimers = [2, 1].map((value, index) =>
-        setTimeout(
-          () => setStartRoundCountdownValue(value),
-          1500 + index * 1000,
-        ),
-      );
-    }
-
     function handleRejoinedGame({
       roomConfig: currentRoom,
     }: ICurrentRoomMetadata) {
@@ -226,7 +211,6 @@ function CreateRoom() {
     socket.on("playerMetadataUpdated", handlePlayerMetadataUpdated);
     socket.on("roomConfigUpdated", handleRoomConfigUpdated);
     socket.on("navigateToPlayScreen", handleNavigateToPlayScreen);
-    socket.on("startRoundCountdown", handleStartRoundCountdown);
     socket.on("currentRoomMetadata", handleRejoinedGame);
 
     return () => {
@@ -234,9 +218,7 @@ function CreateRoom() {
       socket.off("playerMetadataUpdated", handlePlayerMetadataUpdated);
       socket.off("roomConfigUpdated", handleRoomConfigUpdated);
       socket.off("navigateToPlayScreen", handleNavigateToPlayScreen);
-      socket.off("startRoundCountdown", handleStartRoundCountdown);
       socket.off("currentRoomMetadata", handleRejoinedGame);
-      countdownTimers.forEach(clearTimeout);
     };
   }, [
     setConnectedToRoom,
@@ -372,10 +354,9 @@ function CreateRoom() {
                   if (connectedToRoom) {
                     setShowExitRoomSpinner(false);
                     setConfigAndMetadataInitialized(false);
-                    setShowCountdown(false);
+                    resetCountdown();
                     setCreateButtonText("Create");
                     setStartGameButtonText("Start game");
-                    setStartRoundCountdownValue(3);
                   }
                 },
                 connectedToRoom ? 500 : 0,
@@ -754,7 +735,7 @@ function CreateRoom() {
             </section>
 
             <AnimatePresence mode="wait">
-              {!showCountdown ? (
+              {countdown === null ? (
                 <motion.div
                   key={"waitingForHostToStart"}
                   initial={{ opacity: 0 }}
@@ -822,7 +803,7 @@ function CreateRoom() {
                 >
                   Game starting in{" "}
                   <AnimatedNumbers
-                    value={startRoundCountdownValue}
+                    value={countdown}
                     fontSize={16}
                     padding={2}
                   />

@@ -1,5 +1,6 @@
 import type { Server } from "socket.io";
 import type { IGameData, IMiscRoomData, IRoomData } from "~/types/socket";
+import { boardCardFlightMs } from "~/utils/roundTiming";
 import { chooseBotMove } from "../helpers/chooseBotMove";
 import { handToBoard } from "../helpers/handToBoard";
 import { handToSqueak } from "../helpers/handToSqueak";
@@ -9,7 +10,7 @@ import { squeakToSqueak } from "../helpers/squeakToSqueak";
 import { drawFromDeck } from "./drawFromDeckHandler";
 import { generateAndEmitScoreboard } from "./roundOverHandler";
 
-const minTimestampDelays = {
+const reactionDelays = {
   Easy: 3500,
   Medium: 3000,
   Hard: 2500,
@@ -50,9 +51,14 @@ export function botMoveHandler(
   }
 
   const now = Date.now();
-  const cooldown = minTimestampDelays[difficulty];
+  // Board state changes at approval, but players see the card after its flight.
+  const cooldown = boardCardFlightMs + reactionDelays[difficulty];
+  const pileReadyAt = (row: number, col: number) => {
+    const playedAt = misc.boardTimestamps[row]?.[col];
+    return playedAt ? playedAt + cooldown : 0;
+  };
   const move = chooseBotMove(bot, game.board, difficulty, (row, col) =>
-    Math.max(0, (misc.boardTimestamps[row]?.[col] ?? 0) + cooldown - now),
+    Math.max(0, pileReadyAt(row, col) - now),
   );
   const context = { io, gameData, playerID, roomCode };
 
@@ -77,7 +83,7 @@ export function botMoveHandler(
     if (
       misc.preventOtherPlayersFromSqueaking ||
       game.board[row]?.[col] !== top ||
-      Date.now() - (misc.boardTimestamps[row]?.[col] ?? 0) < cooldown
+      Date.now() < pileReadyAt(row, col)
     )
       return;
 

@@ -25,6 +25,7 @@ import {
   DEFAULT_COLOR,
   normalizeAvatarPath,
 } from "~/utils/playerMetadataDefaults";
+import { boardCardFlightMs } from "~/utils/roundTiming";
 import classes from "./Play.module.css";
 import StaticCard from "./StaticCard";
 
@@ -289,7 +290,7 @@ function BoardPlayLayer({
       setProposedCardBoxShadow({
         id: data.endID,
         boxShadowValue: "0px 0px 4px 3px hsl(120, 100%, 86%)",
-        durationMs: 375,
+        durationMs: boardCardFlightMs,
       });
     }
     setPlays((current) => {
@@ -359,6 +360,7 @@ function BoardPlayLayer({
     <div
       ref={layerRef}
       data-round-card-phase={clearingRoundCards ? "clearing" : undefined}
+      style={{ "--board-card-flight": `${boardCardFlightMs}ms` } as CSSProperties}
       className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[175] overflow-hidden tablet:z-[300]`}
     >
       {plays.map(

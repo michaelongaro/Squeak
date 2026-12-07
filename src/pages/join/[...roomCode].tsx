@@ -23,6 +23,7 @@ import {
 } from "obscenity";
 import { useUserIDContext } from "../../context/UserIDContext";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
+import useLobbyStartCountdown from "~/hooks/useLobbyStartCountdown";
 import type {
   ICurrentRoomMetadata,
   IGameMetadata,
@@ -95,9 +96,7 @@ function JoinRoom() {
   const [copyRoomCodeButtonText, setCopyRoomCodeButtonText] =
     useState<string>("Copy invite link");
 
-  const [startRoundCountdownValue, setStartRoundCountdownValue] =
-    useState<number>(3);
-  const [showCountdown, setShowCountdown] = useState<boolean>(false);
+  const { countdown, resetCountdown } = useLobbyStartCountdown();
 
   const { data: roomResult } = api.rooms.findRoomByCode.useQuery(
     {
@@ -161,33 +160,15 @@ function JoinRoom() {
       }
     }
 
-    function handleStartRoundCountdown() {
-      setShowCountdown(true);
-
-      setTimeout(() => {
-        setStartRoundCountdownValue(3);
-
-        setTimeout(() => {
-          setStartRoundCountdownValue(2);
-
-          setTimeout(() => {
-            setStartRoundCountdownValue(1);
-          }, 1000);
-        }, 1000);
-      }, 500);
-    }
-
     socket.on("playerMetadataUpdated", handlePlayerMetadataUpdated);
     socket.on("roomConfigUpdated", handleRoomConfigUpdated);
     socket.on("navigateToPlayScreen", handleNavigateToPlayScreen);
-    socket.on("startRoundCountdown", handleStartRoundCountdown);
     socket.on("currentRoomMetadata", handleRejoinedGame);
 
     return () => {
       socket.off("playerMetadataUpdated", handlePlayerMetadataUpdated);
       socket.off("roomConfigUpdated", handleRoomConfigUpdated);
       socket.off("navigateToPlayScreen", handleNavigateToPlayScreen);
-      socket.off("startRoundCountdown", handleStartRoundCountdown);
       socket.off("currentRoomMetadata", handleRejoinedGame);
     };
   }, [
@@ -517,8 +498,7 @@ function JoinRoom() {
 
                     setTimeout(() => {
                       leaveRoom();
-                      setShowCountdown(false);
-                      setStartRoundCountdownValue(3);
+                      resetCountdown();
                     }, 500);
                   }}
                 >
@@ -724,7 +704,7 @@ function JoinRoom() {
                 </section>
 
                 <AnimatePresence mode="wait">
-                  {!showCountdown ? (
+                  {countdown === null ? (
                     <motion.div
                       key={"waitingForHostToStart"}
                       initial={{ opacity: 0 }}
@@ -759,7 +739,7 @@ function JoinRoom() {
                     >
                       Game starting in{" "}
                       <AnimatedNumbers
-                        value={startRoundCountdownValue}
+                        value={countdown}
                         fontSize={16}
                         padding={2}
                       />

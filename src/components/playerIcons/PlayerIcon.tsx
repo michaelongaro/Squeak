@@ -25,6 +25,7 @@ interface IPlayerIcon {
   avatarPath?: string;
   borderColor?: string;
   size: string;
+  avatarPadding?: string;
   username?: string;
   truncateUsername?: boolean;
   playerID?: string;
@@ -46,6 +47,7 @@ function PlayerIcon({
   avatarPath,
   borderColor,
   size,
+  avatarPadding,
   truncateUsername,
   showAddFriendButton,
   playerID,
@@ -161,6 +163,7 @@ function PlayerIcon({
                 style={{
                   width: size,
                   height: size,
+                  padding: avatarPadding,
                 }}
                 className="p-2"
                 src={avatarPath}

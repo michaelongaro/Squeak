@@ -8,7 +8,7 @@ import type {
   PlayerSocket,
 } from "~/types/socket";
 import { MIN_ROOM_PLAYERS } from "~/types/room";
-import { roundCardTransitionMs } from "~/utils/roundTiming";
+import { roomCountdownMs, roundCardTransitionMs } from "~/utils/roundTiming";
 import { scheduleRoundTask } from "../helpers/scheduleRoundTask";
 import type { resetGameHandler } from "./resetGameHandler";
 import type { startGameHandler } from "./startGameHandler";
@@ -77,12 +77,13 @@ export function broadcastRoomActionCountdownHandler(
           void startGame({ roomCode, firstRound: true }).catch(
             (error: unknown) => console.error(error),
           );
-        }, 3000);
+        }, roomCountdownMs);
         return;
       }
 
       const { round } = action;
       const gameIsFinished = scoreboard?.gameWinnerID != null;
+      const returnCountdownDelayMs = 1000;
       if (gameIsFinished) {
         scheduleRoundTask(
           gameData,
@@ -90,7 +91,7 @@ export function broadcastRoomActionCountdownHandler(
           () => {
             recipients.emit("returnToRoomCountdown", hostUserID);
           },
-          1000,
+          returnCountdownDelayMs,
         );
       } else {
         recipients.emit("startRoundCountdown", hostUserID);
@@ -119,7 +120,8 @@ export function broadcastRoomActionCountdownHandler(
             })
             .catch((error: unknown) => console.error(error));
         },
-        gameIsFinished ? 4000 : roundCardTransitionMs + 1000,
+        roomCountdownMs +
+          (gameIsFinished ? returnCountdownDelayMs : roundCardTransitionMs),
       );
     },
   );

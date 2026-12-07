@@ -13,6 +13,7 @@ import type {
   PlayerSocket,
 } from "../src/types/socket";
 import { createDeck } from "../src/utils/generateDeckAndSqueakCards";
+import { boardCardFlightMs } from "../src/utils/roundTiming";
 
 // Never load real credentials or connect to the project database in these tests.
 process.env.SKIP_ENV_VALIDATION = "1";
@@ -161,10 +162,15 @@ void test("an Expert bot follows a planned setup through to a Squeak refill", (t
   assert.deepEqual(bot.hand, [ace]);
   t.mock.timers.tick(3000);
   move();
-  assert.deepEqual(game.board[0]![0], ace);
-  t.mock.timers.tick(3000);
+  const aceRow = game.board.find((row) => row.includes(ace))!;
+  const aceCol = aceRow.indexOf(ace);
+  assert.ok(aceCol >= 0);
+
   move();
-  assert.deepEqual(game.board[0]![0], two);
+  t.mock.timers.tick(boardCardFlightMs + 499);
+  assert.deepEqual(aceRow[aceCol], ace);
+  t.mock.timers.tick(1);
+  assert.deepEqual(aceRow[aceCol], two);
   t.mock.timers.tick(500);
   assert.deepEqual(bot.squeakHand[0], [refill]);
   assert.equal(bot.squeakDeck.length, 1);
@@ -174,6 +180,27 @@ void test("an Expert bot follows a planned setup through to a Squeak refill", (t
     "cardDropApproved",
     "cardDrawnFromSqueakDeck",
   ]);
+});
+
+void test("bots choose among available cells when starting a board pile", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 10000 });
+  t.mock.method(Math, "random", () => 0.99);
+
+  for (const difficulty of ["Easy", "Medium", "Hard", "Expert"] as const) {
+    const { io, roomData, gameData, miscRoomData } = fixture();
+    roomData.TEST!.players.b!.botDifficulty = difficulty;
+    const { board, players } = gameData.TEST!;
+    const ace = { value: "A", suit: "H" };
+    players.b!.hand = [ace];
+    players.b!.squeakDeck = [{ value: "3", suit: "D" }];
+    board[3]![4] = { value: "A", suit: "C" };
+    miscRoomData.TEST!.boardTimestamps[3]![3] = Date.now();
+
+    botMoveHandler(io, "TEST", gameData, roomData, miscRoomData, "b");
+
+    assert.equal(board[3]![2], ace);
+    assert.equal(board[3]![3], null);
+  }
 });
 
 void test("a bot waiting on a board pile leaves the card in hand if the pile changes", (t) => {
@@ -191,7 +218,7 @@ void test("a bot waiting on a board pile leaves the card in hand if the pile cha
   botMoveHandler(io, "TEST", gameData, roomData, miscRoomData, "b");
   assert.deepEqual(events, []);
   game.board[0]![0] = { ...two };
-  t.mock.timers.tick(2500);
+  t.mock.timers.tick(boardCardFlightMs + 2500);
   assert.deepEqual(bot.hand, [two]);
   assert.deepEqual(events, []);
 });

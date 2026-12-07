@@ -50,6 +50,19 @@ export function chooseBotMove(
     stacks: player.squeakHand,
     squeakCardsLeft: player.squeakDeck.length,
   };
+  const move = pickMove(position, difficulty);
+  if (move?.target.kind !== "board" || move.card.value !== "A") return move;
+
+  // Empty cells are equivalent. Randomize only among those available soonest.
+  const waitMs = move.target.pile.waitMs;
+  const availablePiles = position.board.filter(
+    (pile) => pile.top === null && pile.waitMs === waitMs,
+  );
+  const pile = availablePiles[Math.floor(Math.random() * availablePiles.length)]!;
+  return { ...move, target: { kind: "board", pile } };
+}
+
+function pickMove(position: Position, difficulty: Difficulty) {
   const moves = legalMoves(position);
   const handToStack = moves.find(
     (move) => !move.source && move.target.kind === "stack",

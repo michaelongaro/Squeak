@@ -388,7 +388,7 @@
 
 .remoteBoardPlay[data-board-play] {
   visibility: hidden;
-  animation: remoteBoardPlay 375ms ease-out forwards;
+  animation: remoteBoardPlay var(--board-card-flight) ease-out forwards;
 }
 
 .boardPlayScore {

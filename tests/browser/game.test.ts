@@ -11,7 +11,7 @@ import { relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import tailwindcss from "@tailwindcss/postcss";
 import { build } from "esbuild";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import postcss from "postcss";
 import sharp from "sharp";
 import { Server, type Socket } from "socket.io";
@@ -755,7 +755,31 @@ for (const entry of ["lobby", "settings"] as const) {
         await page.getByRole("dialog", { name: "Settings", exact: true })
           .getByRole("button", { name: "Settings", exact: true }).tap();
       }
-      await page.getByRole("button", { name: "Customize card back", exact: true }).tap();
+      const trigger = page.getByRole("button", {
+        name: "Customize card back",
+        exact: true,
+      });
+      await trigger.scrollIntoViewIfNeeded();
+      const box = await trigger.boundingBox();
+      assert.ok(box);
+      const touch = await page.context().newCDPSession(page);
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      await page.waitForFunction(
+        (button) => getComputedStyle(button).filter === "brightness(0.75)",
+        await trigger.elementHandle(),
+      );
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchCancel",
+        touchPoints: [],
+      });
+      await page.waitForFunction(
+        (button) => getComputedStyle(button).filter === "none",
+        await trigger.elementHandle(),
+      );
+      await trigger.tap();
       const drawer = page.getByRole("dialog", { name: "Customize card back", exact: true });
       await drawer
         .getByRole("button", { name: "Standard", exact: true })
@@ -767,7 +791,6 @@ for (const entry of ["lobby", "settings"] as const) {
         ),
       );
 
-      const touch = await page.context().newCDPSession(page);
       const drag = async (x: number, y: number, distance: number) => {
         await touch.send("Input.dispatchTouchEvent", {
           type: "touchStart",
@@ -1568,8 +1591,28 @@ async function openLobbyServer() {
   };
 }
 
+async function expectCountdown(row: Locator) {
+  const wheel = await row.locator(":scope > div").elementHandle();
+  for (const digit of ["3", "2", "1"]) {
+    await row.page().waitForFunction(
+      ({ wheel, digit }) => {
+        const digits = wheel.querySelectorAll('div[aria-hidden="true"] > span');
+        const number = [...digits].find((span) => span.textContent === digit);
+        return (
+          number &&
+          Number(getComputedStyle(wheel.parentElement!).opacity) > 0.6 &&
+          Math.abs(
+            new DOMMatrixReadOnly(getComputedStyle(number).transform).m42,
+          ) < 2
+        );
+      },
+      { wheel, digit },
+    );
+  }
+}
+
 void test(
-  "the real lobby button starts the countdown and enters the first round",
+  "the real lobby button counts down from three and enters the first round",
   { timeout: 15_000 },
   async () => {
     const { server, address: lobbyAddress, close } = await openLobbyServer();
@@ -1639,6 +1682,7 @@ void test(
       await page.context().setOffline(true);
       host.conn.close();
       await disconnected;
+      await expectCountdown(page.getByText("Game starting in"));
       await gameStarted;
       await page.context().setOffline(false);
 
@@ -1718,6 +1762,7 @@ void test(
       guestSocket.conn.close();
       await disconnected;
 
+      await expectCountdown(guest.page.getByText("Game starting in"));
       const gamePath = `/game/${code}`;
       await Promise.all(
         [host, guest].map(({ page }) =>
@@ -2547,9 +2592,10 @@ void test(
 function scoreboardHandlers(
   roomCode: string,
   { roomConfig, players }: ReturnType<typeof sendSnapshot>,
+  gameWinnerID: string | null = null,
 ) {
   const scoreboardMetadata: IScoreboardMetadata = {
-    gameWinnerID: null,
+    gameWinnerID,
     roundWinnerID: "host",
     playerRoundDetails: Object.fromEntries(
       Object.keys(players).map((playerID, index) => [
@@ -2630,10 +2676,46 @@ void test(
 
       // The server should still finish the round transition if the host drops again.
       resumed.conn.close();
+      await expectCountdown(
+        page.getByText("Next round starting in").locator(".."),
+      );
       await page.locator("#hostsqueakHand0 img").waitFor({ timeout: 8000 });
       assert.equal(gameData[roomCode]!.currentRound, 2);
     } finally {
       io.off("connection", configure);
+      await table.close();
+    }
+  },
+);
+
+void test(
+  "returning to the room shows all three countdown numbers",
+  { timeout: 20_000 },
+  async () => {
+    const table = await openTable(2, { width: 1600, height: 900 });
+    try {
+      const { page, roomCode } = table;
+      const client = tableClients.get(roomCode)!;
+      const snapshot = sendSnapshot(roomCode);
+      const configure = scoreboardHandlers(roomCode, snapshot, "host");
+      await table.mount();
+      configure(client);
+
+      const returned = new Promise<void>((resolve) => {
+        function onOutgoing(event: string) {
+          if (event !== "moveBackToLobby") return;
+          client.offAnyOutgoing(onOutgoing);
+          resolve();
+        }
+        client.onAnyOutgoing(onOutgoing);
+      });
+      await page.getByRole("button", { name: "Return to room" }).click({
+        timeout: 12_000,
+      });
+      await expectCountdown(page.getByText("Returning to room in").locator(".."));
+      await returned;
+      assert.equal(snapshot.roomConfig.gameStarted, false);
+    } finally {
       await table.close();
     }
   },
@@ -3091,10 +3173,9 @@ void test("the mobile scoreboard uses a compact heading and fades only scrollabl
           const style = getComputedStyle(scores);
           return (
             style.getPropertyValue("--player-scores-top-mask").trim() ===
-              (top ? "transparent" : "") &&
+              (top ? "rgba(0, 0, 0, 0)" : "rgb(0, 0, 0)") &&
             style.getPropertyValue("--player-scores-bottom-mask").trim() ===
-              (bottom ? "transparent" : "") &&
-            (style.maskImage !== "none") === (top || bottom)
+              (bottom ? "rgba(0, 0, 0, 0)" : "rgb(0, 0, 0)")
           );
         },
         { scores, top, bottom },
@@ -3106,6 +3187,15 @@ void test("the mobile scoreboard uses a compact heading and fades only scrollabl
     await scores.evaluate((list) => {
       list.scrollTop = (list.scrollHeight - list.clientHeight) / 2;
     });
+    await page.waitForFunction(
+      (list) =>
+        list.getAnimations().some(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "--player-scores-top-mask",
+        ),
+      scores,
+    );
     await waitForFades(true, true);
     await scores.evaluate((list) => {
       list.scrollTop = list.scrollHeight;
@@ -3130,8 +3220,8 @@ void test("scoreboard panes align on mobile and card counts fit in the horizonta
         {
           playerID,
           cardsPlayed,
-          oldScore: 30 - index,
-          newScore: 42 - index,
+          oldScore: index === 0 ? -12 : 30 - index,
+          newScore: index === 0 ? -5 : 42 - index,
           squeakModifier: 0,
           oldRanking: index + 1,
           newRanking: index + 1,
@@ -3176,6 +3266,19 @@ void test("scoreboard panes align on mobile and card counts fit in the horizonta
       await page.waitForFunction(
         (element) => getComputedStyle(element).opacity === "1",
         await plus.elementHandle(),
+      );
+      const total = hostBreakdown.getByText(/^-(12|5)$/);
+      assert.equal(
+        await total.evaluate((label) => {
+          const wheel = label.parentElement!;
+          const [sign, digit] = wheel.querySelectorAll(":scope > div");
+          return (
+            sign?.textContent === "-" &&
+            wheel.clientHeight === digit?.clientHeight &&
+            getComputedStyle(wheel).overflowY === "hidden"
+          );
+        }),
+        true,
       );
       const counts = dialog.getByText("Cards played");
       assert.equal(await counts.count(), 5);
@@ -3283,13 +3386,14 @@ for (const [device, viewport] of [
   );
 
   void test(
-    `${device} scoreboard staggers card slides each time a different player is selected`,
+    `${device} scoreboard drops only the opening player's cards and confetti falls below it`,
     { timeout: 20000 },
     async () => {
       const table = await openTable(8, viewport);
       try {
         const snapshot = sendSnapshot(table.roomCode);
         snapshot.players.guest1!.color = "oklch(55% 0.13 250)";
+        snapshot.players.guest2!.botDifficulty = "Medium";
         const client = tableClients.get(table.roomCode)!;
         client.emit("fixtureSnapshot", snapshot);
         const playerRoundDetails = Object.fromEntries(
@@ -3305,7 +3409,7 @@ for (const [device, viewport] of [
               ],
               oldScore: 30 - index,
               newScore: 31 - index,
-              squeakModifier: 0,
+              squeakModifier: playerID === "guest1" ? 2 : -2,
               oldRanking: index + 1,
               newRanking: index + 1,
             },
@@ -3320,39 +3424,67 @@ for (const [device, viewport] of [
         const { page } = table;
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
-        for (const player of ["guest1", "guest2", "guest1"]) {
+        await page.waitForFunction(() => {
+          const first = document.getElementById("scoreboardAnimatedCard0host");
+          const second = document.getElementById("scoreboardAnimatedCard1host");
+          return (
+            first &&
+            second &&
+            new DOMMatrixReadOnly(getComputedStyle(first).transform).m42 >
+              -150 &&
+            new DOMMatrixReadOnly(getComputedStyle(second).transform).m42 <
+              -195
+          );
+        });
+
+        const modifierWidth = (label: string) =>
+          dialog
+            .getByText(label, { exact: true })
+            .filter({ visible: true })
+            .evaluate((element) => element.parentElement!.offsetWidth);
+        const penaltyWidth = await modifierWidth("Squeak penalty");
+        for (const player of ["guest1", "guest2", "host", "guest1"]) {
           await dialog
             .getByRole("button", { name: new RegExp(player) })
             .click();
-          await page.waitForFunction((playerID) => {
-            const first = document.getElementById(
-              `scoreboardAnimatedCard0${playerID}`,
-            );
-            const second = document.getElementById(
-              `scoreboardAnimatedCard1${playerID}`,
-            );
-            if (!first || !second) return false;
-            return (
-              new DOMMatrixReadOnly(getComputedStyle(first).transform).m42 >
-                -150 &&
-              new DOMMatrixReadOnly(getComputedStyle(second).transform).m42 <
-                -195
-            );
-          }, player);
-          await page.waitForFunction((playerID) => {
-            const second = document.getElementById(
-              `scoreboardAnimatedCard1${playerID}`,
-            );
-            return (
-              second &&
-              Math.abs(
-                new DOMMatrixReadOnly(getComputedStyle(second).transform).m42,
-              ) < 1
-            );
-          }, player);
+          const cards = dialog.locator(
+            `#scoreboardAnimatedCardContainer${player} > div`,
+          );
+          await cards.first().waitFor();
+          assert.deepEqual(
+            await cards.evaluateAll((elements) =>
+              elements.map(
+                (card) =>
+                  new DOMMatrixReadOnly(getComputedStyle(card).transform).m42,
+              ),
+            ),
+            [0, 0, 0, 0],
+          );
         }
 
+        assert.equal(await modifierWidth("Squeak bonus"), penaltyWidth);
         await dialog.getByText("2nd Place", { exact: true }).waitFor();
+
+        const winner = dialog.getByText(/guest1 won the round/);
+        const banner = winner.locator(device === "desktop" ? ".." : "../..");
+        const winnerAvatar = banner.getByRole("img", { name: "Player Icon" });
+        assert.deepEqual(
+          await winnerAvatar.evaluate((image) => ({
+            circle: image.parentElement!.clientWidth,
+            padding: getComputedStyle(image).padding,
+          })),
+          { circle: 32, padding: "4px" },
+        );
+        const botIcon = dialog
+          .getByRole("button", { name: /Bot guest2/ })
+          .locator("svg");
+        assert.equal(
+          await botIcon.evaluate((icon) => {
+            const { width, height } = icon.getBoundingClientRect();
+            return Math.abs(width / height - 640 / 512) < 0.01;
+          }),
+          true,
+        );
 
         if (device === "desktop") {
           const scores = dialog.getByRole("group", { name: "Player scores" });
@@ -3386,18 +3518,12 @@ for (const [device, viewport] of [
             ),
             "oklch(0.55 0.13 250)",
           );
-          const winner = dialog.getByText(/guest1 won the round/);
-          const banner = winner.locator("..");
           await page.waitForFunction(
             (element) => getComputedStyle(element).opacity === "1",
             await banner.elementHandle(),
+            { timeout: 8000 },
           );
-          const winnerAvatar = banner.getByRole("img", { name: "Player Icon" });
-          assert.equal(
-            await winnerAvatar.evaluate((image) => image.clientWidth),
-            36,
-          );
-          await page.locator("canvas").waitFor();
+          await page.locator("canvas").waitFor({ timeout: 8000 });
           for (const [side, direction] of [
             ["left", 1],
             ["right", -1],
@@ -3441,6 +3567,34 @@ for (const [device, viewport] of [
             ) < 2,
           );
         }
+
+        await page.locator("canvas").waitFor({ timeout: 8500 });
+        await page.waitForFunction(
+          (scoreboard) => {
+            const canvas = document.querySelector("canvas");
+            if (!canvas?.width || !canvas.height) return false;
+            const bounds = canvas.getBoundingClientRect();
+            const bottom = scoreboard.getBoundingClientRect().bottom + 16;
+            if (bounds.bottom <= bottom) return false;
+            const startY = Math.ceil(
+              ((bottom - bounds.top) * canvas.height) / bounds.height,
+            );
+            const sample = document.createElement("canvas");
+            sample.width = canvas.width;
+            sample.height = canvas.height - startY;
+            const context = sample.getContext("2d")!;
+            context.drawImage(canvas, 0, -startY);
+            const pixels = context.getImageData(
+              0,
+              0,
+              sample.width,
+              sample.height,
+            ).data;
+            return pixels.some((value, index) => index % 4 === 3 && value > 64);
+          },
+          await dialog.elementHandle(),
+          { polling: 100, timeout: 6000 },
+        );
       } finally {
         await table.close();
       }

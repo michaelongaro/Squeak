@@ -20,6 +20,7 @@ import confettiPopper from "../../../../public/scoreboard/confettiPopper.svg";
 import { useUserIDContext } from "../../../context/UserIDContext";
 import { Button } from "~/components/ui/button";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
+import { roomCountdownSeconds, startRoomCountdown } from "~/utils/roundTiming";
 import styles from "./Scoreboard.module.css";
 
 interface IRanking {
@@ -47,8 +48,18 @@ function formatPlace(rank: number) {
   return ordinal ? `${ordinal} Place` : "-";
 }
 
-function squeakModifierLabel(modifier: number) {
-  return modifier < 0 ? "Squeak penalty" : "Squeak bonus";
+function SqueakModifierLabel({ modifier }: { modifier: number }) {
+  const penalty = "Squeak penalty";
+  return (
+    <span className="inline-grid">
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+        {penalty}
+      </span>
+      <span className="col-start-1 row-start-1">
+        {modifier < 0 ? penalty : "Squeak bonus"}
+      </span>
+    </span>
+  );
 }
 
 function updatePlayerScoresFade(list: HTMLDivElement) {
@@ -131,9 +142,14 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
 
   const [showNewRankings, setShowNewRankings] = useState<boolean>(false);
   const [rankingDelayElapsed, setRankingDelayElapsed] = useState(false);
-  const [finishedCardSlides, setFinishedCardSlides] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
+  const layout = viewportLabel.includes("mobile") ? "mobile" : "desktop";
+  const [openingCardLayout, setOpeningCardLayout] = useState<
+    typeof layout | null
+  >(layout);
+  const animateOpeningCards = !reducedMotion && openingCardLayout === layout;
+  if (openingCardLayout !== null && openingCardLayout !== layout) {
+    setOpeningCardLayout(null);
+  }
   const [showWinningPlayerMessage, setShowWinningPlayerMessage] =
     useState<boolean>(false);
   const [showHostActionButton, setShowHostActionButton] =
@@ -153,11 +169,12 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   const [hoveringOnHostActionButton, setHoveringOnHostActionButton] =
     useState<boolean>(false);
 
-  const [countdownValue, setCountdownValue] = useState<number>(3);
+  const [countdownValue, setCountdownValue] = useState(roomCountdownSeconds);
   const [countdownType, setCountdownType] = useState<
     "startRound" | "returnToRoom" | null
   >(null);
-  const [showCountdown, setShowCountdown] = useState<boolean>(false);
+  const showCountdown = countdownType !== null;
+  const showActionArea = showHostActionButton || showCountdown;
 
   const [confettiPopperShrink, setConfettiPopperShrink] =
     useState<boolean>(false);
@@ -252,6 +269,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             drift,
             spread: mobile ? 45 : 34,
             startVelocity: mobile ? 40 : 30,
+            // Slow the outward burst so the viewport canvas catches the fall.
+            decay: 0.88,
+            gravity: 1.35,
+            ticks: 240,
             particleCount: mobile ? 100 : 64,
             scalar: mobile ? 1 : 0.8,
             zIndex: 501,
@@ -276,24 +297,22 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   ]);
 
   useEffect(() => {
-    let returnTimers: ReturnType<typeof setTimeout>[] = [];
+    let cancelCountdown: (() => void) | undefined;
 
-    function handleStartRoundCountdown() {
-      onStartNextRound();
-      setShowCountdown(true);
-      setCountdownType("startRound");
-      setCountdownValue(1);
-    }
-
-    function handleReturnToRoomCountdown() {
-      if (returnTimers.length > 0) return;
-      setShowCountdown(true);
-      setCountdownType("returnToRoom");
-      returnTimers = [3, 2, 1].map((value, index) =>
-        setTimeout(() => setCountdownValue(value), 500 + index * 1000),
+    function startCountdown(type: "startRound" | "returnToRoom") {
+      if (cancelCountdown) return;
+      setCountdownType(type);
+      cancelCountdown = startRoomCountdown(
+        (value) => {
+          setCountdownValue(value);
+          if (value === 1 && type === "startRound") onStartNextRound();
+        },
+        type === "returnToRoom" ? () => setPlayerIDWhoSqueaked(null) : undefined,
       );
-      returnTimers.push(setTimeout(() => setPlayerIDWhoSqueaked(null), 3000));
     }
+
+    const handleStartRoundCountdown = () => startCountdown("startRound");
+    const handleReturnToRoomCountdown = () => startCountdown("returnToRoom");
 
     function retryAfterRejoin(snapshot: ICurrentRoomMetadata) {
       const action = pendingHostAction.current;
@@ -315,7 +334,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
       socket.off("startRoundCountdown", handleStartRoundCountdown);
       socket.off("returnToRoomCountdown", handleReturnToRoomCountdown);
       socket.off("currentRoomMetadata", retryAfterRejoin);
-      returnTimers.forEach(clearTimeout);
+      cancelCountdown?.();
       clearTimeout(pendingHostAction.current?.timer);
       pendingHostAction.current = null;
     };
@@ -390,21 +409,13 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
     return details;
   }, [scoreboardMetadata, showNewRankings]);
   const useSplitScoreboard = rankedPlayers.length > 5;
-  const useMobileScoreboard = viewportLabel.includes("mobile");
-  const cannonAngles = confettiAngles[useMobileScoreboard ? "mobile" : "desktop"];
+  const cannonAngles = confettiAngles[layout];
   const cannonScale = confettiPopperShrink ? 0.75 : 1;
   // The SVG opens downward and canvas-confetti measures angles counterclockwise.
   const leftCannonTransform = `rotate(${270 - cannonAngles.left}deg) scale(${cannonScale})`;
   const rightCannonTransform = `rotate(${270 - cannonAngles.right}deg) scale(${cannonScale})`;
   const initialSlidesFinished =
-    reducedMotion ||
-    rankedPlayers.every(
-      (player) =>
-        ((useMobileScoreboard || useSplitScoreboard) &&
-          player.playerID !== userID) ||
-        player.cardsPlayed.length === 0 ||
-        finishedCardSlides.has(player.playerID),
-    );
+    !animateOpeningCards || !currentPlayerStats?.cardsPlayed.length;
 
   useEffect(() => {
     if (!rankingDelayElapsed || !initialSlidesFinished || showNewRankings)
@@ -413,16 +424,12 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
     return () => cancelAnimationFrame(frame);
   }, [rankingDelayElapsed, initialSlidesFinished, showNewRankings]);
 
-  function finishCardSlides(playerID: string) {
-    setFinishedCardSlides((finished) =>
-      finished.has(playerID) ? finished : new Set([...finished, playerID]),
-    );
+  function finishOpeningCards() {
+    setOpeningCardLayout(null);
   }
 
   function selectPlayer(playerID: string) {
-    if (playerID === selectedPlayerID) return;
-    // The previous player's card animation disappears with their breakdown.
-    finishCardSlides(selectedPlayerID);
+    finishOpeningCards();
     setSelectedPlayerID(playerID);
   }
 
@@ -446,7 +453,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
     </div>
   );
 
-  if (useMobileScoreboard) {
+  if (layout === "mobile") {
     return (
       <motion.div
         key={"mobileScoreboardDialog"}
@@ -635,12 +642,12 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       </div>
 
                       <div className="flex w-full items-center justify-between gap-4 px-3 text-sm leading-5 whitespace-nowrap">
-                        <span>
-                          {squeakModifierLabel(
+                        <SqueakModifierLabel
+                          modifier={
                             scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
-                              .squeakModifier,
-                          )}
-                        </span>
+                              .squeakModifier
+                          }
+                        />
                         <div className="baseFlex w-10 !justify-end">
                           <div
                             style={{
@@ -697,7 +704,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                         scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
                           .playerID
                       }
-                      onSlideComplete={finishCardSlides}
+                      animateOnMount={
+                        animateOpeningCards && selectedPlayerID === userID
+                      }
+                      onSlideComplete={finishOpeningCards}
                     />
 
                     {/* then make widths of animated numbers static, should have 0 layout shift */}
@@ -813,7 +823,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           scoreboardMetadata.roundWinnerID
                       ]?.color ?? "oklch(64.02% 0.171 15.38)"
                     }
-                    size={"2.5rem"}
+                    size={"2rem"}
+                    avatarPadding="0.25rem"
                   />
                   <div
                     style={{
@@ -867,8 +878,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
 
               <div
                 style={{
-                  opacity: showHostActionButton ? 1 : 0,
-                  pointerEvents: showHostActionButton ? "auto" : "none",
+                  opacity: showActionArea ? 1 : 0,
+                  pointerEvents: showActionArea ? "auto" : "none",
                 }}
                 className="baseFlex gap-2 transition-all"
               >
@@ -1058,7 +1069,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
           ]?.color ?? "oklch(64.02% 0.171 15.38)"
         }
-        size={"2.25rem"}
+        size={"2rem"}
+        avatarPadding="0.25rem"
       />
       <div
         style={{
@@ -1286,7 +1298,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       </div>
 
                       <div className="flex w-full items-center justify-between gap-1 text-sm leading-6 whitespace-nowrap">
-                        <span>{squeakModifierLabel(player.squeakModifier)}</span>
+                        <SqueakModifierLabel modifier={player.squeakModifier} />
                         <div className="baseFlex">
                           <div
                             style={{
@@ -1325,7 +1337,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                     <AnimatedCardContainer
                       cards={player.cardsPlayed}
                       playerID={player.playerID}
-                      onSlideComplete={finishCardSlides}
+                      animateOnMount={
+                        animateOpeningCards && player.playerID === userID
+                      }
+                      onSlideComplete={finishOpeningCards}
                     />
                   </div>
 
@@ -1375,8 +1390,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
 
             <div
               style={{
-                opacity: showHostActionButton ? 1 : 0,
-                pointerEvents: showHostActionButton ? "auto" : "none",
+                opacity: showActionArea ? 1 : 0,
+                pointerEvents: showActionArea ? "auto" : "none",
               }}
               className="baseFlex gap-2 transition-all"
             >

@@ -24,7 +24,7 @@ export default function PlayerName({
         <>
           <FaRobot
             aria-hidden="true"
-            className="mr-1.5 inline-block size-[1em] align-baseline"
+            className="mr-1 inline-block h-[0.8em] w-[1em] align-middle"
           />
           <span className="sr-only">Bot </span>
         </>
