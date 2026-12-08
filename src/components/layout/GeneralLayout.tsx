@@ -31,7 +31,13 @@ const montserrat = Montserrat({
 
 const siteOrigin = "https://www.playsqueak.com";
 const homeDescription =
-  "Play Nerts online for free with Squeak, a multiplayer solitaire game for 2–8 players. Create a room for friends or practice against bots in your browser.";
+  "Play Nerts online for free with Squeak, a multiplayer solitaire game for 2–8 players. Create a room for friends or practice against bots.";
+const homeStructuredData = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  url: `${siteOrigin}/`,
+  primaryImageOfPage: `${siteOrigin}/squeak-search-preview.png`,
+});
 
 const publicPageMetadata: Partial<
   Record<string, { title: string; description: string }>
@@ -161,7 +167,11 @@ function GeneralLayout({ children }: GeneralLayout) {
             name="viewport"
             content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, height=device-height"
           ></meta>
-          <link rel="icon" href="/favicon.ico" />
+          <link
+            rel="icon"
+            href="/favicon.ico"
+            sizes="16x16 32x32 48x48 96x96"
+          />
           {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
           <meta property="og:title" content={title} />
           {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
@@ -170,8 +180,21 @@ function GeneralLayout({ children }: GeneralLayout) {
           <meta
             property="og:image"
             content={`${siteOrigin}/openGraphImage.png`}
-          ></meta>
+          />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta
+            property="og:image:alt"
+            content="Three playing cards fanned above the Squeak logo on a green background"
+          />
         </Head>
+
+        {pathname === "/" && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: homeStructuredData }}
+          />
+        )}
 
         <TopRightControls>
           <AnimatePresence mode="wait">{children}</AnimatePresence>
