@@ -125,12 +125,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         >
           {children}
 
-          {disabled && (
-            <p className="baseFlex absolute right-16 w-32 gap-2 text-sm text-darkGreen/70">
-              Sign in to access
-            </p>
-          )}
-
           {showArrow && (
             <IoIosArrowForward size={"1rem"} className="absolute right-4" />
           )}
@@ -296,20 +290,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {children}
 
           {!overrideHideSuitAccents && showCardSuitAccents && (
-            <>
-              <GiClubs
-                className={`absolute top-1 left-1 size-[0.9rem] rotate-[315deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
-              />
-              <GiDiamonds
-                className={`absolute top-1 right-1 size-[0.9rem] rotate-[45deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
-              />
-              <GiHearts
-                className={`absolute bottom-1 left-1 size-[0.9rem] rotate-[225deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
-              />
-              <GiSpades
-                className={`absolute right-1 bottom-1 size-[0.9rem] rotate-[135deg] text-darkGreen ${isActive || forceActive ? "opacity-100" : "opacity-0"}`}
-              />
-            </>
+            <CardSuitAccents
+              className={isActive || forceActive ? "opacity-100" : "opacity-0"}
+            />
           )}
         </ButtonPrimitive>
       );
@@ -361,4 +344,21 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+function CardSuitAccents({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-0 text-darkGreen",
+        className,
+      )}
+    >
+      <GiClubs className="absolute top-1 left-1 size-[0.9rem] rotate-[315deg]" />
+      <GiDiamonds className="absolute top-1 right-1 size-[0.9rem] rotate-[45deg]" />
+      <GiHearts className="absolute bottom-1 left-1 size-[0.9rem] rotate-[225deg]" />
+      <GiSpades className="absolute right-1 bottom-1 size-[0.9rem] rotate-[135deg]" />
+    </span>
+  );
+}
+
+export { Button, buttonVariants, CardSuitAccents };

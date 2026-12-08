@@ -7,7 +7,7 @@ https://github.com/user-attachments/assets/ca54aaa0-4d2e-4f10-a7a4-01644fa0544b
 
 
 <br><br>
-Visit the site and play for free: [Squeak](https://playsqueak.com/).
+Visit the site and play for free: [Squeak](https://www.playsqueak.com/).
 
 ## Description
 

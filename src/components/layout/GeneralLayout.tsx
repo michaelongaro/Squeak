@@ -29,26 +29,53 @@ const montserrat = Montserrat({
   subsets: ["latin"],
 });
 
-function getTitleMetadata(path: string) {
-  if (path === "/") {
-    return "Squeak";
-  } else if (path === "/create") {
-    return "Create | Squeak";
-  } else if (path.includes("/join")) {
-    return "Join | Squeak";
-  } else if (path.includes("/game")) {
-    return "Play | Squeak";
-  }
+const siteOrigin = "https://www.playsqueak.com";
+const homeDescription =
+  "Play Nerts online for free with Squeak, a multiplayer solitaire game for 2–8 players. Create a room for friends or practice against bots in your browser.";
 
-  return "Squeak";
-}
+const publicPageMetadata: Partial<
+  Record<string, { title: string; description: string }>
+> = {
+  "/": {
+    title: "Play Nerts Online with Friends | Squeak",
+    description: homeDescription,
+  },
+  "/how-to-play": {
+    title: "How to Play Nerts | Squeak",
+    description:
+      "Learn how to play Nerts (Nertz) in Squeak, from setting up your cards and making legal moves to calling Squeak and scoring a round.",
+  },
+  "/create": {
+    title: "Create a Nerts Room | Squeak",
+    description:
+      "Host a Squeak game, invite friends with a room code, or add bots to practice Nerts.",
+  },
+  "/join": {
+    title: "Join a Nerts Room | Squeak",
+    description:
+      "Find a public Squeak room or enter a room code to play Nerts with friends.",
+  },
+  "/privacy": {
+    title: "Privacy Policy | Squeak",
+    description: "Learn how Squeak collects and uses information on its site.",
+  },
+};
+
+const roomPageTitles: Partial<Record<string, string>> = {
+  "/join/[...roomCode]": "Join Room | Squeak",
+  "/game/[...roomCode]": "Play | Squeak",
+};
 
 interface GeneralLayout {
   children: ReactNode;
 }
 
 function GeneralLayout({ children }: GeneralLayout) {
-  const { asPath } = useRouter();
+  const { asPath, pathname } = useRouter();
+  const pageMetadata = publicPageMetadata[pathname];
+  const title = pageMetadata?.title ?? roomPageTitles[pathname] ?? "Squeak";
+  const description = pageMetadata?.description ?? homeDescription;
+  const canonicalUrl = pageMetadata ? `${siteOrigin}${pathname}` : undefined;
 
   const { showUserWasKickedDialog, setShowUserWasKickedDialog, deckVariant } =
     useRoomStoreFields((state) => ({
@@ -122,12 +149,8 @@ function GeneralLayout({ children }: GeneralLayout) {
         className={`${montserrat.className} baseVertFlex relative min-h-[100dvh] !justify-between`}
       >
         <Head>
-          <title>{getTitleMetadata(asPath)}</title>
-          <meta
-            name="description"
-            content="Welcome to Squeak! A fun, fast-paced multiplayer rendition of solitaire.
-                   Games can be played with 2–8 players, lasting around 20 minutes."
-          />
+          <title>{title}</title>
+          <meta name="description" content={description} />
 
           {/* PWA related */}
           <meta name="theme-color" content="hsl(120deg, 100%, 86%)" />
@@ -139,18 +162,14 @@ function GeneralLayout({ children }: GeneralLayout) {
             content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, height=device-height"
           ></meta>
           <link rel="icon" href="/favicon.ico" />
-          <link rel="canonical" href="https://www.playsqueak.com" />
-          <meta property="og:title" content="Squeak"></meta>
-          <meta property="og:url" content="www.playsqueak.com" />
-          <meta
-            property="og:description"
-            content="Welcome to Squeak! A fun, fast-paced multiplayer rendition of solitaire.
-                   Games can be played with 2–8 players, lasting around 20 minutes."
-          />
+          {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+          <meta property="og:title" content={title} />
+          {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+          <meta property="og:description" content={description} />
           <meta property="og:type" content="website" />
           <meta
             property="og:image"
-            content="https://www.playsqueak.com/openGraphImage.png"
+            content={`${siteOrigin}/openGraphImage.png`}
           ></meta>
         </Head>
 

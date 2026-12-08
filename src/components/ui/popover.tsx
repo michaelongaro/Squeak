@@ -10,6 +10,7 @@ type PopoverContentProps = Omit<PopoverPrimitive.Popup.Props, "className"> &
   Pick<PopoverPrimitive.Positioner.Props, "align" | "side" | "sideOffset"> & {
     className?: string;
     redArrow?: boolean;
+    showArrow?: boolean;
   };
 
 const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
@@ -20,6 +21,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
       side,
       sideOffset = 4,
       redArrow,
+      showArrow = true,
       children,
       ...props
     },
@@ -40,12 +42,14 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
           )}
           {...props}
         >
-          <PopoverPrimitive.Arrow
-            className={cn(
-              "size-2 rotate-45 data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1",
-              redArrow ? "bg-red-600" : "bg-white",
-            )}
-          />
+          {showArrow && (
+            <PopoverPrimitive.Arrow
+              className={cn(
+                "size-2 rotate-45 data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1",
+                redArrow ? "bg-red-600" : "bg-white",
+              )}
+            />
+          )}
           {children}
         </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>

@@ -141,7 +141,10 @@ before(async () => {
                 contents:
                   path === "@clerk/nextjs"
                     ? `const isSignedIn = new URLSearchParams(location.search).has("account-customization");
-                       export const useAuth = () => ({ isLoaded: true, isSignedIn, userId: isSignedIn ? "host" : null });`
+                       export const useAuth = () => ({ isLoaded: true, isSignedIn, userId: isSignedIn ? "host" : null });
+                       export const useClerk = () => ({
+                         openSignIn: () => { document.documentElement.dataset.clerkModal = "signIn"; },
+                       });`
                     : `import { useEffect, useState } from "react";
                        const user = new URLSearchParams(location.search).has("account-customization") ? {
                          username: "host", avatarPath: "/avatars/rabbit.svg", color: "#168216",
@@ -328,6 +331,97 @@ void test("dialogs stay centered while opening and closing", async () => {
       });
       await panel.waitFor({ state: "detached" });
     }
+  } finally {
+    await page.close();
+  }
+});
+
+void test("desktop guest prompts open Clerk from hover and keyboard", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume`);
+    const prompt = page.getByRole("dialog", { name: "Sign in to access" });
+    const signIn = prompt.getByRole("button", { name: "Sign in", exact: true });
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+
+    assert.equal(
+      await settings.evaluate(
+        (button) => getComputedStyle(button.parentElement!).opacity,
+      ),
+      "0.5",
+    );
+    await settings.hover();
+    await prompt.waitFor();
+    assert.equal(await prompt.innerText(), "Sign in to access");
+    assert.equal(await prompt.locator(":scope > [data-side]").count(), 0);
+    assert.equal(
+      await signIn.evaluate(
+        (button) => getComputedStyle(button).textDecorationLine,
+      ),
+      "underline",
+    );
+    await signIn.click();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.clerkModal === "signIn",
+    );
+    await prompt.waitFor({ state: "detached" });
+
+    const friends = page.getByRole("button", {
+      name: "Friends list",
+      exact: true,
+    });
+    assert.equal(
+      await friends.evaluate(
+        (button) => getComputedStyle(button.parentElement!).opacity,
+      ),
+      "0.5",
+    );
+    await page.evaluate(
+      () => delete document.documentElement.dataset.clerkModal,
+    );
+    await friends.press("Enter");
+    await signIn.press("Enter");
+    await page.waitForFunction(
+      () => document.documentElement.dataset.clerkModal === "signIn",
+    );
+    await prompt.waitFor({ state: "detached" });
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the mobile settings drawer blurs guest options and opens Clerk", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    hasTouch: true,
+  });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume`);
+    const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
+    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    const signIn = drawer.getByRole("button", { name: "Sign in", exact: true });
+
+    await settings.tap();
+    await signIn.waitFor();
+    assert.equal(
+      await drawer.getByText("Sign in to access", { exact: true }).count(),
+      1,
+    );
+    assert.match(
+      await signIn.evaluate(
+        (button) =>
+          getComputedStyle(button.parentElement!.parentElement!).backdropFilter,
+      ),
+      /blur\(/,
+    );
+    assert.equal(await drawer.locator("[inert] button").count(), 3);
+    await signIn.tap();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.clerkModal === "signIn",
+    );
+    await drawer.waitFor({ state: "detached" });
   } finally {
     await page.close();
   }
@@ -626,6 +720,120 @@ void test("mobile asset buttons open their own drawers and regain focus on close
   }
 });
 
+void test("mobile settings customize assets in the same drawer and retain draft settings", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&account-customization`);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
+    const openedDrawer = await drawer.elementHandle();
+    await drawer.getByRole("button", { name: "Settings", exact: true }).click();
+    const username = drawer.getByRole("textbox", { name: "Name", exact: true });
+    await username.fill("Draft name");
+
+    const pileSwitch = drawer.getByRole("switch", {
+      name: "Show Squeak Pile on left",
+    });
+    const notificationSwitch = drawer.getByRole("switch", {
+      name: "Enable mobile notifications",
+    });
+    await pileSwitch.click();
+    for (const toggle of [pileSwitch, notificationSwitch]) {
+      const state = await toggle.evaluate(async (button) => {
+        await Promise.allSettled(
+          button.getAnimations().map((animation) => animation.finished),
+        );
+        return {
+          checked: button.getAttribute("aria-checked"),
+          background: getComputedStyle(button).backgroundColor,
+        };
+      });
+      assert.deepEqual(state, {
+        checked: "false",
+        background: "rgb(255, 255, 255)",
+      });
+    }
+
+    for (const [label, option] of [
+      ["Avatar", "Cat"],
+      ["Card front", "Antique*"],
+      ["Card back", "Waves"],
+    ] as const) {
+      const trigger = drawer.getByRole("button", {
+        name: `Customize ${label.toLowerCase()}`,
+        exact: true,
+      });
+      await trigger.press("Enter");
+      const heading = drawer.getByRole("heading", { name: label, exact: true });
+      const back = heading
+        .locator("..")
+        .getByRole("button", { name: "Back", exact: true });
+      assert.equal(await page.getByRole("dialog").count(), 1);
+      assert.ok(
+        await drawer.evaluate((element, original) => element === original, openedDrawer),
+      );
+      assert.ok(
+        await back.evaluate((button) => document.activeElement === button),
+      );
+
+      const choice = drawer.getByRole("button", { name: option, exact: true });
+      await choice.click();
+      assert.equal(await choice.getAttribute("aria-pressed"), "true");
+      await back.press("Enter");
+      await page.waitForFunction(
+        (button) => document.activeElement === button,
+        await trigger.elementHandle(),
+      );
+      assert.equal(await username.inputValue(), "Draft name");
+      assert.equal(await pileSwitch.getAttribute("aria-checked"), "false");
+      assert.ok(
+        await drawer.getByRole("button", { name: "Save", exact: true }).isEnabled(),
+      );
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the mobile Friends list keeps a minimum height across empty tabs", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&account-customization`);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
+    await drawer
+      .getByRole("button", { name: "Friends list", exact: true })
+      .click();
+    const content = drawer.locator('[data-slot="drawer-content"]');
+
+    for (const [height, expected] of [
+      [844, 288],
+      [480, 240],
+    ] as const) {
+      await page.setViewportSize({ width: 390, height });
+      for (const [tab, emptyText] of [
+        [/^Friends\s*\(/, "You don't have any friends yet."],
+        [/^Pending/, "No pending invites."],
+      ] as const) {
+        await drawer.getByRole("button", { name: tab }).click();
+        await drawer.getByText(emptyText, { exact: true }).waitFor();
+        await page.waitForFunction(
+          ({ element, expected }) => element.clientHeight === expected,
+          { element: await content.elementHandle(), expected },
+        );
+        assert.equal(
+          await content.evaluate((element) => element.scrollHeight),
+          expected,
+        );
+      }
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 void test("the settings drawer animates growing and shrinking within its height cap", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
@@ -780,7 +988,10 @@ for (const entry of ["lobby", "settings"] as const) {
         await trigger.elementHandle(),
       );
       await trigger.tap();
-      const drawer = page.getByRole("dialog", { name: "Customize card back", exact: true });
+      const drawer = page.getByRole("dialog", {
+        name: accountSettings ? "Settings" : "Customize card back",
+        exact: true,
+      });
       await drawer
         .getByRole("button", { name: "Standard", exact: true })
         .scrollIntoViewIfNeeded();

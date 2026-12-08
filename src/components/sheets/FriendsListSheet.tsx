@@ -93,7 +93,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.15 }}
-      className="baseVertFlex w-full !items-start gap-2"
+      className="baseVertFlex min-h-[min(18rem,50dvh)] w-full !items-start !justify-start gap-2"
     >
       <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
         <Button

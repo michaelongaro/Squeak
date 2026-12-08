@@ -1,6 +1,12 @@
-import React, { useState, useEffect, useRef, Fragment } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  Fragment,
+} from "react";
 import { useRoomStoreFields } from "../../context/RoomContext";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { socket } from "~/lib/socket";
 import { api } from "~/utils/api";
 import { type IRoomPlayersMetadata, type IRoomPlayer } from "~/types/socket";
@@ -10,7 +16,7 @@ import UserSettingsAndStatsDialog, {
 import { IoSettingsSharp } from "react-icons/io5";
 import { TbDoorExit } from "react-icons/tb";
 import { FaUserFriends } from "react-icons/fa";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { FaTrashAlt } from "react-icons/fa";
 import {
   AlertDialog,
@@ -33,12 +39,6 @@ import useVoteHasBeenCast from "~/hooks/useVoteHasBeenCast";
 import toast from "react-hot-toast";
 import { HiOutlineExternalLink } from "react-icons/hi";
 import { IoIosArrowForward } from "react-icons/io";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { FaUsers } from "react-icons/fa";
 import FriendsList from "../dialogs/FriendsList";
 import { useRouter } from "next/router";
@@ -49,7 +49,7 @@ import { FaForwardStep } from "react-icons/fa6";
 import { Input } from "~/components/ui/input";
 import { IoStatsChart } from "react-icons/io5";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
-import PlayerCustomizationDrawer from "~/components/drawers/PlayerCustomizationDrawer";
+import PlayerCustomizationPicker from "../playerIcons/PlayerCustomizationPicker";
 import { useUserIDContext } from "~/context/UserIDContext";
 import {
   RegExpMatcher,
@@ -80,6 +80,7 @@ import TutorialDialog, {
   TutorialButton,
 } from "~/components/dialogs/TutorialDialog";
 import FriendsListSheet from "~/components/sheets/FriendsListSheet";
+import { AccountAccessPopover, SignInPrompt } from "./AccountAccess";
 
 const obscenityMatcher = new RegExpMatcher({
   ...englishDataset.build(),
@@ -92,7 +93,13 @@ export type AllViewLabels =
   | "Friends list"
   | "Friend actions";
 const mainViewLabels = ["Settings", "Statistics", "Friends list"] as const;
-const settingsViewLabels = ["avatar", "front", "back"] as const;
+const settingsCustomizationOptions = [
+  { type: "avatar", label: "Avatar" },
+  { type: "front", label: "Card front" },
+  { type: "back", label: "Card back" },
+] as const;
+type SettingsCustomizationOption =
+  (typeof settingsCustomizationOptions)[number];
 
 function TopRightControls({ children }: { children?: React.ReactNode }) {
   const [drawerHandle] = useState(() => DrawerPrimitive.createHandle());
@@ -111,6 +118,7 @@ function Controls({
   drawerHandle: DrawerPrimitive.Handle<unknown>;
 }) {
   const { isSignedIn } = useAuth();
+  const { openSignIn } = useClerk();
   const { route, asPath } = useRouter();
   const userID = useUserIDContext();
 
@@ -157,11 +165,8 @@ function Controls({
 
   const [showFriendsList, setShowFriendsList] = useState<boolean>(false);
   const [voteWasStarted, setVoteWasStarted] = useState(false);
-  const [showSettingsUnauthTooltip, setShowSettingsUnauthTooltip] =
-    useState(false);
-  const [showFriendsListUnauthTooltip, setShowFriendsListUnauthTooltip] =
-    useState(false);
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);
+  const pendingSignIn = useRef(false);
 
   useEffect(() => {
     if (
@@ -213,6 +218,11 @@ function Controls({
         handle={drawerHandle}
         open={showSettingsSheet}
         onOpenChange={setShowSettingsSheet}
+        onOpenChangeComplete={(open) => {
+          if (open || !pendingSignIn.current) return;
+          pendingSignIn.current = false;
+          openSignIn();
+        }}
       >
         {(!isGameRoute || !hasPlayerCards) && (
           <div
@@ -288,6 +298,10 @@ function Controls({
               user={user}
               setShowSettingsSheet={setShowSettingsSheet}
               newInviteNotification={newInviteNotification}
+              onSignIn={() => {
+                pendingSignIn.current = true;
+                setShowSettingsSheet(false);
+              }}
             />
           )}
         </DrawerContent>
@@ -310,66 +324,36 @@ function Controls({
         )}
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
-            <div
-              onPointerEnter={() => {
-                if (!isSignedIn) {
-                  setShowSettingsUnauthTooltip(true);
-                }
-              }}
-              onPointerLeave={() => {
-                if (!isSignedIn) {
-                  setShowSettingsUnauthTooltip(false);
-                }
-              }}
-            >
-              {isSignedIn ? (
-                <Dialog
-                  open={showSettingsDialog}
-                  onOpenChange={setShowSettingsDialog}
-                >
-                  <DialogTrigger
-                    render={
-                      <Button
-                        variant="secondary"
-                        disabled={!user}
-                        includeMouseEvents
-                        aria-label="Settings"
-                        className="size-10 md:size-11"
-                      >
-                        <IoSettingsSharp size="1.5rem" />
-                      </Button>
-                    }
-                  />
-                  <UserSettingsAndStatsDialog
-                    setShowDialog={setShowSettingsDialog}
-                  />
-                </Dialog>
-              ) : (
-                <TooltipProvider>
-                  <Tooltip open={showSettingsUnauthTooltip}>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant="secondary"
-                          disabled
-                          aria-label="Settings"
-                          className="size-10 md:size-11"
-                        >
-                          <IoSettingsSharp size="1.5rem" />
-                        </Button>
-                      }
-                    />
-                    <TooltipContent
-                      side="left"
-                      sideOffset={8}
-                      className="border-2 border-lightGreen bg-darkGreen text-lightGreen"
+            {isSignedIn === false ? (
+              <AccountAccessPopover
+                label="Settings"
+                onSignIn={openSignIn}
+              >
+                <IoSettingsSharp size="1.5rem" />
+              </AccountAccessPopover>
+            ) : (
+              <Dialog
+                open={showSettingsDialog}
+                onOpenChange={setShowSettingsDialog}
+              >
+                <DialogTrigger
+                  render={
+                    <Button
+                      variant="secondary"
+                      disabled={!user}
+                      includeMouseEvents
+                      aria-label="Settings"
+                      className="size-10 md:size-11"
                     >
-                      <p>Sign in to access</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </div>
+                      <IoSettingsSharp size="1.5rem" />
+                    </Button>
+                  }
+                />
+                <UserSettingsAndStatsDialog
+                  setShowDialog={setShowSettingsDialog}
+                />
+              </Dialog>
+            )}
           </div>
         )}
 
@@ -454,44 +438,25 @@ function Controls({
 
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
-            <div
-              onPointerEnter={() => {
-                if (!isSignedIn) {
-                  setShowFriendsListUnauthTooltip(true);
-                }
-              }}
-              onPointerLeave={() => {
-                if (!isSignedIn) {
-                  setShowFriendsListUnauthTooltip(false);
-                }
-              }}
-            >
-              <TooltipProvider>
-                <Tooltip open={showFriendsListUnauthTooltip}>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant={"secondary"}
-                        disabled={!user}
-                        includeMouseEvents
-                        aria-label="Friends list"
-                        className="absolute top-0 right-0 size-11"
-                        onClick={() => setShowFriendsList(!showFriendsList)}
-                      >
-                        <FaUserFriends size={"1.5rem"} />
-                      </Button>
-                    }
-                  />
-                  <TooltipContent
-                    side={"left"}
-                    sideOffset={8}
-                    className="border-2 border-lightGreen bg-darkGreen text-lightGreen"
-                  >
-                    <p>Sign in to access</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
+            {isSignedIn === false ? (
+              <AccountAccessPopover
+                label="Friends list"
+                onSignIn={openSignIn}
+              >
+                <FaUserFriends size="1.5rem" />
+              </AccountAccessPopover>
+            ) : (
+              <Button
+                variant="secondary"
+                disabled={!user}
+                includeMouseEvents
+                aria-label="Friends list"
+                className="absolute top-0 right-0 size-11"
+                onClick={() => setShowFriendsList((open) => !open)}
+              >
+                <FaUserFriends size="1.5rem" />
+              </Button>
+            )}
 
             <AnimatePresence mode={"wait"}>
               {newInviteNotification && (
@@ -523,7 +488,7 @@ function Controls({
         )}
       </div>
 
-      {route !== "/" && !isLobbyRoute && (
+      {route !== "/" && route !== "/how-to-play" && !isLobbyRoute && (
         <TutorialButton
           className="!absolute right-3 bottom-3 z-[500]"
           label="Rules"
@@ -869,14 +834,16 @@ interface IMainSheet {
   user: User | undefined | null;
   setShowSettingsSheet: React.Dispatch<React.SetStateAction<boolean>>;
   newInviteNotification: boolean;
+  onSignIn: () => void;
 }
 
 function MainSheet({
   user,
   setShowSettingsSheet,
   newInviteNotification,
+  onSignIn,
 }: IMainSheet) {
-  const { signOut } = useAuth();
+  const { isSignedIn, signOut } = useAuth();
 
   const [renderedView, setRenderedView] = useState<AllViewLabels | undefined>();
 
@@ -899,50 +866,59 @@ function MainSheet({
             }}
             className="baseVertFlex w-full"
           >
-            {mainViewLabels.map((label) => (
-              <Button
-                key={label}
-                variant="drawer"
-                disabled={!user}
-                style={{
-                  borderTopWidth: label === "Settings" ? "0px" : "1px",
-                }}
-                showArrow
-                className="baseFlex relative h-20 w-full !justify-start"
-                onClick={() => setRenderedView(label)}
-              >
-                <div className="baseFlex gap-4 text-lg font-semibold">
-                  {label === "Settings" && <IoSettingsSharp size={"1.5rem"} />}
-                  {label === "Statistics" && <IoStatsChart size={"1.5rem"} />}
-                  {label === "Friends list" && (
-                    <FaUserFriends size={"1.5rem"} />
-                  )}
-                  {label}
-                  {label === "Friends list" && newInviteNotification && (
-                    <AnimatePresence mode={"wait"}>
-                      {newInviteNotification && (
-                        <motion.div
-                          key={"friendsListInviteNotificationMobile"}
-                          initial={{ opacity: 0, scale: 0.5 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.5 }}
-                          transition={{ duration: 0.25 }}
-                          className="baseFlex size-3"
-                        >
-                          <div
-                            style={{
-                              animationDuration: "2s",
-                            }}
-                            className="absolute inline-flex size-3 animate-ping rounded-full bg-red-500 opacity-75"
-                          ></div>
-                          <div className="relative size-3 rounded-[50%] bg-red-600"></div>
-                        </motion.div>
+            <div className="relative w-full">
+              <div inert={isSignedIn === false} className="baseVertFlex w-full">
+                {mainViewLabels.map((label) => (
+                  <Button
+                    key={label}
+                    variant="drawer"
+                    disabled={!user}
+                    style={{
+                      borderTopWidth: label === "Settings" ? "0px" : "1px",
+                    }}
+                    showArrow
+                    className="baseFlex relative h-20 w-full !justify-start"
+                    onClick={() => setRenderedView(label)}
+                  >
+                    <div className="baseFlex gap-4 text-lg font-semibold">
+                      {label === "Settings" && <IoSettingsSharp size={"1.5rem"} />}
+                      {label === "Statistics" && <IoStatsChart size={"1.5rem"} />}
+                      {label === "Friends list" && (
+                        <FaUserFriends size={"1.5rem"} />
                       )}
-                    </AnimatePresence>
-                  )}
+                      {label}
+                      {label === "Friends list" && newInviteNotification && (
+                        <AnimatePresence mode={"wait"}>
+                          {newInviteNotification && (
+                            <motion.div
+                              key={"friendsListInviteNotificationMobile"}
+                              initial={{ opacity: 0, scale: 0.5 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.5 }}
+                              transition={{ duration: 0.25 }}
+                              className="baseFlex size-3"
+                            >
+                              <div
+                                style={{
+                                  animationDuration: "2s",
+                                }}
+                                className="absolute inline-flex size-3 animate-ping rounded-full bg-red-500 opacity-75"
+                              ></div>
+                              <div className="relative size-3 rounded-[50%] bg-red-600"></div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      )}
+                    </div>
+                  </Button>
+                ))}
+              </div>
+              {isSignedIn === false && (
+                <div className="baseFlex absolute inset-0 z-10 bg-white/40 backdrop-blur-xs">
+                  <SignInPrompt onSignIn={onSignIn} />
                 </div>
-              </Button>
-            ))}
+              )}
+            </div>
 
             <div className="baseFlex my-2 h-8 w-full max-w-sm !justify-around">
               {user && (
@@ -1180,8 +1156,41 @@ function SheetSettings({
   const [deleteButtonText, setDeleteButtonText] = useState("Delete account");
 
   const [focusedInInput, setFocusedInInput] = useState<boolean>(false);
+  const [customization, setCustomization] =
+    useState<SettingsCustomizationOption | null>(null);
+  const [pressedCustomization, setPressedCustomization] = useState<
+    SettingsCustomizationOption["type"] | null
+  >(null);
+  const customizationButtons = useRef<
+    Partial<
+      Record<SettingsCustomizationOption["type"], HTMLButtonElement | null>
+    >
+  >({});
+  const lastCustomization = useRef<SettingsCustomizationOption["type"] | null>(
+    null,
+  );
+  const pickerBackButton = useRef<HTMLButtonElement>(null);
+  const paneTransition = { duration: useReducedMotion() ? 0 : 0.3 };
 
-  return (
+  function releaseCustomizationPress() {
+    setPressedCustomization(null);
+  }
+
+  useLayoutEffect(() => {
+    if (customization) {
+      const backButton = pickerBackButton.current;
+      const scrollArea = backButton?.closest<HTMLElement>(
+        '[data-slot="drawer-content"]',
+      );
+      if (scrollArea) scrollArea.scrollTop = 0;
+      backButton?.focus({ preventScroll: true });
+    } else if (lastCustomization.current) {
+      customizationButtons.current[lastCustomization.current]?.focus();
+      lastCustomization.current = null;
+    }
+  }, [customization]);
+
+  const settingsPane = (
     <>
       <div className="absolute top-0 left-0 z-10 h-8 w-full bg-white">
         <Button
@@ -1262,34 +1271,45 @@ function SheetSettings({
         <div
           className={`baseVertFlex w-full transition-opacity ${saveButtonText !== "Save" ? "opacity-50" : "opacity-100"}`}
         >
-          {settingsViewLabels.map((label) => (
-            <PlayerCustomizationDrawer
-              key={label}
-              type={label}
-              localPlayerMetadata={localPlayerMetadata}
-              setLocalPlayerMetadata={setLocalPlayerMetadata}
-              setLocalPlayerSettings={setLocalPlayerSettings}
-              trigger={
-                <Button
-                  variant="drawer"
-                  style={{
-                    borderBottomWidth: label === "back" ? "1px" : "0px",
-                  }}
-                  showArrow
-                  className="baseFlex h-24 w-full !justify-start border-t"
-                >
-                  <div className="baseFlex gap-4">
-                    <PlayerCustomizationPreview
-                      renderedView={label}
-                      forSheet
-                      useDarkerFont
-                      transparentAvatarBackground
-                      localPlayerMetadata={localPlayerMetadata}
-                    />
-                  </div>
-                </Button>
+          {settingsCustomizationOptions.map((option) => (
+            <Button
+              key={option.type}
+              ref={(button) => {
+                customizationButtons.current[option.type] = button;
+              }}
+              variant="drawer"
+              aria-label={`Customize ${option.label.toLowerCase()}`}
+              style={{
+                borderBottomWidth: option.type === "back" ? "1px" : "0px",
+              }}
+              showArrow
+              className="baseFlex h-24 w-full !justify-start border-t active:brightness-75 data-pressed:brightness-75"
+              data-pressed={
+                pressedCustomization === option.type ? "" : undefined
               }
-            />
+              onPointerDown={(event) => {
+                if (event.pointerType === "touch") {
+                  setPressedCustomization(option.type);
+                }
+              }}
+              onPointerUp={releaseCustomizationPress}
+              onPointerCancel={releaseCustomizationPress}
+              onLostPointerCapture={releaseCustomizationPress}
+              onClick={() => {
+                lastCustomization.current = option.type;
+                setCustomization(option);
+              }}
+            >
+              <div className="baseFlex gap-4">
+                <PlayerCustomizationPreview
+                  renderedView={option.type}
+                  forSheet
+                  useDarkerFont
+                  transparentAvatarBackground
+                  localPlayerMetadata={localPlayerMetadata}
+                />
+              </div>
+            </Button>
           ))}
         </div>
 
@@ -1299,14 +1319,18 @@ function SheetSettings({
             <Switch
               id="squeakPileOnLeft"
               disabled={saveButtonText !== "Save"}
-              checked={localPlayerSettings.squeakPileOnLeft}
-              onCheckedChange={() =>
+              checked={
+                localPlayerSettings.squeakPileOnLeft ??
+                user?.squeakPileOnLeft ??
+                false
+              }
+              onCheckedChange={(checked) =>
                 setLocalPlayerSettings((prevSettings) => ({
                   ...prevSettings,
-                  squeakPileOnLeft: !prevSettings.squeakPileOnLeft,
+                  squeakPileOnLeft: checked,
                 }))
               }
-              className="self-center border-darkGreen"
+              className="self-center border-darkGreen data-unchecked:bg-white"
             />
           </div>
         </div>
@@ -1319,18 +1343,22 @@ function SheetSettings({
             <Switch
               id="enableDesktopNotifications"
               disabled={saveButtonText !== "Save"}
-              checked={localPlayerSettings.desktopNotifications}
-              onCheckedChange={() => {
+              checked={
+                localPlayerSettings.desktopNotifications ??
+                user?.desktopNotifications ??
+                false
+              }
+              onCheckedChange={(checked) => {
                 Notification.requestPermission().then((result) => {
                   if (result === "granted") {
                     setLocalPlayerSettings((prevSettings) => ({
                       ...prevSettings,
-                      desktopNotifications: !prevSettings.desktopNotifications,
+                    desktopNotifications: checked,
                     }));
                   }
                 });
               }}
-              className="self-center border-darkGreen"
+              className="self-center border-darkGreen data-unchecked:bg-white"
             />
           </div>
         </div>
@@ -1500,6 +1528,57 @@ function SheetSettings({
         </div>
       </div>
     </>
+  );
+
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      {customization ? (
+        <motion.div
+          key={customization.type}
+          initial={{ opacity: 0, translateX: "100%" }}
+          animate={{ opacity: 1, translateX: "0%" }}
+          exit={{ opacity: 0, translateX: "100%" }}
+          transition={paneTransition}
+          className="flex w-full flex-col items-center bg-white pb-4"
+        >
+          <div className="baseFlex sticky top-0 z-10 h-10 w-full bg-white">
+            <Button
+              ref={pickerBackButton}
+              variant="text"
+              className="!absolute left-2 gap-2 !p-0 text-darkGreen"
+              onClick={() => setCustomization(null)}
+            >
+              <IoIosArrowForward size="1rem" className="rotate-180" />
+              Back
+            </Button>
+            <h2 className="font-semibold">{customization.label}</h2>
+          </div>
+          <div
+            data-base-ui-swipe-ignore=""
+            className="flex w-full flex-col items-center"
+          >
+            <PlayerCustomizationPicker
+              type={customization.type}
+              localPlayerMetadata={localPlayerMetadata}
+              setLocalPlayerMetadata={setLocalPlayerMetadata}
+              setLocalPlayerSettings={setLocalPlayerSettings}
+              forDrawer
+            />
+          </div>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="settings"
+          initial={{ opacity: 0, translateX: "-100%" }}
+          animate={{ opacity: 1, translateX: "0%" }}
+          exit={{ opacity: 0, translateX: "-100%" }}
+          transition={paneTransition}
+          className="relative w-full bg-white"
+        >
+          {settingsPane}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
