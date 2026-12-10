@@ -1291,6 +1291,129 @@ async function openTable(
   };
 }
 
+void test("game sounds resume and recover from a stalled audio clock after returning to the page", async () => {
+  const table = await openTable(4, { width: 390, height: 844 });
+  try {
+    const { page, roomCode } = table;
+    const nextCard = { value: "2", suit: "H" };
+    gameData[roomCode]!.players.guest1!.hand.push(nextCard, openingAce);
+    sendSnapshot(roomCode);
+    await table.mount();
+
+    let moveSoundRequests = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/sounds/otherPlayerCardMove.mp3")) {
+        moveSoundRequests++;
+      }
+    });
+    await page.evaluate(() => {
+      const { dataset } = document.documentElement;
+      const contexts: AudioContext[] = [];
+      Object.defineProperty(document, "hidden", {
+        get() {
+          return dataset.testAudioHidden === "true";
+        },
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && dataset.testAudioMode === "suspend") {
+          void contexts.at(-1)?.suspend().then(() => {
+            dataset.testAudioSuspended = "true";
+          });
+        }
+      });
+      window.AudioContext = class extends AudioContext {
+        readonly id = Number(dataset.testAudioContexts ?? "0") + 1;
+
+        constructor() {
+          super();
+          dataset.testAudioContexts = String(this.id);
+          contexts.push(this);
+        }
+
+        override get currentTime() {
+          return this.id === 1 && dataset.testAudioMode === "stalled"
+            ? 0
+            : super.currentTime;
+        }
+
+        override resume() {
+          return super.resume().then(() => {
+            dataset.testAudioResumed = String(this.id);
+          });
+        }
+
+        override close() {
+          return super.close().then(() => {
+            dataset.testAudioClosed = String(this.id);
+          });
+        }
+
+        override createBufferSource() {
+          const source = super.createBufferSource();
+          const start = source.start.bind(source);
+          source.start = (...args) => {
+            start(...args);
+            if (source.buffer) dataset.testAudioPlayed = String(this.id);
+          };
+          return source;
+        }
+      };
+    });
+
+    const html = page.locator("html");
+    assert.equal(await html.getAttribute("data-test-audio-contexts"), null);
+    await page.mouse.click(1, 1);
+    await page.locator('[data-remote-sound-ready="true"]').waitFor();
+
+    async function setPageVisibility(
+      hidden: boolean,
+      mode: "suspend" | "stalled",
+    ) {
+      await page.evaluate(
+        ({ hidden, mode }) => {
+          const { dataset } = document.documentElement;
+          dataset.testAudioHidden = String(hidden);
+          dataset.testAudioMode = mode;
+          document.dispatchEvent(new Event("visibilitychange"));
+        },
+        { hidden, mode },
+      );
+    }
+
+    function play(card: typeof openingAce) {
+      assert.equal(
+        handToBoard({
+          io,
+          gameData,
+          miscRoomData: {},
+          roomCode,
+          playerID: "guest1",
+          card,
+          boardEndLocation: { row: 0, col: 0 },
+        }),
+        true,
+      );
+    }
+
+    await setPageVisibility(true, "suspend");
+    await page.locator('html[data-test-audio-suspended="true"]').waitFor();
+    await setPageVisibility(false, "suspend");
+    await page.locator('html[data-test-audio-resumed="1"]').waitFor();
+    play(openingAce);
+    await page.locator('html[data-test-audio-played="1"]').waitFor();
+
+    await setPageVisibility(true, "stalled");
+    await setPageVisibility(false, "stalled");
+    await page.locator('html[data-test-audio-closed="1"]').waitFor();
+    play(nextCard);
+    await page.locator('html[data-test-audio-played="2"]').waitFor();
+    assert.equal(await html.getAttribute("data-test-audio-contexts"), "2");
+    assert.equal(moveSoundRequests, 1);
+  } finally {
+    await table.close();
+  }
+});
+
 void test("mobile settings stay reachable and board cards keep their original size", async () => {
   const table = await openTable(
     5,
@@ -3182,6 +3305,7 @@ void test(
         for (const viewport of [
           { width: 1024, height: 700 },
           { width: 1500, height: 800 },
+          { width: 1600, height: 900 },
           { width: 1920, height: 1080 },
           { width: 1400, height: 840 },
         ]) {
@@ -3216,6 +3340,11 @@ void test(
             assert.ok(leftGap >= 60);
             assert.ok(Math.abs(leftGap - rightGap) < 1);
             assert.ok(board.width <= 850);
+            if (viewport.height >= 900) {
+              assert.ok(top.y >= 8);
+              assert.ok(viewport.height - localPanel.y - localPanel.height >= 8);
+              if (secondTop) assert.ok(secondTop.y >= 8);
+            }
             if (secondTop) {
               assert.ok(top.y + top.height < left.y);
               assert.ok(secondTop.y + secondTop.height < right.y);

@@ -115,22 +115,14 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
   const reducedMotion = useReducedMotion();
 
   const {
-    audioContext,
-    masterVolumeGainNode,
-    confettiPopBuffer,
     playerMetadata,
-    currentVolume,
     roomConfig,
     scoreboardMetadata,
     viewportLabel,
     gameData,
     setPlayerIDWhoSqueaked,
   } = useRoomStoreFields((state) => ({
-    audioContext: state.audioContext,
-    masterVolumeGainNode: state.masterVolumeGainNode,
-    confettiPopBuffer: state.confettiPopBuffer,
     playerMetadata: state.playerMetadata,
-    currentVolume: state.currentVolume,
     roomConfig: state.roomConfig,
     scoreboardMetadata: state.scoreboardMetadata,
     viewportLabel: state.viewportLabel,
@@ -228,7 +220,18 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
       }, 350);
 
       setTimeout(() => {
-        if (audioContext && masterVolumeGainNode) {
+        const {
+          audioContext,
+          masterVolumeGainNode,
+          confettiPopBuffer,
+          viewportLabel,
+        } = getRoomState();
+        if (
+          audioContext &&
+          audioContext.state !== "closed" &&
+          masterVolumeGainNode &&
+          confettiPopBuffer
+        ) {
           const confettiPopBufferSource = audioContext.createBufferSource();
           confettiPopBufferSource.buffer = confettiPopBuffer;
 
@@ -236,7 +239,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
           confettiPopBufferSource.start(0, 0.35);
         }
 
-        const mobile = getRoomState().viewportLabel.includes("mobile");
+        const mobile = viewportLabel.includes("mobile");
         const angles = confettiAngles[mobile ? "mobile" : "desktop"];
         const cannons = [
           {
@@ -287,10 +290,6 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
     }, 8500);
   }, [
     initalizedTimers,
-    currentVolume,
-    audioContext,
-    masterVolumeGainNode,
-    confettiPopBuffer,
     getRoomState,
     scoreboardMetadata,
     userID,

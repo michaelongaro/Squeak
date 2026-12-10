@@ -10,7 +10,7 @@ import Image from "next/image";
 import PlayerName, {
   getPlayerDisplayName,
 } from "~/components/playerIcons/PlayerName";
-import { useRoomStoreFields } from "~/context/RoomContext";
+import { useGetRoomState, useRoomStoreFields } from "~/context/RoomContext";
 import { useUserIDContext } from "~/context/UserIDContext";
 import { socket } from "~/lib/socket";
 import type { ICardDropAccepted, IRoomPlayer } from "~/types/socket";
@@ -123,10 +123,6 @@ function BoardPlayLayer({
     playerMetadata,
     viewportLabel,
     showScoreboard,
-    audioContext,
-    masterVolumeGainNode,
-    otherPlayerCardMoveBuffer,
-    successfulMoveBuffer,
     setHoldingADeckCard,
     setHoldingASqueakCard,
     setHeldSqueakStackLocation,
@@ -138,15 +134,12 @@ function BoardPlayLayer({
     playerMetadata: state.playerMetadata,
     viewportLabel: state.viewportLabel,
     showScoreboard: state.showScoreboard,
-    audioContext: state.audioContext,
-    masterVolumeGainNode: state.masterVolumeGainNode,
-    otherPlayerCardMoveBuffer: state.otherPlayerCardMoveBuffer,
-    successfulMoveBuffer: state.successfulMoveBuffer,
     setHoldingADeckCard: state.setHoldingADeckCard,
     setHoldingASqueakCard: state.setHoldingASqueakCard,
     setHeldSqueakStackLocation: state.setHeldSqueakStackLocation,
     setProposedCardBoxShadow: state.setProposedCardBoxShadow,
   }));
+  const getRoomState = useGetRoomState();
   const [plays, setPlays] = useState<BoardPlay[]>([]);
   const [moveToasts, setMoveToasts] = useState<
     Record<(typeof toastSides)[number], MoveToast[]>
@@ -222,8 +215,19 @@ function BoardPlayLayer({
   }
 
   function playMoveSound(isLocal: boolean) {
+    const {
+      audioContext,
+      masterVolumeGainNode,
+      successfulMoveBuffer,
+      otherPlayerCardMoveBuffer,
+    } = getRoomState();
     const buffer = isLocal ? successfulMoveBuffer : otherPlayerCardMoveBuffer;
-    if (!audioContext || !masterVolumeGainNode || !buffer) return;
+    if (
+      !audioContext ||
+      audioContext.state === "closed" ||
+      !masterVolumeGainNode ||
+      !buffer
+    ) return;
 
     const source = audioContext.createBufferSource();
     source.buffer = buffer;

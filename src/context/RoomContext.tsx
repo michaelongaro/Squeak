@@ -102,8 +102,11 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     const loadSound = (
       path: string,
+      existingBuffer: AudioBuffer | null,
       saveBuffer: (buffer: AudioBuffer) => void,
     ) => {
+      if (existingBuffer) return;
+
       void fetch(path, { signal: controller.signal })
         .then((response) => response.arrayBuffer())
         .then((data) => audioContext.decodeAudioData(data))
@@ -115,15 +118,38 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         });
     };
 
-    loadSound("/sounds/successfulMove.mp3", setSuccessfulMoveBuffer);
-    loadSound("/sounds/notAllowed.mp3", setNotAllowedMoveBuffer);
-    loadSound("/sounds/otherPlayerCardMove.mp3", setOtherPlayerCardMoveBuffer);
-    loadSound("/sounds/squeakButtonPress.mp3", setSqueakButtonPressBuffer);
-    loadSound("/sounds/confettiPop.mp3", setConfettiPopBuffer);
+    // Decoded buffers can be reused when the output context is replaced.
+    const sounds = store.getState();
+    loadSound(
+      "/sounds/successfulMove.mp3",
+      sounds.successfulMoveBuffer,
+      setSuccessfulMoveBuffer,
+    );
+    loadSound(
+      "/sounds/notAllowed.mp3",
+      sounds.notAllowedMoveBuffer,
+      setNotAllowedMoveBuffer,
+    );
+    loadSound(
+      "/sounds/otherPlayerCardMove.mp3",
+      sounds.otherPlayerCardMoveBuffer,
+      setOtherPlayerCardMoveBuffer,
+    );
+    loadSound(
+      "/sounds/squeakButtonPress.mp3",
+      sounds.squeakButtonPressBuffer,
+      setSqueakButtonPressBuffer,
+    );
+    loadSound(
+      "/sounds/confettiPop.mp3",
+      sounds.confettiPopBuffer,
+      setConfettiPopBuffer,
+    );
 
     return () => controller.abort();
   }, [
     audioContext,
+    store,
     setSuccessfulMoveBuffer,
     setNotAllowedMoveBuffer,
     setOtherPlayerCardMoveBuffer,
@@ -267,7 +293,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function useRoomStoreApi() {
+export function useRoomStoreApi() {
   const store = useContext(RoomStoreContext);
   if (store === null) {
     throw new Error("Room store hooks must be used within a RoomProvider");

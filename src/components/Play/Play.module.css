@@ -283,10 +283,16 @@
 
   .fullBoardGrid {
     /* Four 95px board cells, three gaps, and the board padding and border. */
-    grid-template-rows: minmax(210px, 1fr) minmax(416px, 2fr) minmax(210px, 1fr);
+    --seat-row-min: 210px;
+    --board-row-min: 416px;
+    --table-room: calc(100dvh - 2 * var(--seat-row-min) - var(--board-row-min));
+    grid-template-rows:
+      minmax(var(--seat-row-min), 1fr) minmax(var(--board-row-min), 2fr)
+      minmax(var(--seat-row-min), 1fr);
     place-items: center;
     place-content: center;
-    padding: 0;
+    row-gap: clamp(0.5rem, calc(var(--table-room) / 2), var(--table-gap));
+    padding: clamp(0px, calc(var(--table-room) / 2 - var(--table-gap)), 1rem) 0;
   }
 
   .fullBoardGrid.fourPlayers {
