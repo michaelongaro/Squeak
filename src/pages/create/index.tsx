@@ -14,10 +14,10 @@ import {
 } from "~/types/socket";
 import { IoSettingsSharp } from "react-icons/io5";
 import RoomHeader from "~/components/layout/RoomHeader";
+import LobbyPlayers from "~/components/layout/LobbyPlayers";
 import { FaRobot } from "react-icons/fa6";
 import PlayerName from "~/components/playerIcons/PlayerName";
 import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
-import { FaUsers } from "react-icons/fa";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import Radio from "~/components/ui/Radio";
 import { MdCopyAll } from "react-icons/md";
@@ -333,7 +333,7 @@ function CreateRoom() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className="baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:!justify-center tablet:pt-16"
+      className={`baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:pt-16 ${connectedToRoom ? "" : "tablet:!justify-center"}`}
     >
       <div className="baseVertFlex relative gap-8">
         <RoomHeader>
@@ -650,17 +650,11 @@ function CreateRoom() {
 
         {connectedToRoom ? (
           <div className="baseVertFlex gap-8 pt-4 text-lightGreen">
-            <section className="w-[350px] max-w-[calc(100vw-1rem)] sm:w-auto sm:max-w-full">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2
-                  id="create-players-heading"
-                  className="flex items-center gap-2 text-left text-lg font-medium"
-                >
-                  <FaUsers size={"1.25rem"} aria-hidden="true" />
-                  Players
-                  <span className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</span>
-                </h2>
-
+            <LobbyPlayers
+              headingId="create-players-heading"
+              playerCount={roomConfig.playersInRoom}
+              playerLimit={roomConfig.maxPlayers}
+              actions={
                 <Button
                   variant={"secondary"}
                   disabled={
@@ -680,59 +674,42 @@ function CreateRoom() {
                   <FaRobot size={"1.25rem"} />
                   Add Bot
                 </Button>
-              </div>
-              <div
-                role="group"
-                aria-labelledby="create-players-heading"
-                className="baseVertFlex gap-6 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6"
-              >
-                <div
-                  style={{
-                    gridTemplateRows: "auto",
-                  }}
-                  className="grid w-full grid-cols-2 items-start gap-y-8 sm:grid-cols-4 sm:p-4 sm:pb-0"
-                >
-                  <AnimatePresence mode="popLayout">
-                    {Object.keys(playerMetadata)?.map((playerID) => (
-                      <PlayerIcon
-                        key={playerID}
-                        avatarPath={
-                          playerMetadata[playerID]?.avatarPath ||
-                          "/avatars/rabbit.svg"
-                        }
-                        borderColor={
-                          playerMetadata[playerID]?.color ||
-                          "oklch(64.02% 0.171 15.38)"
-                        }
-                        playerID={playerID}
-                        size={"3rem"}
-                        playerIsHost={playerID === roomConfig.hostUserID}
-                        showAddFriendButton={
-                          isSignedIn &&
-                          userID !== playerID &&
-                          friendData !== undefined &&
-                          friendData.friendIDs.indexOf(playerID) === -1 &&
-                          authenticatedUsers
-                            ? authenticatedUsers.findIndex(
-                                (player) => player.userId === playerID,
-                              ) !== -1
-                            : false
-                        }
-                        showRemovePlayerFromRoomButton={userID !== playerID}
-                        playerMetadata={playerMetadata[playerID]}
-                        showBotDifficulty
-                        roomHostIsRendering={true}
-                        animatePresence={true}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </div>
-
-                <div className="h-[2px] w-full rounded-md bg-white"></div>
-
-                <PlayerCustomizationControls />
-              </div>
-            </section>
+              }
+            >
+              {Object.keys(playerMetadata).map((playerID) => (
+                <PlayerIcon
+                  key={playerID}
+                  avatarPath={
+                    playerMetadata[playerID]?.avatarPath ||
+                    "/avatars/rabbit.svg"
+                  }
+                  borderColor={
+                    playerMetadata[playerID]?.color ||
+                    "oklch(64.02% 0.171 15.38)"
+                  }
+                  playerID={playerID}
+                  size={"3rem"}
+                  playerIsHost={playerID === roomConfig.hostUserID}
+                  showAddFriendButton={
+                    isSignedIn &&
+                    userID !== playerID &&
+                    friendData !== undefined &&
+                    friendData.friendIDs.indexOf(playerID) === -1 &&
+                    authenticatedUsers
+                      ? authenticatedUsers.findIndex(
+                          (player) => player.userId === playerID,
+                        ) !== -1
+                      : false
+                  }
+                  showRemovePlayerFromRoomButton={userID !== playerID}
+                  playerMetadata={playerMetadata[playerID]}
+                  showBotDifficulty
+                  roomHostIsRendering={true}
+                  animateLayout={false}
+                  truncateUsername
+                />
+              ))}
+            </LobbyPlayers>
 
             <AnimatePresence mode="wait">
               {countdown === null ? (

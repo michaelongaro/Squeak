@@ -95,7 +95,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         </Button>
       </div>
 
-      <div className="baseVertFlex w-full !justify-start gap-16 p-4 py-8 md:p-8 tablet:max-w-3xl">
+      <div className="baseVertFlex w-full !justify-start gap-16 px-6 py-8 md:px-10 tablet:max-w-3xl">
         <TutorialContent heading="h3" />
       </div>
     </DialogContent>

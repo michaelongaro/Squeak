@@ -38,6 +38,7 @@ import { useInitializeAudioContext } from "~/hooks/useInitializeAudioContext";
 import useResetDeckFromCardDraw from "~/hooks/useResetDeckFromCardDraw";
 import useScoreboardData from "~/hooks/useScoreboardData";
 import useGracefullyReconnectToSocket from "~/hooks/useGracefullyReconnectToSocket";
+import usePlayerLeftRoom from "~/hooks/usePlayerLeftRoom";
 import useRejoinRoom from "~/hooks/useRejoinRoom";
 import useSharedBoardUpdates from "~/hooks/useSharedBoardUpdates";
 import useStartAnotherRoundHandler from "~/hooks/useStartAnotherRoundHandler";
@@ -120,6 +121,7 @@ function VolumeFixture() {
 
 function RoomFixture() {
   const [path, setPath] = useState(window.location.pathname);
+  usePlayerLeftRoom();
   useRejoinRoom();
   useGracefullyReconnectToSocket();
 

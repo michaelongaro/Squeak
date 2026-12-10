@@ -311,7 +311,6 @@ function FriendsList({ setShowFriendsListDialog }: IFriendsList) {
                                             render={
                                               <Button
                                                 variant="destructive"
-                                                includeMouseEvents
                                                 aria-label="Remove friend"
                                                 className="baseFlex size-9 rounded-full !p-0"
                                               >

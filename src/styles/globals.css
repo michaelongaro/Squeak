@@ -206,6 +206,10 @@ body {
   /* non-standard: prevents long touch popover on iOS devices */
 }
 
+html:has([data-lobby-players]) {
+  scrollbar-gutter: stable;
+}
+
 html:has([data-play-screen]),
 body:has([data-play-screen]) {
   overflow: clip;

@@ -185,7 +185,7 @@ function TutorialSection({
   children: ReactNode;
 }) {
   return (
-    <section className="flex w-full flex-col gap-2 px-2 text-left text-sm text-lightGreen lg:text-base">
+    <section className="flex w-full flex-col gap-2 text-left text-sm text-lightGreen lg:text-base">
       <Heading className="text-base font-medium underline underline-offset-2">
         {title}
       </Heading>

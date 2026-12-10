@@ -70,7 +70,7 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
   ];
 
   return (
-    <DialogContent className="baseVertFlex max-h-[90vh] w-[93vw] !justify-start overflow-hidden rounded-md border-2 border-white shadow-md lg:w-auto">
+    <DialogContent className="baseVertFlex max-h-[90dvh] w-[93vw] !justify-start overflow-hidden rounded-md border-2 border-white shadow-md lg:w-auto">
       <div className="sr-only">
         <DialogTitle>Leaderboard</DialogTitle>
         <DialogDescription>
@@ -79,14 +79,14 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
       </div>
 
       {/* combine these classes with above? */}
-      <div className="baseVertFlex relative w-full !justify-start gap-8 rounded-md bg-gradient-to-br from-green-800 to-green-850 p-4 tablet:p-8">
-        <div className="baseFlex gap-4 text-base font-semibold text-lightGreen sm:text-xl">
+      <div className="baseVertFlex relative min-h-0 w-full !justify-start gap-8 rounded-md bg-gradient-to-br from-green-800 to-green-850 p-4 tablet:p-8">
+        <div className="baseFlex shrink-0 gap-4 text-base font-semibold text-lightGreen sm:text-xl">
           <IoStatsChart size={"1.5rem"} />
           Leaderboard
         </div>
 
-        <div className="baseVertFlex w-full gap-4">
-          <div className="baseFlex w-full gap-2">
+        <div className="baseVertFlex min-h-0 w-full gap-4">
+          <div className="baseFlex w-full shrink-0 gap-2">
             <Button
               variant={"secondary"}
               onClick={() =>
@@ -128,21 +128,21 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
             </Button>
           </div>
 
-          <div className="baseVertFlex mt-4 h-[63dvh] w-full !justify-start gap-4 text-lightGreen xs:max-w-[500px] xs:px-2 sm:gap-6 sm:px-0 lg:max-w-2xl">
+          <div className="baseVertFlex mt-4 min-h-0 w-full !justify-start gap-4 text-lightGreen xs:max-w-[500px] xs:px-2 sm:gap-6 sm:px-0 lg:max-w-2xl">
             <div
               style={{
                 gridTemplateColumns: viewportLabel.includes("mobile")
                   ? "50px auto 50px"
                   : "1fr 1fr 1fr",
               }}
-              className="grid w-full grid-rows-1 place-items-center border-b-2 border-lightGreen font-semibold"
+              className="grid w-full shrink-0 grid-rows-1 place-items-center border-b-2 border-lightGreen font-semibold"
             >
               <p>#</p>
               <p>Player</p>
               <p>Value</p>
             </div>
 
-            <div className="baseVertFlex h-full w-full !justify-start gap-6 overflow-y-auto pb-4 pt-1 text-lightGreen">
+            <div className="baseVertFlex min-h-0 w-full !justify-start gap-6 overflow-y-auto pb-1 pt-1 text-lightGreen">
               <AnimatePresence mode={"wait"}>
                 {leaderboardStats ? (
                   <>
@@ -161,7 +161,7 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
                               ? "50px auto 50px"
                               : "1fr 1fr 1fr",
                           }}
-                          className="grid w-full grid-rows-1 place-items-center gap-2"
+                          className="grid w-full shrink-0 grid-rows-1 place-items-center gap-2"
                         >
                           <p className="text-sm lg:text-base">
                             {orderValues[index]}
@@ -192,7 +192,7 @@ function LeaderboardDialog({ setShowDialog }: ILeaderboardDialog) {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="baseFlex h-[420px] w-full"
+                    className="baseFlex h-32 w-full shrink-0"
                   >
                     <div
                       className="inline-block size-12 animate-spin rounded-full border-[2px] border-lightGreen border-t-transparent text-lightGreen sm:size-16"

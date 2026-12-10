@@ -14,7 +14,6 @@ import {
   IoSettingsSharp,
   IoStatsChart,
   IoClose,
-  IoSave,
 } from "react-icons/io5";
 import {
   DialogContent,
@@ -273,7 +272,6 @@ function UserSettingsAndStatsDialog({
                     className="baseFlex h-[2.75rem] w-[10rem] gap-2"
                   >
                     {saveButtonText}
-                    {saveButtonText === "Save" && <IoSave size={"1.25rem"} />}
                     {saveButtonText === "Saving" && (
                       <div
                         className="inline-block size-4 animate-spin rounded-full border-[2px] border-darkGreen border-t-transparent text-darkGreen"

@@ -1754,17 +1754,77 @@ void test("kick confirmation uses the same button for mouse and touch", async ()
       const confirmButton = page.getByRole("button", { name: "Confirm kick" });
       const tooltip = page.locator('[data-slot="tooltip-content"]');
 
-      if (!hasTouch) {
+      if (hasTouch) {
+        await kickButton.tap();
+      } else {
         await kickButton.hover();
-        await tooltip.getByText("Kick player").waitFor();
+        await tooltip.getByText("Kick player").waitFor({ timeout: 350 });
+        const trigger = await kickButton.elementHandle();
+        const expectTriggerStyle = (filter: string) =>
+          page.waitForFunction(
+            ({ trigger, filter }) => {
+              const style = getComputedStyle(trigger);
+              return (
+                style.backgroundColor === "rgb(220, 38, 38)" &&
+                style.color === "rgb(255, 255, 255)" &&
+                style.filter === filter
+              );
+            },
+            { trigger, filter },
+          );
+
+        await expectTriggerStyle("none");
+        await page.mouse.down();
+        await expectTriggerStyle("brightness(0.75)");
+        const hintWidth = await tooltip.evaluate(
+          (popup: HTMLElement) => popup.offsetWidth,
+        );
+        const crossfade = page.waitForFunction(() => {
+          const popup = document.querySelector(
+            '[data-slot="tooltip-content"]',
+          );
+          if (!popup) return false;
+
+          const labels = Array.from(popup.querySelectorAll("span"));
+          const hint = labels.find(
+            (label) => label.textContent === "Kick player",
+          );
+          const confirm = labels.find(
+            (label) => label.textContent === "Confirm?",
+          );
+          if (!hint || !confirm?.parentElement) return false;
+
+          const width = confirm.parentElement.getBoundingClientRect().width;
+          return (
+            width < hint.offsetWidth &&
+            width > confirm.offsetWidth &&
+            [hint, confirm].every((label) => {
+              const opacity = Number(getComputedStyle(label).opacity);
+              return opacity > 0 && opacity < 1;
+            })
+          );
+        });
+        await Promise.all([crossfade, page.mouse.up()]);
+        await expectTriggerStyle("none");
+        await tooltip.getByText("Kick player").waitFor({ state: "detached" });
+        const confirmWidth = await tooltip.evaluate(
+          (popup: HTMLElement) => popup.offsetWidth,
+        );
+        assert.ok(confirmWidth < hintWidth);
       }
-      await (hasTouch ? kickButton.tap() : kickButton.click());
       await tooltip.getByText("Confirm?", { exact: true }).waitFor();
       assert.equal(requests.length, 0);
 
+      await page.addStyleTag({
+        content: '[data-slot="tooltip-content"] { transition-duration: 500ms }',
+      });
       if (hasTouch) await page.touchscreen.tap(8, 200);
       else await page.keyboard.press("Escape");
       await kickButton.waitFor();
+      const closingTooltip = page.locator(
+        '[data-slot="tooltip-content"][data-ending-style]',
+      );
+      assert.equal(await closingTooltip.textContent(), "Confirm?");
       await tooltip.waitFor({ state: "hidden" });
 
       await (hasTouch ? kickButton.tap() : kickButton.click());
@@ -1944,6 +2004,156 @@ async function expectCountdown(row: Locator) {
     );
   }
 }
+
+void test(
+  "lobby rosters animate their height and keep customization below the players",
+  async () => {
+    const { address: lobbyAddress, close } = await openLobbyServer();
+    const host = await browser.newPage({
+      viewport: { width: 1600, height: 1100 },
+    });
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let roomCode: string | undefined;
+
+    async function getPlayersLayout(page: Page, count: number) {
+      const panel = page.getByRole("group", {
+        name: new RegExp(`^Players \\( ${count} /`),
+      });
+      await panel.waitFor({ timeout: 5000 });
+      const avatars = panel.getByRole("img", { name: "Player Icon" });
+      await avatars.nth(count).waitFor({ state: "attached", timeout: 5000 });
+      await avatars.nth(count + 1).waitFor({ state: "detached", timeout: 5000 });
+      await page.waitForFunction(() => {
+        const roster = document.querySelector("[data-lobby-roster]");
+        const grid = roster?.firstElementChild;
+        return (
+          grid &&
+          Math.abs(
+            grid.getBoundingClientRect().height -
+              roster.getBoundingClientRect().height,
+          ) < 0.1
+        );
+      });
+      const [panelBox, rosterBox, triggerBox] = await Promise.all([
+        panel.boundingBox(),
+        panel.locator("[data-lobby-roster]").boundingBox(),
+        panel.getByRole("button", { name: "Customize avatar" }).boundingBox(),
+      ]);
+      assert.ok(panelBox && rosterBox && triggerBox);
+      assert.ok(triggerBox.y > rosterBox.y + rosterBox.height);
+      return {
+        width: panelBox.width,
+        height: panelBox.height,
+        triggerX: triggerBox.x,
+        triggerTop: triggerBox.y - panelBox.y,
+      };
+    }
+
+    async function trackHeightTransitions(page: Page) {
+      await page.locator("[data-lobby-roster]").evaluate((roster: HTMLElement) => {
+        let initialHeight = 0;
+        roster.addEventListener("transitionrun", (event) => {
+          if (event.target === roster && event.propertyName === "height") {
+            initialHeight = roster.getBoundingClientRect().height;
+          }
+        });
+        roster.addEventListener("transitionend", (event) => {
+          if (event.target === roster && event.propertyName === "height") {
+            const height = roster.getBoundingClientRect().height;
+            roster.setAttribute(
+              height > initialHeight ? "data-expanded" : "data-collapsed",
+              "",
+            );
+          }
+        });
+      });
+    }
+
+    try {
+      await host.goto(`${lobbyAddress}/create?multiplayer`);
+      await host.getByRole("textbox", { name: "Name" }).fill("Host");
+      await host.getByRole("button", { name: "Create", exact: true }).click();
+      const addBot = host.getByRole("button", { name: "Add Bot" });
+      await addBot.waitFor({ timeout: 5000 });
+      [roomCode] = Object.keys(socketState.roomData);
+      assert.ok(roomCode);
+
+      await guest.goto(
+        `${lobbyAddress}/join/${roomCode}?multiplayer&player=guest`,
+      );
+      await guest.getByRole("textbox", { name: "Name" }).fill("Guest");
+      await guest.getByRole("button", { name: "Join room", exact: true }).click();
+      const before = await Promise.all([
+        getPlayersLayout(host, 2),
+        getPlayersLayout(guest, 2),
+      ]);
+      await Promise.all([host, guest].map(trackHeightTransitions));
+
+      for (const count of [3, 4, 5]) {
+        await addBot.click();
+        await getPlayersLayout(host, count);
+      }
+
+      const after = await Promise.all([
+        getPlayersLayout(host, 5),
+        getPlayersLayout(guest, 5),
+      ]);
+      for (const [index, initial] of before.entries()) {
+        const expanded = after[index];
+        assert.ok(expanded);
+        assert.equal(expanded.width, initial.width);
+        assert.equal(expanded.triggerX, initial.triggerX);
+        assert.equal(
+          expanded.triggerTop - initial.triggerTop,
+          expanded.height - initial.height,
+        );
+        assert.ok(expanded.height > initial.height);
+      }
+
+      for (const page of [host, guest]) {
+        const botName = page
+          .locator("[data-lobby-roster] span[title]")
+          .filter({ hasText: /^Bot / })
+          .first();
+        const baselineOffset = await botName.evaluate((label) => {
+          const icon = label.querySelector("svg");
+          const baseline = label.querySelector("[data-username-baseline]");
+          if (!icon || !baseline) {
+            throw new Error("Missing bot label geometry");
+          }
+
+          return Math.abs(
+            icon.getBoundingClientRect().bottom -
+              baseline.getBoundingClientRect().top,
+          );
+        });
+        assert.ok(
+          baselineOffset < 0.75,
+          `Bot icon is ${baselineOffset}px from the text baseline`,
+        );
+      }
+
+      for (const count of [4, 3, 2]) {
+        await host.getByRole("button", { name: "Kick player" }).last().click();
+        await host.getByRole("button", { name: "Confirm kick" }).click();
+        await getPlayersLayout(host, count);
+      }
+
+      assert.deepEqual(
+        await Promise.all([getPlayersLayout(host, 2), getPlayersLayout(guest, 2)]),
+        before,
+      );
+      await Promise.all(
+        [host, guest].map((page) =>
+          page.locator("[data-lobby-roster][data-expanded][data-collapsed]").waitFor(),
+        ),
+      );
+    } finally {
+      await Promise.all([host.close(), guest.close()]);
+      await close(roomCode);
+    }
+  },
+);
 
 void test(
   "the real lobby button counts down from three and enters the first round",

@@ -41,6 +41,7 @@ function PlayerCustomizationPreview({
           }
           borderColor={playerMetadata[userID]?.color || "#000000"}
           size="3rem" // hopefully doesn't mess up positioning near player container on play
+          animateLayout={false}
           transparentBackground={transparentAvatarBackground}
           style={{
             paddingTop: forCreateAndJoin ? "0.55rem" : 0,

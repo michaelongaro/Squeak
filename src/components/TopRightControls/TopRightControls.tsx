@@ -3,7 +3,6 @@ import React, {
   useEffect,
   useLayoutEffect,
   useRef,
-  Fragment,
 } from "react";
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { useAuth, useClerk } from "@clerk/nextjs";
@@ -13,6 +12,7 @@ import { type IRoomPlayersMetadata, type IRoomPlayer } from "~/types/socket";
 import UserSettingsAndStatsDialog, {
   type ILocalPlayerSettings,
 } from "../dialogs/SettingsAndStats/UserSettingsAndStatisticsDialog";
+import { StatisticsRows } from "../dialogs/SettingsAndStats/Statistics";
 import { IoSettingsSharp } from "react-icons/io5";
 import { TbDoorExit } from "react-icons/tb";
 import { FaUserFriends } from "react-icons/fa";
@@ -34,7 +34,7 @@ import useLeaveRoom from "../../hooks/useLeaveRoom";
 import { MdHowToVote, MdQuestionMark } from "react-icons/md";
 import { FaArrowsRotate } from "react-icons/fa6";
 import { IoIosCheckmark } from "react-icons/io";
-import { IoClose, IoSave } from "react-icons/io5";
+import { IoClose } from "react-icons/io5";
 import useVoteHasBeenCast from "~/hooks/useVoteHasBeenCast";
 import toast from "react-hot-toast";
 import { HiOutlineExternalLink } from "react-icons/hi";
@@ -1489,7 +1489,6 @@ function SheetSettings({
                 className="baseFlex h-[2.75rem] w-[10rem] gap-2 !py-6"
               >
                 {saveButtonText}
-                {saveButtonText === "Save" && <IoSave size={"1.25rem"} />}
                 {saveButtonText === "Saving" && (
                   <div
                     className="inline-block size-4 animate-spin rounded-full border-[2px] border-darkGreen border-t-transparent text-darkGreen"
@@ -1582,22 +1581,6 @@ function SheetSettings({
   );
 }
 
-const rowNames = [
-  "Total Squeaks",
-  "Average cards left in Squeak pile",
-  "Average rank per round",
-  "Highest score per round",
-  "Total games played",
-];
-
-interface IFilteredStats {
-  squeaks: number;
-  avgPlace: number;
-  avgLeftInSqueak: number;
-  highestScore: number;
-  totalGamesPlayed: number;
-}
-
 interface ISheetStatistics {
   setRenderedView: React.Dispatch<
     React.SetStateAction<AllViewLabels | undefined>
@@ -1605,28 +1588,6 @@ interface ISheetStatistics {
 }
 
 function SheetStatistics({ setRenderedView }: ISheetStatistics) {
-  const userID = useUserIDContext();
-
-  const { data: userStats } = api.stats.getStatsByID.useQuery(userID);
-
-  const [filteredStats, setFilteredStats] = useState<IFilteredStats>();
-
-  useEffect(() => {
-    if (userStats && filteredStats === undefined) {
-      const filteredStats: IFilteredStats = {
-        squeaks: userStats.squeaks,
-        avgPlace: userStats.averageFinishingPlace,
-        avgLeftInSqueak: userStats.averageLeftInSqueak,
-        highestScore: userStats.highestScore,
-        totalGamesPlayed: userStats.totalGamesPlayed,
-      };
-
-      setTimeout(() => {
-        setFilteredStats(filteredStats);
-      }, 1000);
-    }
-  }, [userStats, filteredStats]);
-
   return (
     <>
       <div className="absolute top-0 left-0 z-10 h-8 w-full bg-white">
@@ -1644,45 +1605,7 @@ function SheetStatistics({ setRenderedView }: ISheetStatistics) {
         Statistics
       </p>
 
-      <div className="baseVertFlex m-4 mt-8 gap-3 rounded-md border-2 border-darkGreen p-4">
-        {rowNames.map((rowName, index) => (
-          <Fragment key={index}>
-            <div key={index} className="baseFlex w-full !justify-between gap-8">
-              <div className="font-semibold">{rowName}</div>
-
-              <div className="w-16 text-right">
-                <AnimatePresence mode="wait">
-                  {filteredStats ? (
-                    <motion.div
-                      key={`filteredStats${rowName}`}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="font-semibold"
-                    >
-                      {Object.values(filteredStats)[index]}
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key={`loadingSpinner${rowName}`}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="inline-block size-4 animate-spin rounded-full border-[2px] border-darkGreen border-t-transparent text-darkGreen"
-                      role="status"
-                      aria-label="loading"
-                    >
-                      <span className="sr-only">Loading...</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-
-            <div className="h-[1px] w-full bg-darkGreen/70 last:hidden"></div>
-          </Fragment>
-        ))}
-      </div>
+      <StatisticsRows inSheet />
     </>
   );
 }

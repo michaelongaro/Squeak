@@ -1,28 +1,24 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { useUserIDContext } from "../context/UserIDContext";
 import { api } from "~/utils/api";
+import useUserStats from "./useUserStats";
 
 function useInitializeUserStats() {
-  const { isSignedIn } = useAuth();
-
-  const userID = useUserIDContext();
-
-  // also hook to query to see if user exists in db already
-  const { data: currentUserStats } = api.stats.getStatsByID.useQuery(userID, {
-    enabled: userID !== "",
-  });
-  const initializeUser = api.stats.initializeUser.useMutation();
-
-  const [initialized, setInitialized] = useState(false);
+  const { userId } = useAuth();
+  const { data: currentUserStats } = useUserStats(userId ?? "");
+  const utils = api.useUtils();
+  const { mutate: initializeUser, variables: initializedUserId } =
+    api.stats.initializeUser.useMutation({
+      onSuccess(stats, userId) {
+        if (stats) utils.stats.getStatsByID.setData(userId, stats);
+      },
+    });
 
   useEffect(() => {
-    if (currentUserStats === null && !initialized && isSignedIn) {
-      initializeUser.mutate(userID);
-
-      setInitialized(true);
+    if (userId && currentUserStats === null && initializedUserId !== userId) {
+      initializeUser(userId);
     }
-  }, [userID, initialized, isSignedIn, initializeUser, currentUserStats]);
+  }, [userId, currentUserStats, initializedUserId, initializeUser]);
 }
 
 export default useInitializeUserStats;

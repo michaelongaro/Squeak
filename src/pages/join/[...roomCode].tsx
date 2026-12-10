@@ -4,11 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useState } from "react";
 import { BiArrowBack } from "react-icons/bi";
-import { FaUsers } from "react-icons/fa";
 import { IoSettingsSharp } from "react-icons/io5";
 import { MdCopyAll } from "react-icons/md";
 import RoomHeader from "~/components/layout/RoomHeader";
-import PlayerCustomizationControls from "~/components/playerIcons/PlayerCustomizationControls";
+import LobbyPlayers from "~/components/layout/LobbyPlayers";
 import PlayerIcon from "~/components/playerIcons/PlayerIcon";
 import PlayerName from "~/components/playerIcons/PlayerName";
 import { IoHome } from "react-icons/io5";
@@ -281,7 +280,7 @@ function JoinRoom() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className={`baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:!justify-center tablet:pt-16 ${showUsernamePromptDialog ? "pt-16" : ""}`}
+      className={`baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:pt-16 ${connectedToRoom && !showUsernamePromptDialog ? "" : "tablet:!justify-center"} ${showUsernamePromptDialog ? "pt-16" : ""}`}
     >
       <AnimatePresence mode={"wait"}>
         {showUsernamePromptDialog && room && (
@@ -643,65 +642,43 @@ function JoinRoom() {
                     </Button>
                   </div>
                 </section>
-                <section>
-                  <h2
-                    id="join-players-heading"
-                    className="mb-2 flex items-center gap-2 text-left text-lg font-medium"
-                  >
-                    <FaUsers size={"1.25rem"} aria-hidden="true" />
-                    Players
-                    <span className="tracking-tighter">{`( ${roomConfig.playersInRoom} / ${roomConfig.maxPlayers} )`}</span>
-                  </h2>
-                  <div
-                    role="group"
-                    aria-labelledby="join-players-heading"
-                    className="baseVertFlex gap-6 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6"
-                  >
-                    <div
-                      style={{
-                        gridTemplateRows: "auto",
-                      }}
-                      className={`grid grid-cols-2 !items-start !justify-start sm:grid-cols-4`}
-                    >
-                      <AnimatePresence mode={"popLayout"}>
-                        {Object.keys(playerMetadata)?.map((playerID) => (
-                          <PlayerIcon
-                            key={playerID}
-                            avatarPath={
-                              playerMetadata[playerID]?.avatarPath ||
-                              "/avatars/rabbit.svg"
-                            }
-                            borderColor={
-                              playerMetadata[playerID]?.color ||
-                              "oklch(64.02% 0.171 15.38)"
-                            }
-                            playerID={playerID}
-                            playerIsHost={playerID === roomConfig.hostUserID}
-                            showAddFriendButton={
-                              isSignedIn &&
-                              userID !== playerID &&
-                              friendData !== undefined &&
-                              friendData.friendIDs.indexOf(playerID) === -1 &&
-                              authenticatedUsers
-                                ? authenticatedUsers.findIndex(
-                                    (player) => player.userId === playerID,
-                                  ) !== -1
-                                : false
-                            }
-                            size={"3rem"}
-                            playerMetadata={playerMetadata[playerID]}
-                            showBotDifficulty
-                            animatePresence={true}
-                          />
-                        ))}
-                      </AnimatePresence>
-                    </div>
-
-                    <div className="h-[2px] w-full rounded-md bg-white"></div>
-
-                    <PlayerCustomizationControls />
-                  </div>
-                </section>
+                <LobbyPlayers
+                  headingId="join-players-heading"
+                  playerCount={roomConfig.playersInRoom}
+                  playerLimit={roomConfig.maxPlayers}
+                >
+                  {Object.keys(playerMetadata).map((playerID) => (
+                    <PlayerIcon
+                      key={playerID}
+                      avatarPath={
+                        playerMetadata[playerID]?.avatarPath ||
+                        "/avatars/rabbit.svg"
+                      }
+                      borderColor={
+                        playerMetadata[playerID]?.color ||
+                        "oklch(64.02% 0.171 15.38)"
+                      }
+                      playerID={playerID}
+                      playerIsHost={playerID === roomConfig.hostUserID}
+                      showAddFriendButton={
+                        isSignedIn &&
+                        userID !== playerID &&
+                        friendData !== undefined &&
+                        friendData.friendIDs.indexOf(playerID) === -1 &&
+                        authenticatedUsers
+                          ? authenticatedUsers.findIndex(
+                              (player) => player.userId === playerID,
+                            ) !== -1
+                          : false
+                      }
+                      size={"3rem"}
+                      playerMetadata={playerMetadata[playerID]}
+                      showBotDifficulty
+                      animateLayout={false}
+                      truncateUsername
+                    />
+                  ))}
+                </LobbyPlayers>
 
                 <AnimatePresence mode="wait">
                   {countdown === null ? (

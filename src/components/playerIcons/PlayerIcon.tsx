@@ -1,6 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { socket } from "~/lib/socket";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { type IRoomPlayer } from "~/types/socket";
@@ -17,9 +17,6 @@ import {
 import { Drawer, DrawerTrigger, DrawerContent } from "~/components/ui/drawer";
 import { FiMail } from "react-icons/fi";
 import PlayerName, { getPlayerDisplayName } from "./PlayerName";
-
-const SIZE_DUR = 0.2;
-const FADE_DUR = 0.2;
 
 interface IPlayerIcon {
   avatarPath?: string;
@@ -39,7 +36,6 @@ interface IPlayerIcon {
   style?: CSSProperties;
   transparentBackground?: boolean;
   forWhilePlayingSheet?: boolean;
-  animatePresence?: boolean;
   animateLayout?: boolean;
 }
 
@@ -61,7 +57,6 @@ function PlayerIcon({
   style,
   transparentBackground,
   forWhilePlayingSheet,
-  animatePresence,
   animateLayout = true,
 }: IPlayerIcon) {
   const userID = useUserIDContext();
@@ -73,16 +68,21 @@ function PlayerIcon({
   }));
 
   const [friendInviteSent, setFriendInviteSent] = useState(false);
-  const [kickTooltip, setKickTooltip] = useState<"hint" | "confirm" | null>(null);
+  const [kickTooltip, setKickTooltip] = useState({
+    open: false,
+    confirm: false,
+  });
   const [sendFriendInviteDrawerOpen, setSendFriendInviteDrawerOpen] =
     useState(false);
 
   const isMobile = viewportLabel.includes("mobile");
-  const expandedMargin = animatePresence
-    ? isMobile
-      ? "1rem"
-      : "0 1rem"
-    : "0";
+  const confirmingKick = kickTooltip.open && kickTooltip.confirm;
+
+  function closeKickTooltip() {
+    setKickTooltip((current) =>
+      current.open ? { ...current, open: false } : current,
+    );
+  }
 
   return (
     <>
@@ -90,37 +90,8 @@ function PlayerIcon({
         <motion.div
           key={`playerIcon${playerID}`}
           layout={animateLayout ? "position" : undefined}
-          // layout-affecting animation (size + margin)
-          initial={{
-            width: animatePresence ? 0 : "auto",
-            height: animatePresence ? 0 : "auto",
-            margin: animatePresence ? expandedMargin : 0,
-          }}
-          animate={{
-            width: "auto",
-            height: "auto",
-            margin: expandedMargin,
-            transition: {
-              width: { duration: SIZE_DUR, ease: "easeOut" },
-              height: { duration: SIZE_DUR, ease: "easeOut" },
-              margin: { duration: SIZE_DUR, ease: "easeOut" },
-            },
-          }}
-          exit={{
-            width: 0,
-            height: 0,
-            margin: 0,
-            transition: {
-              // wait for inner fade to finish, then collapse size
-              width: { duration: SIZE_DUR, ease: "easeOut", delay: FADE_DUR },
-              height: { duration: SIZE_DUR, ease: "easeOut", delay: FADE_DUR },
-              margin: { duration: SIZE_DUR, ease: "easeOut", delay: FADE_DUR },
-            },
-          }}
-          style={{
-            ...style,
-          }}
-          className={`baseVertFlex shrink-0 ${
+          style={style}
+          className={`baseVertFlex max-w-full shrink-0 ${
             forWhilePlayingSheet ? "text-darkGreen" : "text-lightGreen"
           }`}
         >
@@ -133,8 +104,6 @@ function PlayerIcon({
               opacity: 1,
               scale: 1,
               transition: {
-                // size first, then reveal
-                delay: animatePresence ? 0.25 : 0,
                 duration: 0.12,
                 ease: "easeOut",
               },
@@ -143,12 +112,11 @@ function PlayerIcon({
               opacity: 0,
               scale: 0.85,
               transition: {
-                // hide immediately
                 duration: 0.12,
                 ease: "easeOut",
               },
             }}
-            className="baseVertFlex"
+            className="baseVertFlex max-w-full"
           >
             <div
               style={{
@@ -275,66 +243,65 @@ function PlayerIcon({
               {showRemovePlayerFromRoomButton && playerID ? (
                 <div
                   className={`absolute top-[-0.75rem] h-0 w-0 ${isMobile ? "left-8" : "right-4"}`}
-                  onBlur={() => setKickTooltip(null)}
+                  onBlur={closeKickTooltip}
                   onPointerLeave={(event) => {
-                    if (event.pointerType === "mouse") setKickTooltip(null);
+                    if (event.pointerType === "mouse") closeKickTooltip();
                   }}
                 >
-                  <TooltipProvider delay={500}>
-                    <Tooltip
-                      open={kickTooltip !== null}
-                      disableHoverablePopup
-                      onOpenChange={(open, { reason }) => {
-                        setKickTooltip((current) => {
-                          if (current === "confirm" && reason === "trigger-hover") {
-                            return current;
+                  <Tooltip
+                    open={kickTooltip.open}
+                    disableHoverablePopup
+                    onOpenChange={(open) => {
+                      if (open) {
+                        setKickTooltip((current) =>
+                          current.open
+                            ? current
+                            : { open: true, confirm: false },
+                        );
+                      } else {
+                        closeKickTooltip();
+                      }
+                    }}
+                  >
+                    <TooltipTrigger
+                      delay={0}
+                      closeOnClick={false}
+                      render={
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          disabled={!isMobile && friendInviteSent}
+                          aria-label={
+                            confirmingKick
+                              ? "Confirm kick"
+                              : "Kick player"
                           }
-                          return open ? "hint" : null;
-                        });
-                      }}
-                    >
-                      <TooltipTrigger
-                        closeOnClick={false}
-                        render={
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={!isMobile && friendInviteSent}
-                            includeMouseEvents={!isMobile}
-                            aria-label={
-                              kickTooltip === "confirm"
-                                ? "Confirm kick"
-                                : "Kick player"
+                          className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
+                          onClick={() => {
+                            if (!confirmingKick) {
+                              setKickTooltip({ open: true, confirm: true });
+                              return;
                             }
-                            className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
-                            onClick={() => {
-                              if (kickTooltip !== "confirm") {
-                                setKickTooltip("confirm");
-                                return;
-                              }
 
-                              setKickTooltip(null);
-                              socket.emit("leaveRoom", {
-                                playerID,
-                                roomCode: roomConfig.code,
-                                playerWasKicked: true,
-                              });
-                            }}
-                          >
-                            <AiOutlineClose size="1rem" />
-                          </Button>
-                        }
-                      />
-                      <TooltipContent
-                        side="bottom"
-                        className="pointer-events-none border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
-                      >
-                        <p>
-                          {kickTooltip === "confirm" ? "Confirm?" : "Kick player"}
-                        </p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+                            closeKickTooltip();
+                            socket.emit("leaveRoom", {
+                              playerID,
+                              roomCode: roomConfig.code,
+                              playerWasKicked: true,
+                            });
+                          }}
+                        >
+                          <AiOutlineClose size="1rem" />
+                        </Button>
+                      }
+                    />
+                    <TooltipContent
+                      side="bottom"
+                      className="pointer-events-none border-2 border-[hsl(0,84%,60%)] bg-[hsl(0,84%,98%)] text-[hsl(0,84%,40%)]"
+                    >
+                      <KickTooltipLabel confirm={kickTooltip.confirm} />
+                    </TooltipContent>
+                  </Tooltip>
                 </div>
               ) : null}
 
@@ -351,7 +318,7 @@ function PlayerIcon({
 
             {username && (
               <div
-                className={`baseFlex mt-2 gap-1.5 whitespace-nowrap text-nowrap ${truncateUsername ? "mb-[var(--badge-name-margin,0px)]" : ""} ${forWhilePlayingSheet ? "mb-4" : ""}`}
+                className={`baseFlex mt-2 max-w-full gap-1.5 whitespace-nowrap text-nowrap ${truncateUsername ? "mb-[var(--badge-name-margin,0px)]" : ""} ${forWhilePlayingSheet ? "mb-4" : ""}`}
               >
                 {playerIsHost && (
                   <FaCrown size={"0.9rem"} className="mb-[0.1rem] shrink-0" />
@@ -437,6 +404,46 @@ function PlayerIcon({
         </motion.div>
       )}
     </>
+  );
+}
+
+function KickTooltipLabel({ confirm }: { confirm: boolean }) {
+  const kickLabelRef = useRef<HTMLSpanElement>(null);
+  const confirmLabelRef = useRef<HTMLSpanElement>(null);
+  const labelRef = confirm ? confirmLabelRef : kickLabelRef;
+  const [width, setWidth] = useState<number>();
+  const reduceMotion = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const label = labelRef.current;
+    if (!label) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [labelRef]);
+
+  return (
+    <div
+      className="grid grid-cols-1 transition-[width] duration-200 ease-in-out motion-reduce:transition-none"
+      style={{ width }}
+    >
+      <AnimatePresence initial={false}>
+        <motion.span
+          key={confirm ? "confirm" : "kick"}
+          ref={labelRef}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeInOut" }}
+          className="col-start-1 row-start-1 w-max justify-self-center whitespace-nowrap"
+        >
+          {confirm ? "Confirm?" : "Kick player"}
+        </motion.span>
+      </AnimatePresence>
+    </div>
   );
 }
 

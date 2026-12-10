@@ -1,92 +1,71 @@
-import { useState, useEffect } from "react";
-import { useUserIDContext } from "../../../context/UserIDContext";
-import { api } from "~/utils/api";
-import { motion, AnimatePresence } from "framer-motion";
+import { Fragment } from "react";
+import { motion } from "framer-motion";
+import { useUserIDContext } from "~/context/UserIDContext";
+import useUserStats from "~/hooks/useUserStats";
+import { cn } from "~/lib/utils";
 
-const rowNames = [
-  "Total Squeaks",
-  "Average cards left in Squeak pile",
-  "Average rank per round",
-  "Highest score per round",
-  "Total games played",
-];
+const statisticRows = [
+  { label: "Total Squeaks", field: "squeaks" },
+  { label: "Average cards left in Squeak pile", field: "averageLeftInSqueak" },
+  { label: "Average rank per round", field: "averageFinishingPlace" },
+  { label: "Highest score per round", field: "highestScore" },
+  { label: "Total games played", field: "totalGamesPlayed" },
+] as const;
 
-interface IFilteredStats {
-  squeaks: number;
-  avgPlace: number;
-  avgLeftInSqueak: number;
-  highestScore: number;
-  totalGamesPlayed: number;
-}
-
-function Statistics() {
+export function StatisticsRows({ inSheet = false }: { inSheet?: boolean }) {
   const userID = useUserIDContext();
-
-  const { data: userStats } = api.stats.getStatsByID.useQuery(userID);
-
-  const [filteredStats, setFilteredStats] = useState<IFilteredStats>();
-
-  useEffect(() => {
-    if (userStats && filteredStats === undefined) {
-      const filteredStats: IFilteredStats = {
-        squeaks: userStats.squeaks,
-        avgPlace: userStats.averageFinishingPlace,
-        avgLeftInSqueak: userStats.averageLeftInSqueak,
-        highestScore: userStats.highestScore,
-        totalGamesPlayed: userStats.totalGamesPlayed,
-      };
-
-      setTimeout(() => {
-        setFilteredStats(filteredStats);
-      }, 1000);
-    }
-  }, [userStats, filteredStats]);
+  const { data: userStats, isLoading } = useUserStats(userID);
 
   return (
+    <div
+      className={cn(
+        "baseVertFlex rounded-md border-2 border-current p-4",
+        inSheet
+          ? "m-4 mt-8 gap-3 font-semibold text-darkGreen"
+          : "gap-6 text-lightGreen",
+      )}
+    >
+      {statisticRows.map(({ label, field }) => (
+        <Fragment key={field}>
+          <div
+            className={cn(
+              "baseFlex w-full !justify-between",
+              inSheet ? "gap-8" : "gap-12",
+            )}
+          >
+            <div>{label}</div>
+            <div className="w-16 text-right">
+              {isLoading ? (
+                <div
+                  className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                  role="status"
+                  aria-label="Loading"
+                />
+              ) : (
+                (userStats?.[field] ?? "—")
+              )}
+            </div>
+          </div>
+          {inSheet && (
+            <div className="h-px w-full bg-darkGreen/70 last:hidden" />
+          )}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export default function Statistics() {
+  return (
     <motion.div
-      key={"statistics"}
+      key="statistics"
       initial={{ opacity: 0, x: "25%" }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: "25%" }}
       transition={{ duration: 0.5, ease: "easeInOut" }}
       className="baseVertFlex text-lightGreen"
     >
-      <div className="baseVertFlex gap-6 rounded-md border-2 border-lightGreen p-4 text-lightGreen">
-        {rowNames.map((rowName, index) => (
-          <div key={index} className="baseFlex w-full !justify-between gap-12">
-            <div>{rowName}</div>
-
-            <div className="w-16 text-right">
-              <AnimatePresence mode="wait">
-                {filteredStats ? (
-                  <motion.div
-                    key={`filteredStats${rowName}`}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    {Object.values(filteredStats)[index]}
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={`loadingSpinner${rowName}`}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="inline-block size-4 animate-spin rounded-full border-[2px] border-lightGreen border-t-transparent text-lightGreen"
-                    role="status"
-                    aria-label="loading"
-                  >
-                    <span className="sr-only">Loading...</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatisticsRows />
     </motion.div>
   );
 }
-
-export default Statistics;

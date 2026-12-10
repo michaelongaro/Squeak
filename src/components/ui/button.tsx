@@ -135,69 +135,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     if (variant === "destructive") {
       return (
         <ButtonPrimitive
-          onMouseDown={() => {
-            if (!includeMouseEvents) return;
-            setBrightness(0.75);
-            setIsActive(true);
-          }}
-          onMouseLeave={() => {
-            if (!includeMouseEvents) return;
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onPointerDown={() => {
-            setBrightness(0.75);
-            setIsActive(true);
-          }}
-          onPointerUp={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onClickCapture={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "touch") return;
-            setIsActive(true);
-          }}
-          onPointerLeave={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onPointerCancel={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onLostPointerCapture={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onBlur={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onTouchStart={() => {
-            setBrightness(0.75);
-            setIsActive(true);
-          }}
-          onTouchEnd={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          onTouchCancel={() => {
-            setBrightness(1);
-            setIsActive(false);
-          }}
-          style={{
-            borderColor: isActive ? "#dc2626" : "#dc2626",
-            backgroundColor: isActive ? "#dc2626" : "rgba(255, 255, 255, 0.85)",
-            color: isActive ? "hsl(255, 100%, 100%)" : "#dc2626",
-            filter: `brightness(${brightness})`,
-          }}
-          className={`${cn(
-            `${buttonVariants({ variant, size, className })} relative`,
-          )} `}
+          className={cn(
+            buttonVariants({ variant, size }),
+            "border-[#dc2626] bg-white/85 text-[#dc2626] hover:bg-[#dc2626] hover:text-white active:bg-[#dc2626] active:text-white active:brightness-75",
+            className,
+            "relative",
+          )}
           ref={ref}
           {...props}
         >
