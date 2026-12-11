@@ -1,5 +1,4 @@
 import type {
-  IFriendsData,
   IGameData,
   IMiscRoomData,
   IRoomData,
@@ -12,7 +11,6 @@ const globalState = globalThis as typeof globalThis & {
   squeakSocketState?: {
     roomData: IRoomData;
     gameData: IGameData;
-    friendsData: IFriendsData;
     miscRoomData: IMiscRoomData;
   };
 };
@@ -20,7 +18,6 @@ const globalState = globalThis as typeof globalThis & {
 export const socketState = (globalState.squeakSocketState ??= {
   roomData: {},
   gameData: {},
-  friendsData: {},
   miscRoomData: {},
 });
 

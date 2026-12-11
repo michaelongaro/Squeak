@@ -20,7 +20,7 @@ import {
 } from "~/components/ui/alert-dialog";
 import { useRoomStoreFields } from "~/context/RoomContext";
 import { Button } from "~/components/ui/button";
-import useReceiveFriendData from "~/hooks/useReceiveFriendData";
+import { useFriendUpdates } from "~/hooks/useFriends";
 import useInitializeUserStats from "~/hooks/useInitializeUserStats";
 import usePostSignUpRegistration from "~/hooks/usePostSignUpRegistration";
 import { cardAssets } from "~/utils/cardAssetPaths";
@@ -142,7 +142,7 @@ function GeneralLayout({ children }: GeneralLayout) {
   useRoundPauseSync();
   useResetPlayerStateUponPageLoad();
   useInitializeAudioContext();
-  useReceiveFriendData();
+  useFriendUpdates();
   useInitializeUserStats();
   usePostSignUpRegistration();
 

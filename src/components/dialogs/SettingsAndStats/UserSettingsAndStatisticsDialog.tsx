@@ -58,7 +58,7 @@ function UserSettingsAndStatsDialog({
         setSaveButtonText("Saved");
 
         utils.users.getUserByID.invalidate(userID);
-        utils.users.getUsersFromIDList.invalidate();
+        void utils.friends.list.invalidate();
         utils.users.getLeaderboardStats.invalidate();
 
         setTimeout(() => {

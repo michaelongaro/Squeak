@@ -10,6 +10,7 @@ import type {
   IGameData,
   IMiscRoomData,
   IRoomData,
+  JoinRoomSnapshot,
   PlayerSocket,
 } from "../src/types/socket";
 import { createDeck } from "../src/utils/generateDeckAndSqueakCards";
@@ -429,7 +430,7 @@ void test("repeated joins do not consume another slot and started games reject n
   assert.equal(f.roomData.TEST!.players.new, undefined);
 });
 
-void test("successful lobby joins acknowledge with no value over Socket.IO", async (t) => {
+void test("lobby joins preserve the default acknowledgement and can return a room snapshot", async (t) => {
   t.mock.method(prisma.room, "update", async () => ({}));
   const { roomData } = fixture();
   const room = roomData.TEST!;
@@ -459,6 +460,17 @@ void test("successful lobby joins acknowledge with no value over Socket.IO", asy
       await client.timeout(3000).emitWithAck("joinRoom", request),
       undefined,
     );
+    const snapshot = await new Promise<JoinRoomSnapshot>((resolve, reject) => {
+      client.timeout(3000).emit(
+        "joinRoom",
+        { ...request, includeSnapshot: true },
+        (error: Error | null, response: string | null, state: JoinRoomSnapshot) => {
+          if (error || response) reject(error ?? new Error(response ?? "Join failed"));
+          else resolve(state);
+        },
+      );
+    });
+    assert.ok(snapshot.roomConfig.playerIDsInRoom.includes(request.userID));
     assert.equal(room.roomConfig.playersInRoom, 3);
   } finally {
     client.disconnect();

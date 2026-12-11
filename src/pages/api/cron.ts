@@ -1,7 +1,8 @@
 import { type NextApiRequest, type NextApiResponse } from "next";
 import { prisma } from "~/server/db";
 import { env } from "~/env";
-import { removeRoomState } from "~/server/socket/state";
+import { removeRoomState, socketState } from "~/server/socket/state";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 export default async function handler(
   req: NextApiRequest,
@@ -33,7 +34,11 @@ export default async function handler(
     await prisma.room.deleteMany({
       where: { code: { in: oldRooms.map((room) => room.code) } },
     });
-    for (const room of oldRooms) removeRoomState(room.code);
+    for (const room of oldRooms) {
+      const players = socketState.roomData[room.code]?.roomConfig.playerIDsInRoom;
+      removeRoomState(room.code);
+      if (players) notifyFriendPresence(players);
+    }
 
     return res
       .status(200)

@@ -29,18 +29,12 @@ function PublicRooms() {
   const {
     playerMetadata,
     setConnectedToRoom,
-    friendData,
     viewportLabel,
   } = useRoomStoreFields((state) => ({
     playerMetadata: state.playerMetadata,
     setConnectedToRoom: state.setConnectedToRoom,
-    friendData: state.friendData,
     viewportLabel: state.viewportLabel,
   }));
-
-  const { data: roomInviteIDs } = api.users.getUsersFromIDList.useQuery(
-    friendData?.roomInviteIDs ?? [],
-  );
 
   const {
     data: publicRooms,
@@ -85,16 +79,6 @@ function PublicRooms() {
         }
 
         setConnectedToRoom(true);
-        for (const friend of roomInviteIDs ?? []) {
-          if (friend.roomCode !== code) continue;
-          socket.emit("modifyFriendData", {
-            action: "acceptRoomInvite",
-            initiatorID: userID,
-            targetID: friend.id,
-            roomCode: code,
-            currentRoomIsPublic: true,
-          });
-        }
 
         void push(`/join/${code}`)
           .catch(() => {

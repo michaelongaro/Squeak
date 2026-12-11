@@ -10,6 +10,7 @@ import {
   type IPlayerCardsMetadata,
 } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 import { cancelRoundTasks } from "../helpers/scheduleRoundTask";
 
 interface IResetGame {
@@ -73,6 +74,7 @@ export function resetGameHandler(
       gameData[roomCode] = {} as IGameMetadata;
 
       room.roomConfig.gameStarted = false;
+      notifyFriendPresence(room.roomConfig.playerIDsInRoom);
 
       const emitData: IMoveBackToLobby = {
         roomConfig: room.roomConfig,

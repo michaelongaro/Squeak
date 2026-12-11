@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createTRPCRouter, publicProcedure, protectedProcedure } from "../trpc";
 import { clerkClient } from "@clerk/nextjs/server";
 import { TRPCError } from "@trpc/server";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 interface IFormattedStats {
   [category: string]: IFormattedStat[];
@@ -31,7 +32,7 @@ export const usersRouter = createTRPCRouter({
       return Boolean(user);
     }),
 
-  getUserByID: publicProcedure // maybe go protected if it still will return null on "" input
+  getUserByID: publicProcedure
     .input(z.string())
     .query(async ({ ctx, input }) => {
       if (input === "") return null;
@@ -40,6 +41,16 @@ export const usersRouter = createTRPCRouter({
         const user = await ctx.prisma.user.findUnique({
           where: {
             userId: input,
+          },
+          omit: {
+            friendIDs: true,
+            friendInviteIDs: true,
+            roomInviteIDs: true,
+            online: true,
+            status: true,
+            roomCode: true,
+            currentRoomIsPublic: true,
+            currentRoomIsFull: true,
           },
         });
         return user;
@@ -55,17 +66,10 @@ export const usersRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       if (input.length === 0) return [];
 
-      try {
-        const users = ctx.prisma.user.findMany({
-          where: {
-            userId: { in: input },
-          },
-        });
-
-        return users;
-      } catch (error) {
-        console.log(error);
-      }
+      return ctx.prisma.user.findMany({
+        where: { userId: { in: input } },
+        select: { userId: true },
+      });
     }),
 
   create: protectedProcedure
@@ -117,6 +121,7 @@ export const usersRouter = createTRPCRouter({
             desktopNotifications: input.desktopNotifications,
           },
         });
+        notifyFriendPresence([input.userId]);
       } catch (error) {
         console.log(error);
       }

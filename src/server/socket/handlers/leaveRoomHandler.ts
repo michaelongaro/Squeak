@@ -9,6 +9,7 @@ import {
 import { prisma } from "~/server/db";
 import { cancelRoundTasks } from "../helpers/scheduleRoundTask";
 import { resumeIfPauseUnavailable } from "./roundPauseHandler";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 interface ILeaveRoomHandler {
   playerID: string;
   roomCode: string;
@@ -153,6 +154,7 @@ export async function leaveRoom({
   // kicking another player, so we need to make this distinction so we
   // don't leave the room when trying to kick another player
   if (!playerWasKicked) void socket.leave(roomCode);
+  notifyFriendPresence([playerID, ...room.roomConfig.playerIDsInRoom]);
 
   // prisma operations are async, so this needs to be called after the emit
   // to reduce on delay on the client side

@@ -41,7 +41,6 @@ function JoinRoom() {
     setGameData,
     connectedToRoom,
     setConnectedToRoom,
-    friendData,
   } = useRoomStoreFields((state) => ({
     playerMetadata: state.playerMetadata,
     setPlayerMetadata: state.setPlayerMetadata,
@@ -50,7 +49,6 @@ function JoinRoom() {
     setGameData: state.setGameData,
     connectedToRoom: state.connectedToRoom,
     setConnectedToRoom: state.setConnectedToRoom,
-    friendData: state.friendData,
   }));
 
   const leaveRoom = useLeaveRoom({
@@ -74,15 +72,6 @@ function JoinRoom() {
       },
     );
 
-  const { data: roomInviteIDs } = api.users.getUsersFromIDList.useQuery(
-    friendData?.roomInviteIDs ?? [],
-    {
-      enabled: Boolean(
-        (friendData?.roomInviteIDs ? friendData.roomInviteIDs.length : 0) > 0,
-      ),
-    },
-  );
-
   const joinRoom = useCallback(() => {
     socket.emit(
       "joinRoom",
@@ -98,40 +87,7 @@ function JoinRoom() {
         }
       },
     );
-
-    if (!queriedRoom || typeof queriedRoom === "string" || !isSignedIn) return;
-
-    socket.emit("modifyFriendData", {
-      action: "joinRoom",
-      initiatorID: userID,
-      roomCode: roomCode,
-      currentRoomIsPublic: queriedRoom.isPublic,
-    });
-
-    // if player has invite(s) to this room, remove them
-    if (roomInviteIDs) {
-      for (const friend of roomInviteIDs) {
-        if (friend.roomCode === roomCode) {
-          socket.emit("modifyFriendData", {
-            action: "acceptRoomInvite",
-            initiatorID: userID,
-            targetID: friend.id,
-            roomCode: roomCode,
-            currentRoomIsPublic: queriedRoom.isPublic,
-          });
-        }
-      }
-    }
-  }, [
-    roomCode,
-    userID,
-    playerMetadata,
-    queriedRoom,
-    isSignedIn,
-    roomInviteIDs,
-    push,
-    setConnectedToRoom,
-  ]);
+  }, [roomCode, userID, playerMetadata, push, setConnectedToRoom]);
 
   useEffect(() => {
     if (

@@ -1,6 +1,7 @@
 import type { PlayerSocket as Socket } from "~/types/socket";
 import type { Server } from "socket.io";
 import type { IGameData, IMiscRoomData, IRoomData } from "~/types/socket";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 export function gracefulReconnectHandler(
   io: Server,
@@ -17,6 +18,7 @@ export function gracefulReconnectHandler(
       if (room?.players[userID]) {
         socket.data.playerID = userID;
         await socket.join(roomCode);
+        notifyFriendPresence([userID]);
         socket.emit("currentRoomMetadata", {
           roomConfig: room.roomConfig,
           playerMetadata: room.players,

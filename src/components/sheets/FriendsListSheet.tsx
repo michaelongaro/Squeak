@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
-import { socket } from "~/lib/socket";
-import { api } from "~/utils/api";
+import { useFriendsListControls } from "~/hooks/useFriends";
+import {
+  FriendsListFeedback,
+  FriendsListPending,
+} from "~/components/FriendsListPending";
 import { FiMail } from "react-icons/fi";
 import { FaUserFriends } from "react-icons/fa";
-import { useUserIDContext } from "../../context/UserIDContext";
-import { useRoomStoreFields } from "../../context/RoomContext";
 import PlayerIcon from "../playerIcons/PlayerIcon";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -23,13 +23,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
-import { AiOutlineCheck, AiOutlineClose } from "react-icons/ai";
 import { FaTrashAlt } from "react-icons/fa";
 import { TbDoorEnter } from "react-icons/tb";
 import { FaMagnifyingGlass } from "react-icons/fa6";
 import { Button } from "~/components/ui/button";
-import { useRouter } from "next/router";
 import { IoIosArrowForward } from "react-icons/io";
+import { useRoomStore } from "~/context/RoomContext";
 import { type AllViewLabels } from "~/components/TopRightControls/TopRightControls";
 
 interface IFriendsListSheet {
@@ -39,52 +38,22 @@ interface IFriendsListSheet {
 }
 
 function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
-  const userID = useUserIDContext();
-  const { push } = useRouter();
-
+  const setShowSettingsSheet = useRoomStore(
+    (state) => state.setShowSettingsSheet,
+  );
+  const controls = useFriendsListControls(() => setShowSettingsSheet(false));
   const {
-    connectedToRoom,
-    friendData,
-    newInviteNotification,
-    setNewInviteNotification,
+    data,
+    viewState,
+    setViewState,
     roomConfig,
-    setShowSettingsSheet,
-  } = useRoomStoreFields((state) => ({
-    connectedToRoom: state.connectedToRoom,
-    friendData: state.friendData,
-    newInviteNotification: state.newInviteNotification,
-    setNewInviteNotification: state.setNewInviteNotification,
-    roomConfig: state.roomConfig,
-    setShowSettingsSheet: state.setShowSettingsSheet,
-  }));
-
-  const { data: friends } = api.users.getUsersFromIDList.useQuery(
-    friendData?.friendIDs ?? [],
-    {
-      refetchOnWindowFocus: true,
-    },
-  );
-  const { data: friendInviteIDs } = api.users.getUsersFromIDList.useQuery(
-    friendData?.friendInviteIDs ?? [],
-    {
-      refetchOnWindowFocus: true,
-    },
-  );
-  const { data: roomInviteIDs } = api.users.getUsersFromIDList.useQuery(
-    friendData?.roomInviteIDs ?? [],
-    {
-      refetchOnWindowFocus: true,
-    },
-  );
-
-  const [viewState, setViewState] = useState<"friends" | "pending">("friends");
-
-  useEffect(() => {
-    // clears red notification dot if it exists
-    if (newInviteNotification) {
-      setNewInviteNotification(false);
-    }
-  }, [newInviteNotification, setNewInviteNotification]);
+    connectedToRoom,
+    changingFriend,
+    joining,
+    inviteToRoom,
+    joinRoom,
+    changeFriend,
+  } = controls;
 
   return (
     <motion.div
@@ -95,11 +64,11 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
       transition={{ duration: 0.15 }}
       className="baseVertFlex min-h-[min(18rem,50dvh)] w-full !items-start !justify-start gap-2"
     >
-      <div className="absolute left-0 top-0 z-10 h-8 w-full bg-white">
+      <div className="absolute top-0 left-0 z-10 h-8 w-full bg-white">
         <Button
           variant={"text"}
           onClick={() => setRenderedView(undefined)}
-          className="baseFlex !absolute left-2 top-0 gap-2 !p-0 text-darkGreen"
+          className="baseFlex !absolute top-0 left-2 gap-2 !p-0 text-darkGreen"
         >
           <IoIosArrowForward size={"1rem"} className="rotate-180" />
           Back
@@ -114,13 +83,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         >
           <FaUserFriends size={"1.25rem"} />
           Friends
-          {friends !== undefined && (
-            <div className="baseFlex gap-[0.1rem]">
-              <div>(</div>
-              <div>{friends.length}</div>
-              <div>)</div>
-            </div>
-          )}
+          {data && ` (${data.friends.length})`}
         </Button>
 
         <Button
@@ -130,39 +93,17 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         >
           <FiMail size={"1.25rem"} />
           Pending
-          <div className="baseFlex gap-[0.1rem]">
-            <div>(</div>
-            <div>
-              {friendInviteIDs && roomInviteIDs
-                ? friendInviteIDs.length + roomInviteIDs.length
-                : 0}
-            </div>
-            <div>)</div>
-          </div>
+          {data && ` (${data.friendInvites.length + data.roomInvites.length})`}
         </Button>
       </div>
 
-      <div className="baseVertFlex relative w-full !items-start gap-2">
+      <div className="baseVertFlex relative w-full !items-start gap-2 text-darkGreen">
         <AnimatePresence mode={"popLayout"} initial={false}>
-          {friends === undefined ||
-          friendInviteIDs === undefined ||
-          roomInviteIDs === undefined ? (
-            <motion.div
-              key={"loadingSpinner"}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="baseFlex w-full py-6"
-            >
-              <div
-                className="inline-block size-8 animate-spin rounded-full border-[2px] border-lightGreen border-t-transparent text-lightGreen"
-                role="status"
-                aria-label="loading"
-              >
-                <span className="sr-only">Loading...</span>
-              </div>
-            </motion.div>
+          {!data ? (
+            <FriendsListFeedback
+              isError={controls.isError}
+              refetch={controls.refetch}
+            />
           ) : (
             <>
               {viewState === "friends" ? (
@@ -175,173 +116,149 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   className="baseVertFlex w-full !items-start gap-4 p-2"
                 >
                   <>
-                    {friends.length === 0 ? (
-                      <div className="baseVertFlex w-full gap-4 py-6 text-darkGreen">
+                    {data.friends.length === 0 ? (
+                      <div className="baseVertFlex w-full gap-4 py-4 text-darkGreen">
                         <FaMagnifyingGlass className="size-6" />
-                        You don&apos;t have any friends yet.
+                        <p className="text-center">
+                          <span>You don&apos;t have any friends yet.</span>
+                          <br />
+                          Send an invite from a player&apos;s avatar in a lobby.
+                        </p>
                       </div>
                     ) : (
                       <>
-                        {friends
-                          .sort(
-                            (
-                              { online: onlineA = false },
-                              { online: onlineB = false },
-                            ) => Number(onlineB) - Number(onlineA),
-                          )
-                          .map((friend, index) => (
-                            <div
-                              key={friend.userId}
-                              style={{
-                                zIndex: friends.length - index,
-                              }}
-                              className="baseVertFlex w-full !items-start gap-4 transition-all"
-                            >
-                              <Accordion className="w-full">
-                                <AccordionItem
-                                  value="item-1"
-                                  className="border-darkGreen text-darkGreen"
-                                >
-                                  <AccordionTrigger className="min-h-16">
-                                      <div className="baseFlex gap-4">
-                                        <PlayerIcon
-                                          avatarPath={friend.avatarPath}
-                                          borderColor={friend.color}
-                                          size={"2.75rem"}
-                                          onlineStatus={friend.online}
-                                        />
-                                        <div className="baseVertFlex !items-start text-darkGreen">
-                                          {friend.username}
-                                          <div className="text-sm opacity-70">
-                                            {friend.status}
-                                          </div>
-                                        </div>
+                        {data.friends.map((friend, index) => (
+                          <div
+                            key={friend.userId}
+                            style={{
+                              zIndex: data.friends.length - index,
+                            }}
+                            className="baseVertFlex w-full !items-start gap-4 transition-all"
+                          >
+                            <Accordion className="w-full">
+                              <AccordionItem
+                                value="item-1"
+                                className="border-darkGreen text-darkGreen"
+                              >
+                                <AccordionTrigger className="min-h-16">
+                                  <div className="baseFlex gap-4">
+                                    <PlayerIcon
+                                      avatarPath={friend.avatarPath}
+                                      borderColor={friend.color}
+                                      size={"2.75rem"}
+                                      onlineStatus={friend.online}
+                                    />
+                                    <div className="baseVertFlex !items-start text-darkGreen">
+                                      {friend.username}
+                                      <div className="text-sm opacity-70">
+                                        {friend.status}
                                       </div>
-                                  </AccordionTrigger>
-                                  <AccordionContent className="baseFlex my-4 w-full">
-                                    <div className={`baseFlex w-full gap-4`}>
-                                      <Button
-                                        variant={"secondary"}
-                                        disabled={
-                                          !friend.online ||
-                                          friend.status === "in a game" ||
-                                          !connectedToRoom ||
-                                          friend.roomCode === roomConfig.code
-                                        }
-                                        className="baseFlex gap-2 !px-2 text-sm"
-                                        onClick={() =>
-                                          socket.emit("modifyFriendData", {
-                                            action: "sendRoomInvite",
-                                            initiatorID: userID,
-                                            targetID: friend.userId,
-                                          })
-                                        }
-                                      >
-                                        <FiMail size={"1.25rem"} />
-                                        Invite to room
-                                      </Button>
-
-                                      <Button
-                                        variant={"secondary"}
-                                        disabled={
-                                          !friend.online ||
-                                          friend.roomCode === null ||
-                                          friend.roomCode === roomConfig.code ||
-                                          friend.status === "in a game" ||
-                                          !friend.currentRoomIsPublic ||
-                                          friend.currentRoomIsFull === true
-                                        }
-                                        className="baseFlex gap-2 !px-2 text-sm"
-                                        onClick={() => {
-                                          if (connectedToRoom) {
-                                            socket.emit("leaveRoom", {
-                                              roomCode: roomConfig.code,
-                                              userID,
-                                              playerWasKicked: false,
-                                            });
-                                          }
-
-                                          push(`/join/${friend.roomCode}`);
-
-                                          socket.emit("modifyFriendData", {
-                                            action: "joinRoom",
-                                            initiatorID: userID,
-                                            roomCode: friend.roomCode,
-                                            currentRoomIsPublic:
-                                              friend.currentRoomIsPublic,
-                                          });
-
-                                          setShowSettingsSheet(false);
-                                        }}
-                                      >
-                                        <TbDoorEnter size={"1.25rem"} />
-                                        <p>Join room</p>
-                                      </Button>
-
-                                      <AlertDialog>
-                                        <AlertDialogTrigger
-                                          render={
-                                            <Button
-                                              variant="destructive"
-                                              className="gap-2"
-                                            >
-                                              <FaTrashAlt size={"1rem"} />
-                                            </Button>
-                                          }
-                                        />
-                                        <AlertDialogContent>
-                                          <AlertDialogHeader className="baseFlex w-full">
-                                            <AlertDialogTitle className="w-72">
-                                              Are you sure you want to remove
-                                              &ldquo;
-                                              {friend.username}
-                                              &rdquo; as a friend?
-                                            </AlertDialogTitle>
-                                          </AlertDialogHeader>
-                                          <AlertDialogFooter className="baseFlex mt-4 !flex-row gap-8">
-                                            <AlertDialogCancel
-                                              render={
-                                                <Button
-                                                  variant={"secondary"}
-                                                  className="m-0 w-24"
-                                                >
-                                                  Cancel
-                                                </Button>
-                                              }
-                                            />
-                                            <AlertDialogAction
-                                              render={
-                                                <Button
-                                                  variant={"destructive"}
-                                                  className="m-0 w-24"
-                                                  onClick={() => {
-                                                    setTimeout(() => {
-                                                      socket.emit(
-                                                        "modifyFriendData",
-                                                        {
-                                                          action:
-                                                            "removeFriend",
-                                                          initiatorID: userID,
-                                                          targetID:
-                                                            friend.userId,
-                                                        },
-                                                      );
-                                                    }, 350);
-                                                  }}
-                                                >
-                                                  Confirm
-                                                </Button>
-                                              }
-                                            />
-                                          </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                      </AlertDialog>
                                     </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            </div>
-                          ))}
+                                  </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="baseFlex my-4 w-full">
+                                  <div className={`baseFlex w-full gap-4`}>
+                                    <Button
+                                      variant={"secondary"}
+                                      disabled={
+                                        changingFriend ||
+                                        roomConfig.gameStarted ||
+                                        roomConfig.playersInRoom >=
+                                          roomConfig.maxPlayers ||
+                                        roomConfig.playerIDsInRoom.includes(
+                                          friend.userId,
+                                        ) ||
+                                        !friend.online ||
+                                        friend.status === "in a game" ||
+                                        !connectedToRoom ||
+                                        friend.roomCode === roomConfig.code
+                                      }
+                                      className="baseFlex gap-2 !px-2 text-sm"
+                                      onClick={() =>
+                                        inviteToRoom(friend.userId)
+                                      }
+                                    >
+                                      <FiMail size={"1.25rem"} />
+                                      Invite to room
+                                    </Button>
+
+                                    <Button
+                                      variant={"secondary"}
+                                      disabled={
+                                        !friend.online ||
+                                        friend.roomCode === null ||
+                                        friend.roomCode === roomConfig.code ||
+                                        friend.status === "in a game" ||
+                                        joining ||
+                                        friend.currentRoomIsFull === true
+                                      }
+                                      className="baseFlex gap-2 !px-2 text-sm"
+                                      onClick={() => {
+                                        if (friend.roomCode)
+                                          joinRoom(friend.roomCode);
+                                      }}
+                                    >
+                                      <TbDoorEnter size={"1.25rem"} />
+                                      <p>Join room</p>
+                                    </Button>
+
+                                    <AlertDialog>
+                                      <AlertDialogTrigger
+                                        render={
+                                          <Button
+                                            variant="destructive"
+                                            className="gap-2"
+                                          >
+                                            <FaTrashAlt size={"1rem"} />
+                                          </Button>
+                                        }
+                                      />
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader className="baseFlex w-full">
+                                          <AlertDialogTitle className="w-72">
+                                            Are you sure you want to remove
+                                            &ldquo;
+                                            {friend.username}
+                                            &rdquo; as a friend?
+                                          </AlertDialogTitle>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter className="baseFlex mt-4 !flex-row gap-8">
+                                          <AlertDialogCancel
+                                            render={
+                                              <Button
+                                                variant={"secondary"}
+                                                className="m-0 w-24"
+                                              >
+                                                Cancel
+                                              </Button>
+                                            }
+                                          />
+                                          <AlertDialogAction
+                                            render={
+                                              <Button
+                                                variant={"destructive"}
+                                                className="m-0 w-24"
+                                                disabled={changingFriend}
+                                                onClick={() =>
+                                                  void changeFriend({
+                                                    action: "removeFriend",
+                                                    targetId: friend.userId,
+                                                  })
+                                                }
+                                              >
+                                                Confirm
+                                              </Button>
+                                            }
+                                          />
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  </div>
+                                </AccordionContent>
+                              </AccordionItem>
+                            </Accordion>
+                          </div>
+                        ))}
                       </>
                     )}
                   </>
@@ -355,170 +272,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   transition={{ duration: 0.35, ease: "easeInOut" }}
                   className="baseVertFlex w-full !items-start gap-4 p-2"
                 >
-                  <>
-                    {
-                      // no friend invites or room invites
-                      friendInviteIDs?.length === 0 &&
-                        roomInviteIDs?.length === 0 && (
-                          <div className="baseVertFlex w-full gap-4 py-6 text-darkGreen">
-                            <FaMagnifyingGlass className="size-6" />
-                            No pending invites.
-                          </div>
-                        )
-                    }
-
-                    {friendInviteIDs && friendInviteIDs.length > 0 && (
-                      <div
-                        style={{
-                          padding: friendInviteIDs.length > 0 ? "0.5rem" : "0",
-                        }}
-                        className="flex w-full items-start justify-start gap-4 overflow-auto"
-                      >
-                        {friendInviteIDs.map((friend, index) => (
-                          <div
-                            key={friend.userId}
-                            style={{
-                              zIndex: friendInviteIDs.length - index,
-                            }}
-                            className="baseFlex gap-6 text-darkGreen"
-                          >
-                            <div className="baseFlex gap-4">
-                              <PlayerIcon
-                                avatarPath={friend.avatarPath}
-                                borderColor={friend.color}
-                                size={"2.75rem"}
-                              />
-                              <div className="baseVertFlex !items-start leading-5">
-                                {friend.username}
-                                <div className="text-sm opacity-70">
-                                  Friend invite
-                                </div>
-                              </div>
-                            </div>
-                            <div className="baseFlex gap-[0.75rem]">
-                              <Button
-                                variant={"secondary"}
-                                className="size-8 rounded-full !p-0"
-                                onClick={() =>
-                                  socket.emit("modifyFriendData", {
-                                    action: "acceptFriendInvite",
-                                    initiatorID: userID,
-                                    targetID: friend.userId,
-                                  })
-                                }
-                              >
-                                <AiOutlineCheck size={"1rem"} />
-                              </Button>
-
-                              <Button
-                                variant={"destructive"}
-                                className="size-8 rounded-full !p-0"
-                                onClick={() => {
-                                  socket.emit("modifyFriendData", {
-                                    action: "declineFriendInvite",
-                                    initiatorID: userID,
-                                    targetID: friend.userId,
-                                  });
-                                }}
-                              >
-                                <AiOutlineClose size={"1rem"} />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* gating render until friendIDs appear so that it doesn't show loading circle
-                   and the roomInvites at the same time */}
-                    {friendInviteIDs &&
-                      roomInviteIDs &&
-                      roomInviteIDs.length > 0 &&
-                      roomInviteIDs.map((friend, index) => (
-                        <div
-                          key={friend.userId}
-                          style={{
-                            zIndex: roomInviteIDs.length - index,
-                          }}
-                          className="baseFlex gap-6 text-darkGreen"
-                        >
-                          <div className="baseFlex gap-2 pl-2">
-                            <TbDoorEnter size={"2rem"} />
-                            <div className="baseVertFlex !items-start leading-5">
-                              {friend.username}
-                              <div className="text-sm opacity-70">
-                                Room invite
-                              </div>
-                            </div>
-                          </div>
-                          <div className="baseFlex gap-[0.75rem]">
-                            <Button
-                              variant={"secondary"}
-                              className="size-8 rounded-full !p-0"
-                              onClick={() => {
-                                // there are probably major redundancies here, but should work for now
-
-                                const roomCodeOfRoomBeingJoined =
-                                  friend.roomCode;
-
-                                // if player has invite(s) to this room, remove them
-                                for (const friend of roomInviteIDs) {
-                                  if (
-                                    friend.roomCode ===
-                                    roomCodeOfRoomBeingJoined
-                                  ) {
-                                    socket.emit("modifyFriendData", {
-                                      action: "acceptRoomInvite",
-                                      initiatorID: userID,
-                                      targetID: friend.userId,
-                                      roomCode: friend.roomCode,
-                                      currentRoomIsPublic:
-                                        friend.currentRoomIsPublic,
-                                    });
-                                  }
-                                }
-
-                                if (connectedToRoom) {
-                                  socket.emit("leaveRoom", {
-                                    roomCode: roomConfig.code,
-                                    userID,
-                                    playerWasKicked: false,
-                                  });
-                                }
-
-                                push(`/join/${roomCodeOfRoomBeingJoined}`);
-
-                                socket.emit("modifyFriendData", {
-                                  action: "joinRoom",
-                                  initiatorID: userID,
-                                  roomCode: friend.roomCode,
-                                  currentRoomIsPublic:
-                                    friend.currentRoomIsPublic,
-                                });
-
-                                setShowSettingsSheet(false);
-                              }}
-                            >
-                              <AiOutlineCheck size={"1rem"} />
-                            </Button>
-
-                            <Button
-                              variant={"destructive"}
-                              className="size-8 rounded-full !p-0"
-                              onClick={() =>
-                                socket.emit("modifyFriendData", {
-                                  action: "declineRoomInvite",
-                                  initiatorID: userID,
-                                  targetID: friend.userId,
-                                })
-                              }
-                            >
-                              <AiOutlineClose size={"1rem"} />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                  </>
+                  <FriendsListPending controls={controls} />
                 </motion.div>
               )}
             </>

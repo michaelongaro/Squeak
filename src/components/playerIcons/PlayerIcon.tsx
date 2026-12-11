@@ -1,3 +1,5 @@
+import toast from "react-hot-toast";
+import { useFriendAction } from "~/hooks/useFriends";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { socket } from "~/lib/socket";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -6,7 +8,6 @@ import { useRoomStoreFields } from "../../context/RoomContext";
 import { type IRoomPlayer } from "~/types/socket";
 import { AiOutlinePlus, AiOutlineClose } from "react-icons/ai";
 import { FaCrown } from "react-icons/fa6";
-import { FiCheck } from "react-icons/fi";
 import { Button } from "~/components/ui/button";
 import {
   Tooltip,
@@ -67,13 +68,10 @@ function PlayerIcon({
     viewportLabel: state.viewportLabel,
   }));
 
-  const [friendInviteSent, setFriendInviteSent] = useState(false);
   const [kickTooltip, setKickTooltip] = useState({
     open: false,
     confirm: false,
   });
-  const [sendFriendInviteDrawerOpen, setSendFriendInviteDrawerOpen] =
-    useState(false);
 
   const isMobile = viewportLabel.includes("mobile");
   const confirmingKick = kickTooltip.open && kickTooltip.confirm;
@@ -139,105 +137,8 @@ function PlayerIcon({
                 draggable="false"
               />
 
-              {showAddFriendButton && (
-                <>
-                  {isMobile ? (
-                    <div className="absolute left-0 top-0 h-0 w-0">
-                      <Drawer
-                        open={sendFriendInviteDrawerOpen}
-                        onOpenChange={setSendFriendInviteDrawerOpen}
-                      >
-                        <DrawerTrigger
-                          render={
-                            <Button
-                              variant={"secondary"}
-                              disabled={friendInviteSent}
-                              className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
-                              aria-label="Send friend invite"
-                            >
-                              {friendInviteSent ? (
-                                <FiCheck size={"1rem"} />
-                              ) : (
-                                <AiOutlinePlus size={"1rem"} />
-                              )}
-                            </Button>
-                          }
-                        />
-                        <DrawerContent title="Send friend invite">
-                          <div className="baseVertFlex gap-4 p-4">
-                            <p className="max-w-64 text-center text-lg text-darkGreen">
-                              Send friend invite to &ldquo;
-                              <PlayerName player={namedPlayer} />&rdquo;?
-                            </p>
-                            <Button
-                              variant={"secondary"}
-                              disabled={friendInviteSent}
-                              className="gap-2 !px-8"
-                              onClick={() => {
-                                socket.emit("modifyFriendData", {
-                                  action: "sendFriendInvite",
-                                  initiatorID: userID,
-                                  targetID: playerID,
-                                });
-
-                                setFriendInviteSent(true);
-                                setTimeout(() => {
-                                  setFriendInviteSent(false);
-                                  setSendFriendInviteDrawerOpen(false);
-                                }, 1000);
-                              }}
-                            >
-                              {friendInviteSent ? "Sent!" : "Send"}
-                              <FiMail size={"1rem"} />
-                            </Button>
-                          </div>
-                        </DrawerContent>
-                      </Drawer>
-                    </div>
-                  ) : (
-                    <div className="absolute left-0 top-0 h-0 w-0">
-                      <TooltipProvider delay={500}>
-                        <Tooltip>
-                          <TooltipTrigger
-                            aria-label="Send friend invite"
-                            render={
-                              <Button
-                                variant={"secondary"}
-                                disabled={friendInviteSent}
-                                includeMouseEvents
-                                className="absolute left-[-1rem] top-[-0.75rem] h-[30px] w-[30px] rounded-[50%] p-0"
-                                onClick={() => {
-                                  socket.emit("modifyFriendData", {
-                                    action: "sendFriendInvite",
-                                    initiatorID: userID,
-                                    targetID: playerID,
-                                  });
-
-                                  setFriendInviteSent(true);
-                                  setTimeout(() => {
-                                    setFriendInviteSent(false);
-                                  }, 1000);
-                                }}
-                              >
-                                {friendInviteSent ? (
-                                  <FiCheck size={"1rem"} />
-                                ) : (
-                                  <AiOutlinePlus size={"1rem"} />
-                                )}
-                              </Button>
-                            }
-                          />
-                          <TooltipContent
-                            side={"bottom"}
-                            className="border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 text-lightGreen"
-                          >
-                            <p>Send friend invite</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </div>
-                  )}
-                </>
+              {showAddFriendButton && playerID && (
+                <FriendInviteButton playerID={playerID} username={username} isMobile={isMobile} />
               )}
 
               {showRemovePlayerFromRoomButton && playerID ? (
@@ -270,7 +171,6 @@ function PlayerIcon({
                         <Button
                           type="button"
                           variant="destructive"
-                          disabled={!isMobile && friendInviteSent}
                           aria-label={
                             confirmingKick
                               ? "Confirm kick"
@@ -404,6 +304,66 @@ function PlayerIcon({
         </motion.div>
       )}
     </>
+  );
+}
+
+function FriendInviteButton({
+  playerID,
+  username,
+  isMobile,
+}: {
+  playerID: string;
+  username: string;
+  isMobile: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const { changeFriend, isPending } = useFriendAction();
+
+  async function sendInvite() {
+    const sent = await changeFriend({ action: "sendFriendInvite", targetId: playerID });
+    if (sent) {
+      setOpen(false);
+      toast.success("Friend invite sent");
+    }
+  }
+
+  const trigger = (
+    <Button variant="secondary" disabled={isPending}
+      className="absolute left-[-1rem] top-[-0.75rem] size-[30px] rounded-full p-0"
+      aria-label={`Send friend invite to ${username}`}
+      onClick={isMobile ? undefined : () => void sendInvite()}>
+      <AiOutlinePlus size="1rem" />
+    </Button>
+  );
+
+  return (
+    <div className="absolute left-0 top-0 h-0 w-0">
+      {isMobile ? (
+        <Drawer open={open} onOpenChange={setOpen}>
+          <DrawerTrigger render={trigger} />
+          <DrawerContent title="Send friend invite">
+            <div className="baseVertFlex gap-4 p-4">
+              <p className="max-w-64 text-center text-lg text-darkGreen">
+                Send friend invite to &ldquo;<PlayerName player={{ username }} />&rdquo;?
+              </p>
+              <Button variant="secondary" disabled={isPending} className="gap-2 !px-8" onClick={() => void sendInvite()}>
+                Send
+                <FiMail size="1rem" />
+              </Button>
+            </div>
+          </DrawerContent>
+        </Drawer>
+      ) : (
+        <TooltipProvider delay={500}>
+          <Tooltip>
+            <TooltipTrigger render={trigger} />
+            <TooltipContent side="bottom" className="border-2 border-lightGreen bg-gradient-to-br from-green-800 to-green-850 text-lightGreen">
+              Send friend invite
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    </div>
   );
 }
 

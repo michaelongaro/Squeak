@@ -170,9 +170,23 @@ before(async () => {
                          }, [enabled, roomCode, playerID]);
                          return { data };
                        }
-                       const utils = { rooms: { findRoomByCode: { reset: () => {} } } };
+                       const utils = { rooms: { findRoomByCode: { reset: () => {} } }, friends: { list: { invalidate: async () => {} } } };
+                       const showFriends = new URLSearchParams(location.search).has("friends");
+                       const friend = { userId: "sam", username: "Sam", avatarPath: "/avatars/rabbit.svg", color: "#168216" };
+                       const friendData = {
+                         friends: showFriends ? [{ ...friend, status: "Offline", online: false, roomCode: null }] : [],
+                         friendInvites: showFriends ? [{ ...friend, userId: "taylor", username: "Taylor" }] : [],
+                         roomInvites: showFriends ? [{ id: "sam:OLD", sender: friend, roomCode: null, unavailable: "Room no longer available" }] : [],
+                         outgoingIds: [],
+                       };
                        export const api = {
                          useUtils: () => utils,
+                         friends: {
+                           list: { useQuery: () => ({ data: friendData }) },
+                           change: { useMutation: () => ({ mutateAsync: async (input) => {
+                             document.documentElement.dataset.friendAction = JSON.stringify(input);
+                           } }) },
+                         },
                          rooms: {
                            findRoomByCode: { useQuery: useRoomByCode },
                            getAllAvailableRooms: { useQuery: () => ({ data: [] }) },
@@ -829,6 +843,39 @@ void test("the mobile Friends list keeps a minimum height across empty tabs", as
         );
       }
     }
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the friends list exposes invite actions and keeps desktop removal confirmation clickable", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&account-customization&friends`);
+    const toggle = page.getByRole("button", { name: "Friends list", exact: true });
+    await toggle.click();
+    await page.getByRole("button", { name: "Remove friend", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    assert.equal(
+      await page.locator("html").getAttribute("data-friend-action"),
+      JSON.stringify({ action: "removeFriend", targetId: "sam" }),
+    );
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
+    await drawer.getByRole("button", { name: "Friends list", exact: true }).click();
+    await drawer.getByRole("button", { name: "Pending (2)" }).click();
+    await drawer.getByRole("button", { name: "Accept friend invite from Taylor" }).click();
+    assert.equal(
+      await page.locator("html").getAttribute("data-friend-action"),
+      JSON.stringify({ action: "acceptFriendInvite", targetId: "taylor" }),
+    );
+    assert.ok(await drawer.getByRole("button", { name: "Join room invited by Sam" }).isDisabled());
   } finally {
     await page.close();
   }

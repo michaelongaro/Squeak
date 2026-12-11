@@ -10,8 +10,6 @@ import { roundOverHandler } from "~/server/socket/handlers/roundOverHandler";
 import { roundPauseHandler } from "~/server/socket/handlers/roundPauseHandler";
 import { resetGameHandler } from "~/server/socket/handlers/resetGameHandler";
 import { leaveRoomHandler } from "~/server/socket/handlers/leaveRoomHandler";
-import { initializePlayerInFriendsObjectHandler } from "~/server/socket/handlers/initializePlayerInFriendsObjectHandler";
-import { modifyFriendDataHandler } from "~/server/socket/handlers/modifyFriendDataHandler";
 import { updateRoomConfigHandler } from "~/server/socket/handlers/updateRoomConfigHandler";
 import { startGameHandler } from "~/server/socket/handlers/startGameHandler";
 import { createRoomHandler } from "~/server/socket/handlers/createRoomHandler";
@@ -21,9 +19,9 @@ import { castVoteHandler } from "~/server/socket/handlers/castVoteHandler";
 import { rejoinRoomHandler } from "~/server/socket/handlers/rejoinRoomHandler";
 import { broadcastRoomActionCountdownHandler } from "~/server/socket/handlers/broadcastRoomActionCountdownHandler";
 import { gracefulReconnectHandler } from "~/server/socket/handlers/gracefulReconnectHandler";
-import { goOfflineHandler } from "~/server/socket/handlers/goOfflineHandler";
+import { registerFriendPresence } from "~/server/socket/friendPresence";
 
-const { roomData, gameData, friendsData, miscRoomData } = socketState;
+const { roomData, gameData, miscRoomData } = socketState;
 const configuredServers = new WeakSet<Server>();
 
 type SocketHTTPServer = HTTPServer & {
@@ -118,12 +116,7 @@ export default function SocketHandler(
       },
     );
 
-    // friends handlers
-    initializePlayerInFriendsObjectHandler(io, socket, friendsData);
-
-    modifyFriendDataHandler(io, socket, friendsData);
-
-    goOfflineHandler(io, socket, friendsData);
+    registerFriendPresence(socket);
   };
 
   // Next.js can reload this route while the HTTP server still owns the

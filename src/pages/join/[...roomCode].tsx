@@ -1,3 +1,4 @@
+import { useFriendsList } from "~/hooks/useFriends";
 import { useAuth } from "@clerk/nextjs";
 import { type Room } from "~/generated/browser";
 import { motion, AnimatePresence } from "framer-motion";
@@ -54,7 +55,6 @@ function JoinRoom() {
     setGameData,
     connectedToRoom,
     setConnectedToRoom,
-    friendData,
   } = useRoomStoreFields((state) => ({
     playerMetadata: state.playerMetadata,
     setPlayerMetadata: state.setPlayerMetadata,
@@ -63,7 +63,6 @@ function JoinRoom() {
     setGameData: state.setGameData,
     connectedToRoom: state.connectedToRoom,
     setConnectedToRoom: state.setConnectedToRoom,
-    friendData: state.friendData,
   }));
 
   const leaveRoom = useLeaveRoom({
@@ -123,6 +122,7 @@ function JoinRoom() {
     }
   }, [roomResult]);
 
+  const { data: friendsList } = useFriendsList();
   const { data: authenticatedUsers } = api.users.getUsersFromIDList.useQuery(
     Object.keys(playerMetadata),
     {
@@ -663,13 +663,13 @@ function JoinRoom() {
                       showAddFriendButton={
                         isSignedIn &&
                         userID !== playerID &&
-                        friendData !== undefined &&
-                        friendData.friendIDs.indexOf(playerID) === -1 &&
-                        authenticatedUsers
-                          ? authenticatedUsers.findIndex(
-                              (player) => player.userId === playerID,
-                            ) !== -1
-                          : false
+                        Boolean(
+                          friendsList &&
+                            !friendsList.friends.some(({ userId }) => userId === playerID) &&
+                            !friendsList.friendInvites.some(({ userId }) => userId === playerID) &&
+                            !friendsList.outgoingIds.includes(playerID) &&
+                            authenticatedUsers?.some(({ userId }) => userId === playerID),
+                        )
                       }
                       size={"3rem"}
                       playerMetadata={playerMetadata[playerID]}

@@ -2,7 +2,6 @@ import { type SetStateAction } from "react";
 import { createStore } from "zustand/vanilla";
 import { type IRoomConfig } from "~/types/room";
 import {
-  type IFriendsMetadata,
   type IGameMetadata,
   type IRoomPlayersMetadata,
   type IScoreboardMetadata,
@@ -56,7 +55,6 @@ interface RoomState {
   playerMetadata: IRoomPlayersMetadata;
   gameData: IGameMetadata;
   resetPlayerStateUponPageLoad: boolean;
-  friendData: IFriendsMetadata | undefined;
   showPreFirstDeckDrawPulse: boolean;
   hoveredCell: [number, number] | null;
   hoveredSqueakStack: number | null;
@@ -144,7 +142,6 @@ export function createRoomStore(userID: string) {
       // A room snapshot populates game data before entering the table.
       gameData: {} as IGameMetadata,
       resetPlayerStateUponPageLoad: false,
-      friendData: undefined,
       showPreFirstDeckDrawPulse: true,
       hoveredCell: null,
       hoveredSqueakStack: null,
@@ -199,7 +196,6 @@ export function createRoomStore(userID: string) {
       setPlayerMetadata: setField("playerMetadata"),
       setGameData: setField("gameData"),
       setResetPlayerStateUponPageLoad: setField("resetPlayerStateUponPageLoad"),
-      setFriendData: setField("friendData"),
       setShowPreFirstDeckDrawPulse: setField("showPreFirstDeckDrawPulse"),
       setHoveredCell: setField("hoveredCell"),
       setHoveredSqueakStack: setField("hoveredSqueakStack"),

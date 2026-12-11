@@ -1,3 +1,4 @@
+import { useFriendsList } from "~/hooks/useFriends";
 import { useState, useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
 import cryptoRandomString from "crypto-random-string";
@@ -94,7 +95,6 @@ function CreateRoom() {
     setPlayerMetadata,
     connectedToRoom,
     setConnectedToRoom,
-    friendData,
     setGameData,
   } = useRoomStoreFields((state) => ({
     roomConfig: state.roomConfig,
@@ -103,7 +103,6 @@ function CreateRoom() {
     setPlayerMetadata: state.setPlayerMetadata,
     connectedToRoom: state.connectedToRoom,
     setConnectedToRoom: state.setConnectedToRoom,
-    friendData: state.friendData,
     setGameData: state.setGameData,
   }));
 
@@ -111,6 +110,7 @@ function CreateRoom() {
     routeToNavigateTo: connectedToRoom ? "/create" : "/",
   });
 
+  const { data: friendsList } = useFriendsList();
   const { data: authenticatedUsers } = api.users.getUsersFromIDList.useQuery(
     Object.keys(playerMetadata),
     {
@@ -168,15 +168,6 @@ function CreateRoom() {
       setConnectedToRoom(true);
       setRoomConfig(roomConfig);
       setPlayerMetadata(playerMetadata);
-
-      if (isSignedIn) {
-        socket.emit("modifyFriendData", {
-          action: "createRoom",
-          initiatorID: userID,
-          roomCode: roomConfig.code,
-          currentRoomIsPublic: roomConfig.isPublic,
-        });
-      }
     }
 
     function handlePlayerMetadataUpdated(newUsers: IRoomPlayersMetadata) {
@@ -227,7 +218,6 @@ function CreateRoom() {
     setRoomConfig,
     push,
     roomConfig.code,
-    isSignedIn,
     userID,
   ]);
 
@@ -693,13 +683,13 @@ function CreateRoom() {
                   showAddFriendButton={
                     isSignedIn &&
                     userID !== playerID &&
-                    friendData !== undefined &&
-                    friendData.friendIDs.indexOf(playerID) === -1 &&
-                    authenticatedUsers
-                      ? authenticatedUsers.findIndex(
-                          (player) => player.userId === playerID,
-                        ) !== -1
-                      : false
+                    Boolean(
+                      friendsList &&
+                        !friendsList.friends.some(({ userId }) => userId === playerID) &&
+                        !friendsList.friendInvites.some(({ userId }) => userId === playerID) &&
+                        !friendsList.outgoingIds.includes(playerID) &&
+                        authenticatedUsers?.some(({ userId }) => userId === playerID),
+                    )
                   }
                   showRemovePlayerFromRoomButton={userID !== playerID}
                   playerMetadata={playerMetadata[playerID]}

@@ -15,6 +15,7 @@ function usePostSignUpRegistration() {
   const { mutate: addNewUser } = api.users.create.useMutation({
     onSuccess: () => {
       void ctx.users.getUserByID.invalidate();
+      void ctx.friends.list.invalidate();
     },
   });
 

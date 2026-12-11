@@ -3,18 +3,14 @@ import type { ICard, IPlayerCards } from "~/utils/generateDeckAndSqueakCards";
 import type { Socket } from "socket.io";
 
 export interface PlayerSocket extends Socket {
-  data: { playerID?: string };
+  data: { playerID?: string; friendUserID?: string };
 }
 
-export interface IFriendsData {
-  [userID: string]: IFriendsMetadata;
-}
+export type JoinRoomError = "roomNotFound" | "roomIsFull" | "gameStarted" | "roomIsPrivate" | "inviteUnavailable";
 
-export interface IFriendsMetadata {
-  socketID: string;
-  friendIDs: string[];
-  friendInviteIDs: string[];
-  roomInviteIDs: string[];
+export interface JoinRoomSnapshot {
+  roomConfig: IRoomConfig;
+  players: IRoomPlayersMetadata;
 }
 
 export interface IRoomData {
@@ -99,27 +95,6 @@ export interface IRoomPlayer {
   botDifficulty?: "Easy" | "Medium" | "Hard" | "Expert";
 }
 
-export interface IModifyFriendData {
-  action:
-    | "sendFriendInvite"
-    | "acceptFriendInvite"
-    | "declineFriendInvite"
-    | "sendRoomInvite"
-    | "acceptRoomInvite"
-    | "declineRoomInvite"
-    | "createRoom"
-    | "joinRoom"
-    | "roomMetadataUpdate"
-    | "startGame"
-    | "leaveRoom"
-    | "removeFriend";
-  initiatorID: string;
-  targetID?: string;
-  roomCode?: string;
-  currentRoomIsPublic?: boolean;
-  currentRoomIsFull?: boolean;
-}
-
 export interface ICardDropProposal {
   card: ICard;
   cardsInInitialPile: number;
@@ -193,11 +168,6 @@ export interface IUpdatePlayerMetadata {
   newPlayerMetadata: IRoomPlayer;
   playerID: string;
   roomCode: string;
-}
-
-export interface IReceiveFriendData {
-  playerID: string;
-  friendData: IFriendsMetadata;
 }
 
 export interface IMoveBackToLobby {

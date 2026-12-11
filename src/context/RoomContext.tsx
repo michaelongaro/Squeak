@@ -7,7 +7,6 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { socket } from "~/lib/socket";
 import { useAuth } from "@clerk/nextjs";
 import { createRoomStore, type RoomStore } from "~/store/roomStore";
 import { useUserIDContext } from "./UserIDContext";
@@ -42,8 +41,6 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     masterVolumeGainNode,
     currentVolume,
     viewportLabel,
-    roomConfig,
-    friendData,
     currentPlayer,
     proposedCardBoxShadow,
   } = useStore(
@@ -53,8 +50,6 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       masterVolumeGainNode: state.masterVolumeGainNode,
       currentVolume: state.currentVolume,
       viewportLabel: state.viewportLabel,
-      roomConfig: state.roomConfig,
-      friendData: state.friendData,
       currentPlayer: state.playerMetadata[userID],
       proposedCardBoxShadow: state.proposedCardBoxShadow,
     })),
@@ -187,23 +182,6 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       masterVolumeGainNode.context.currentTime,
     );
   }, [effectiveVolume, masterVolumeGainNode]);
-
-  useEffect(() => {
-    if (isSignedIn && userID && friendData === undefined) {
-      socket.emit("initializePlayerInFriendsObj", userID);
-    }
-  }, [isSignedIn, userID, friendData]);
-
-  useEffect(() => {
-    if (isSignedIn) {
-      socket.emit("modifyFriendData", {
-        action: "roomMetadataUpdate",
-        initiatorID: userID,
-        currentRoomIsPublic: roomConfig.isPublic,
-        currentRoomIsFull: roomConfig.playersInRoom === roomConfig.maxPlayers,
-      });
-    }
-  }, [roomConfig, isSignedIn, userID]);
 
   // initializing player metadata w/ their database values (if authenticated)
   useEffect(() => {

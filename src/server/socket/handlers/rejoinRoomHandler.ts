@@ -10,6 +10,7 @@ import {
 } from "~/types/socket";
 import { prisma } from "~/server/db";
 import { resumeIfPauseUnavailable } from "./roundPauseHandler";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 interface IJoinRoomConfig {
   code: string;
@@ -64,6 +65,7 @@ export function rejoinRoomHandler(
       };
 
       socket.emit("rejoinData", rejoinData);
+      notifyFriendPresence(room.roomConfig.playerIDsInRoom);
 
       callback?.(room.roomConfig.gameStarted ? "gameStarted" : undefined);
 

@@ -7,7 +7,7 @@ import React, {
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { socket } from "~/lib/socket";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { type IRoomPlayersMetadata, type IRoomPlayer } from "~/types/socket";
 import UserSettingsAndStatsDialog, {
   type ILocalPlayerSettings,
@@ -58,7 +58,6 @@ import {
   englishRecommendedTransformers,
 } from "obscenity";
 import PlayerIcon from "../playerIcons/PlayerIcon";
-import { type User } from "~/generated/browser";
 import { Dialog, DialogTrigger } from "~/components/ui/dialog";
 import {
   Accordion,
@@ -165,6 +164,7 @@ function Controls({
   useVoteHasBeenCast();
 
   const [showFriendsList, setShowFriendsList] = useState<boolean>(false);
+  const friendsListRef = useRef<HTMLDivElement>(null);
   const [voteWasStarted, setVoteWasStarted] = useState(false);
   const [showTutorialDialog, setShowTutorialDialog] = useState(false);
   const pendingSignIn = useRef(false);
@@ -439,7 +439,10 @@ function Controls({
         )}
 
         {!asPath.includes("/game") && (
-          <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
+          <div
+            ref={friendsListRef}
+            className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]"
+          >
             {isSignedIn === false ? (
               <AccountAccessPopover
                 label="Friends list"
@@ -450,9 +453,10 @@ function Controls({
             ) : (
               <Button
                 variant="secondary"
-                disabled={!user}
+                disabled={!isSignedIn}
                 includeMouseEvents
                 aria-label="Friends list"
+                aria-expanded={showFriendsList}
                 className="absolute top-0 right-0 size-11"
                 onClick={() => setShowFriendsList((open) => !open)}
               >
@@ -482,8 +486,11 @@ function Controls({
             </AnimatePresence>
 
             <AnimatePresence mode={"wait"}>
-              {showFriendsList && (
-                <FriendsList setShowFriendsListDialog={setShowFriendsList} />
+              {isSignedIn && showFriendsList && (
+                <FriendsList
+                  containerRef={friendsListRef}
+                  setShowFriendsListDialog={setShowFriendsList}
+                />
               )}
             </AnimatePresence>
           </div>
@@ -833,7 +840,7 @@ function VotingDialogToast({
 }
 
 interface IMainSheet {
-  user: User | undefined | null;
+  user: RouterOutputs["users"]["getUserByID"] | undefined;
   setShowSettingsSheet: React.Dispatch<React.SetStateAction<boolean>>;
   newInviteNotification: boolean;
   onSignIn: () => void;
@@ -1037,7 +1044,7 @@ function SheetSettings({
         setSaveButtonText("Saved");
 
         utils.users.getUserByID.invalidate(userID);
-        utils.users.getUsersFromIDList.invalidate();
+        void utils.friends.list.invalidate();
         utils.users.getLeaderboardStats.invalidate();
 
         setTimeout(() => {

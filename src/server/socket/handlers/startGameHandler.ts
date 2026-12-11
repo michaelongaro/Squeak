@@ -8,6 +8,7 @@ import {
   type IPlayerCardsMetadata,
 } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 import { recordAnalytics } from "~/server/analytics";
 import { drawInitialSqueakStackCardFromDeck } from "../helpers/drawInitialSqueakStackCardFromDeck";
 import { botMoveHandler } from "./botMoveHandler";
@@ -71,6 +72,7 @@ export function startGameHandler(
       };
 
       room.roomConfig.gameStarted = true;
+      notifyFriendPresence(room.roomConfig.playerIDsInRoom);
     }
 
     void recordAnalytics({

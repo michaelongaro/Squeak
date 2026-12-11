@@ -161,11 +161,6 @@ function Play() {
     if (checkIfGameHasJustStarted()) {
       setShowShufflingCountdown(true);
     }
-
-    socket.emit("modifyFriendData", {
-      action: "startGame",
-      initiatorID: userID,
-    });
   }, [
     initialEffectRan,
     gameData,

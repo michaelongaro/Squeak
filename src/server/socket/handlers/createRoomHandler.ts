@@ -8,6 +8,7 @@ import {
 import { isRoomCapacity, type IRoomConfig } from "~/types/room";
 import { prisma } from "~/server/db";
 import { recordAnalytics } from "~/server/analytics";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 export function createRoomHandler(
   io: Server,
@@ -54,6 +55,7 @@ export function createRoomHandler(
       const room = roomData[roomConfig.code];
 
       if (room) {
+        notifyFriendPresence(room.roomConfig.playerIDsInRoom);
         io.in(roomConfig.code).emit("roomWasCreated", {
           roomConfig: room.roomConfig,
           playerMetadata: room.players,

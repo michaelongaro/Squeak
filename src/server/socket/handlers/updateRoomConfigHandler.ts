@@ -3,6 +3,7 @@ import { type Server } from "socket.io";
 import { isRoomCapacity, type IRoomConfig } from "~/types/room";
 import { type IRoomData } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { notifyFriendPresence } from "~/server/socket/friendPresence";
 
 export function updateRoomConfigHandler(
   io: Server,
@@ -36,6 +37,7 @@ export function updateRoomConfigHandler(
       hostUsername: roomConfig.hostUsername,
     });
     io.in(roomConfig.code).emit("roomConfigUpdated", room.roomConfig);
+    notifyFriendPresence(room.roomConfig.playerIDsInRoom);
 
     await prisma.room.update({
       where: {
