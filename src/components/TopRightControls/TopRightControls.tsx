@@ -13,7 +13,7 @@ import UserSettingsAndStatsDialog, {
   type ILocalPlayerSettings,
 } from "../dialogs/SettingsAndStats/UserSettingsAndStatisticsDialog";
 import { StatisticsRows } from "../dialogs/SettingsAndStats/Statistics";
-import { IoSettingsSharp } from "react-icons/io5";
+import { IoPause, IoSettingsSharp } from "react-icons/io5";
 import { TbDoorExit } from "react-icons/tb";
 import { FaUserFriends } from "react-icons/fa";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -51,6 +51,7 @@ import { IoStatsChart } from "react-icons/io5";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
 import PlayerCustomizationPicker from "../playerIcons/PlayerCustomizationPicker";
 import { useUserIDContext } from "~/context/UserIDContext";
+import { useRoundPauseControls } from "~/hooks/useRoundPause";
 import {
   RegExpMatcher,
   englishDataset,
@@ -357,6 +358,7 @@ function Controls({
           </div>
         )}
 
+        {asPath.includes("/game") && <PauseGameButton />}
         <AudioLevelSlider />
 
         {asPath.includes("/game") && (
@@ -1617,6 +1619,27 @@ interface IWhilePlayingSheet {
   setShowVotingOptionButtons: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
+function PauseGameButton({ closeDrawer }: { closeDrawer?: () => void }) {
+  const { canPause, offline, setPaused } = useRoundPauseControls();
+  if (!canPause) return null;
+  return (
+    <Button
+      variant={closeDrawer ? "drawer" : "secondary"}
+      disabled={offline}
+      aria-label="Pause game"
+      title="Pause game"
+      className={closeDrawer ? "gap-2" : "size-10 md:size-11"}
+      onClick={() => {
+        setPaused(true);
+        closeDrawer?.();
+      }}
+    >
+      <IoPause aria-hidden="true" className="size-5" />
+      {closeDrawer && "Pause game"}
+    </Button>
+  );
+}
+
 function WhilePlayingSheet({
   setShowSettingsSheet,
   leaveRoom,
@@ -1657,6 +1680,7 @@ function WhilePlayingSheet({
         <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
       </div>
 
+      <PauseGameButton closeDrawer={() => setShowSettingsSheet(false)} />
       <div className="baseVertFlex w-full !items-start gap-2 px-2 py-4">
         <Label className="baseFlex gap-2 pl-1 text-base">
           <MdHowToVote className="size-5" />

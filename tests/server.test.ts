@@ -14,6 +14,9 @@ import type {
 } from "../src/types/socket";
 import { createDeck } from "../src/utils/generateDeckAndSqueakCards";
 import { boardCardFlightMs } from "../src/utils/roundTiming";
+import { scheduleRoundTask } from "../src/server/socket/helpers/scheduleRoundTask";
+import { roundPauseHandler } from "../src/server/socket/handlers/roundPauseHandler";
+import { drawFromDeckHandler } from "../src/server/socket/handlers/drawFromDeckHandler";
 
 // Never load real credentials or connect to the project database in these tests.
 process.env.SKIP_ENV_VALIDATION = "1";
@@ -60,6 +63,61 @@ const { createRoomHandler } =
   await import("../src/server/socket/handlers/createRoomHandler");
 const { default: pageViewHandler } =
   await import("../src/pages/api/analytics/page-view");
+const { default: socketHandler } = await import("../src/pages/api/socket");
+
+void test("socket bootstrap refreshes the connection handler on an existing HTTP server", async () => {
+  const httpServer: ReturnType<typeof createServer> & { io?: Server } =
+    createServer((req, res) => {
+      socketHandler(req as NextApiRequest, res as NextApiResponse);
+    });
+  const io = new Server(httpServer, { path: "/api/socket" });
+  httpServer.io = io;
+  let legacyConnections = 0;
+  io.on("connection", function onConnection() {
+    legacyConnections++;
+  });
+  httpServer.listen(0, "127.0.0.1");
+  await once(httpServer, "listening");
+  const address = httpServer.address();
+  assert.ok(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}`;
+  const client = connectSocket(url, {
+    path: "/api/socket",
+    autoConnect: false,
+    reconnection: false,
+  });
+  try {
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await fetch(`${url}/api/socket`)).status, 200);
+    }
+    assert.equal(httpServer.io, io);
+    const connected = new Promise<void>((resolve, reject) => {
+      client.once("connect", resolve);
+      client.once("connect_error", reject);
+    });
+    client.connect();
+    await connected;
+    assert.equal(legacyConnections, 0);
+    const ping: unknown = await client
+      .timeout(1000)
+      .emitWithAck("measurePlayerPing", null);
+    assert.equal(typeof ping, "number");
+    assert.equal(
+      await client
+        .timeout(1000)
+        .emitWithAck("setRoundPaused", {
+          roomCode: "TEST",
+          round: 1,
+          paused: true,
+        }),
+      false,
+    );
+    assert.equal(io.sockets.listenerCount("connection"), 1);
+  } finally {
+    client.disconnect();
+    await io.close();
+  }
+});
 
 function fixture() {
   const player = {
@@ -89,6 +147,7 @@ function fixture() {
     TEST: {
       board: Array.from({ length: 4 }, () => Array<ICard | null>(5).fill(null)),
       currentRound: 1,
+      pausedAt: null,
       playerIDsThatLeftMidgame: [],
       players: Object.fromEntries(
         ["a", "b"].map((id) => [
@@ -111,7 +170,6 @@ function fixture() {
         Array<number>(5).fill(0),
       ),
       preventOtherPlayersFromSqueaking: false,
-      botIntervals: [],
       scoreboardMetadata: null,
       currentVotes: [],
       voteType: null,
@@ -142,6 +200,104 @@ function fixture() {
   }
   return { roomData, gameData, miscRoomData, io, events, socket };
 }
+
+void test("only the human in an active bot game can pause its current round", () => {
+  const f = fixture();
+  const human = f.socket("a");
+  const opponent = f.socket("b");
+  for (const { value } of [human, opponent]) {
+    roundPauseHandler(f.io, value, f.gameData, f.roomData, f.miscRoomData);
+  }
+  const request = { roomCode: "TEST", round: 1, paused: true };
+  human.send("setRoundPaused", request);
+  assert.equal(f.gameData.TEST!.pausedAt, null);
+  f.roomData.TEST!.players.b!.botDifficulty = "Medium";
+  delete f.gameData.TEST!.pausedAt;
+  human.send("setRoundPaused", request);
+  assert.equal(f.gameData.TEST!.pausedAt, undefined);
+  f.gameData.TEST!.pausedAt = null;
+  opponent.send("setRoundPaused", request);
+  human.send("setRoundPaused", { ...request, round: 2 });
+  human.value.rooms.delete("TEST");
+  human.send("setRoundPaused", request);
+  assert.deepEqual(f.events, []);
+  human.value.rooms.add("TEST");
+  f.miscRoomData.TEST!.preventOtherPlayersFromSqueaking = true;
+  human.send("setRoundPaused", request);
+  assert.deepEqual(f.events, []);
+  f.miscRoomData.TEST!.preventOtherPlayersFromSqueaking = false;
+  human.send("setRoundPaused", request);
+  assert.ok(f.gameData.TEST!.pausedAt);
+
+  const action = { roomCode: "TEST", playerID: "a" };
+  const ace = { value: "A", suit: "H" };
+  f.gameData.TEST!.players.a!.hand.push(ace);
+  drawFromDeckHandler(f.io, human.value, f.gameData, f.miscRoomData);
+  proposedCardDropHandler(f.io, human.value, f.gameData, f.miscRoomData);
+  castVoteHandler(f.io, human.value, f.gameData, f.miscRoomData, f.roomData);
+  human.send("playerDrawFromDeck", action);
+  human.send("proposedCardDrop", {
+    ...action,
+    card: ace,
+    handStart: true,
+    boardEndLocation: { row: 0, col: 0 },
+  });
+  human.send("castVote", {
+    ...action,
+    voteType: "endRound",
+    voteDirection: "for",
+  });
+  generateAndEmitScoreboard({ ...f, ...action, playerWhoSqueakedID: "a" });
+  assert.deepEqual(f.gameData.TEST!.players.a!.hand, [ace]);
+  assert.deepEqual(human.received, ["cardDropDenied"]);
+  assert.deepEqual(f.events, ["roundPauseChanged"]);
+  assert.equal(f.miscRoomData.TEST!.scoreboardMetadata, null);
+});
+
+void test("pausing preserves the remaining opening deal and bot turn delays", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  t.mock.method(prisma.room, "update", async () => ({}));
+  t.mock.method(Math, "random", () => 0.5);
+  const f = fixture();
+  f.roomData.TEST!.roomConfig.gameStarted = false;
+  f.roomData.TEST!.players.b!.botDifficulty = "Expert";
+  const human = f.socket("a");
+  startGameHandler(f.io, human.value, f.roomData, f.gameData, f.miscRoomData);
+  roundPauseHandler(f.io, human.value, f.gameData, f.roomData, f.miscRoomData);
+  await human.send("startGame", { roomCode: "TEST", firstRound: true });
+  const pause = (paused: boolean) =>
+    human.send("setRoundPaused", { roomCode: "TEST", round: 1, paused });
+  const { players } = f.gameData.TEST!;
+  t.mock.timers.tick(2900);
+  pause(true);
+  t.mock.timers.tick(10000);
+  pause(true);
+  t.mock.timers.tick(10000);
+  assert.equal(players.a!.squeakHand[0]!.length, 0);
+  pause(false);
+  pause(false);
+  t.mock.timers.tick(99);
+  assert.equal(players.a!.squeakHand[0]!.length, 0);
+  t.mock.timers.tick(1);
+  assert.equal(players.a!.squeakHand[0]!.length, 1);
+
+  t.mock.timers.tick(4900);
+  assert.equal(players.b!.squeakHand[3]!.length, 1);
+  const turns = () =>
+    f.events.filter((event) =>
+      ["playerDrawnFromDeck", "cardDropApproved"].includes(event),
+    ).length;
+  pause(true);
+  t.mock.timers.tick(60000);
+  assert.equal(turns(), 0);
+  pause(false);
+  t.mock.timers.tick(99);
+  assert.equal(turns(), 0);
+  t.mock.timers.tick(1);
+  assert.equal(turns(), 1);
+  t.mock.timers.tick(3000);
+  assert.equal(turns(), 2);
+});
 
 void test("an Expert bot follows a planned setup through to a Squeak refill", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
@@ -404,6 +560,37 @@ void test("a midgame rejoin persists restored occupancy and is idempotent", asyn
   assert.deepEqual(f.gameData.TEST!.playerIDsThatLeftMidgame, []);
 });
 
+void test("a round paused after a human left resumes when they reclaim their seat", async (t) => {
+  t.mock.method(prisma.room, "update", async () => ({}));
+  const f = fixture();
+  const room = f.roomData.TEST!;
+  const game = f.gameData.TEST!;
+  room.players.bot = { ...room.players.a!, botDifficulty: "Easy" };
+  game.players.bot = structuredClone(game.players.a!);
+  room.roomConfig.playerIDsInRoom = ["a", "b", "bot"];
+  room.roomConfig.playersInRoom = 3;
+  const a = f.socket("a");
+  const b = f.socket("b");
+  roundPauseHandler(f.io, a.value, f.gameData, f.roomData, f.miscRoomData);
+  rejoinRoomHandler(f.io, b.value, f.gameData, f.roomData, f.miscRoomData);
+  const pause = { roomCode: "TEST", round: 1, paused: true };
+  a.send("setRoundPaused", pause);
+  assert.equal(game.pausedAt, null);
+  await leaveRoom({
+    ...f,
+    socket: b.value,
+    roomCode: "TEST",
+    playerID: "b",
+    playerWasKicked: false,
+  });
+  a.send("setRoundPaused", pause);
+  assert.ok(game.pausedAt);
+  await b.send("rejoinRoom", { code: "TEST", userID: "b" });
+  assert.equal(game.pausedAt, null);
+  a.send("setRoundPaused", pause);
+  assert.equal(game.pausedAt, null);
+});
+
 void test("returning to the lobby does not deduct departed players a second time", async (t) => {
   t.mock.method(prisma.room, "update", async () => ({}));
   const f = fixture();
@@ -528,13 +715,14 @@ void test("cron rejects unauthorized callers without exposing its secret or touc
 });
 
 void test("room cleanup stops bots and removes every in-memory room record", (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const f = fixture();
   let ticks = 0;
-  f.miscRoomData.TEST!.botIntervals.push(setInterval(() => ticks++, 100));
+  f.miscRoomData.TEST!.botIntervals = [setInterval(() => ticks++, 100)];
   Object.assign(socketState.roomData, f.roomData);
   Object.assign(socketState.gameData, f.gameData);
   Object.assign(socketState.miscRoomData, f.miscRoomData);
+  scheduleRoundTask(f.gameData, "TEST", () => ticks++, 100);
   removeRoomState("TEST");
   t.mock.timers.tick(1000);
   assert.equal(ticks, 0);

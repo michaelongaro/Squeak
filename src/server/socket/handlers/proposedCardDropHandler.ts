@@ -39,6 +39,10 @@ export function proposedCardDropHandler(
       return;
 
     let accepted: boolean | undefined;
+    if (gameData[roomCode]?.pausedAt != null) {
+      socket.emit("cardDropDenied", { playerID, card });
+      return;
+    }
     if (handStart && boardEndLocation) {
       accepted = handToBoard({
         gameData,

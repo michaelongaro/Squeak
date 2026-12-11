@@ -10,6 +10,7 @@ import {
   type IPlayerCardsMetadata,
 } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { cancelRoundTasks } from "../helpers/scheduleRoundTask";
 
 interface IResetGame {
   gameIsFinished: boolean;
@@ -28,15 +29,13 @@ export function resetGameHandler(
     const game = gameData[roomCode];
     const misc = miscRoomData[roomCode];
     if (!room || !game || !misc?.scoreboardMetadata) return;
-    for (const interval of misc.botIntervals)
-      clearInterval(interval);
+    cancelRoundTasks(game, misc);
 
     miscRoomData[roomCode] = {
       boardTimestamps: Array.from({ length: 4 }, () =>
         Array.from({ length: 5 }, () => 0),
       ),
       preventOtherPlayersFromSqueaking: false,
-      botIntervals: [],
       scoreboardMetadata: null,
       currentVotes: [],
       voteType: null,
@@ -125,6 +124,7 @@ export function resetGameHandler(
     // appending the new player card metadata to the game object
     game.players = tempNewPlayerCardMetadata;
     game.currentRound += 1;
+    game.pausedAt = null;
 
     io.in(roomCode).emit("startNewRound", {
       roomCode: roomCode,

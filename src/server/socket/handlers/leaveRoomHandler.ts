@@ -7,6 +7,8 @@ import {
   type IMiscRoomData,
 } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { cancelRoundTasks } from "../helpers/scheduleRoundTask";
+import { resumeIfPauseUnavailable } from "./roundPauseHandler";
 interface ILeaveRoomHandler {
   playerID: string;
   roomCode: string;
@@ -59,7 +61,6 @@ export async function leaveRoom({
 }: ILeaveRoomBackend) {
   const game = gameData[roomCode];
   const room = roomData[roomCode];
-  const miscRoomDataObj = miscRoomData[roomCode];
   const previousHostID = room?.roomConfig.hostUserID;
   let newHostID = "";
 
@@ -128,17 +129,13 @@ export async function leaveRoom({
 
   // if there are no players left in the room, delete the room
   if (playerIDsPresentlyInRoom.length === 0) {
+    cancelRoundTasks(game, miscRoomData[roomCode]);
     delete roomData[roomCode];
     delete gameData[roomCode];
 
-    if (miscRoomDataObj) {
-      // clear any bot intervals
-      for (const botInterval of miscRoomDataObj.botIntervals) {
-        clearInterval(botInterval);
-      }
-
-      delete miscRoomData[roomCode];
-    }
+    delete miscRoomData[roomCode];
+  } else {
+    resumeIfPauseUnavailable(io, roomCode, game, room, miscRoomData[roomCode]);
   }
 
   const emitData: IPlayerHasLeftRoom = {

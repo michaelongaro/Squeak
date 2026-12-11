@@ -14,7 +14,7 @@ import { squeakToBoard } from "../src/server/socket/helpers/squeakToBoard";
 import { squeakToSqueak } from "../src/server/socket/helpers/squeakToSqueak";
 import { drawFromSqueakDeck } from "../src/server/socket/helpers/drawFromSqueakDeck";
 import { drawInitialSqueakStackCardFromDeck } from "../src/server/socket/helpers/drawInitialSqueakStackCardFromDeck";
-import { scheduleRoundTask } from "../src/server/socket/helpers/scheduleRoundTask";
+import { scheduleRoundTask, setRoundPaused } from "../src/server/socket/helpers/scheduleRoundTask";
 import { chooseBotMove } from "../src/server/socket/helpers/chooseBotMove";
 import {
   drawFromDeck,
@@ -62,7 +62,6 @@ function fixture() {
         Array<number>(5).fill(0),
       ),
       preventOtherPlayersFromSqueaking: false,
-      botIntervals: [],
       scoreboardMetadata: null,
       currentVotes: [],
       voteType: null,
@@ -372,8 +371,8 @@ void test("a completed king pile clears only in its original round", (t) => {
   assert.deepEqual(nextBoard[0]![0], ace);
 });
 
-void test("king cleanup and automatic squeak refills still work within the round", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+void test("king cleanup and automatic squeak refills keep their remaining delays across a pause", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 10000 });
   const f = fixture();
   const king = { value: "K", suit: "H" };
   f.player.squeakHand[0] = [king];
@@ -385,7 +384,17 @@ void test("king cleanup and automatic squeak refills still work within the round
     squeakStackStartIndex: 0,
     boardEndLocation: { row: 0, col: 0 },
   });
-  t.mock.timers.tick(500);
+  const timestamps = f.miscRoomData.TEST!.boardTimestamps;
+  t.mock.timers.tick(125);
+  setRoundPaused(f.gameData.TEST!, true, timestamps);
+  t.mock.timers.tick(20000);
+  assert.deepEqual(f.player.squeakHand[0], []);
+  assert.deepEqual(f.board[0]![0], king);
+  setRoundPaused(f.gameData.TEST!, false, timestamps);
+  assert.equal(timestamps[0]![0], 30000);
+  t.mock.timers.tick(374);
+  assert.deepEqual(f.player.squeakHand[0], []);
+  t.mock.timers.tick(1);
   assert.deepEqual(f.player.squeakHand[0], [two]);
   t.mock.timers.tick(200);
   assert.equal(f.board[0]![0], null);

@@ -2246,6 +2246,82 @@ void test(
 );
 
 void test(
+  "a bot game pauses from the table, mobile settings, and a hidden tab",
+  { timeout: 35000 },
+  async () => {
+    const lobby = await openLobbyServer();
+    const page = await browser.newPage({
+      viewport: { width: 1600, height: 900 },
+    });
+    page.setDefaultTimeout(5500);
+    let code: string | undefined;
+    try {
+      await page.goto(`${lobby.address}/create?multiplayer`);
+      await page.getByRole("textbox", { name: "Name" }).fill("Host");
+      await page.getByRole("button", { name: "Create", exact: true }).click();
+      await page.getByRole("button", { name: "Add Bot" }).click();
+      [code] = Object.keys(socketState.roomData);
+      assert.ok(code);
+      await page
+        .getByRole("button", { name: "Start game", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Shuffling deck for round 1" })
+        .waitFor();
+
+      const dialog = page.getByRole("dialog", { name: "Game paused" });
+      const resume = dialog.getByRole("button", { name: "Resume" });
+      const visibility = (state: "visible" | "hidden") =>
+        page.evaluate((value) => {
+          Object.defineProperty(document, "visibilityState", {
+            configurable: true,
+            value,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, state);
+      await visibility("hidden");
+      await dialog.waitFor();
+      assert.ok(socketState.gameData[code]?.pausedAt);
+      await visibility("visible");
+      await page.keyboard.press("Escape");
+      await resume.click();
+      await page
+        .getByRole("dialog")
+        .waitFor({ state: "hidden", timeout: 8500 });
+      assert.equal(socketState.gameData[code]?.pausedAt, null);
+
+      await page.getByRole("button", { name: "Pause game" }).click();
+      await dialog.waitFor();
+      await page.reload();
+      await resume.click();
+      await dialog.waitFor({ state: "hidden" });
+
+      const hostSocket = [...lobby.server.io!.sockets.sockets.values()].find(
+        (client: PlayerSocket) => client.data.playerID === "host",
+      );
+      assert.ok(hostSocket);
+      const disconnected = once(hostSocket, "disconnect");
+      hostSocket.conn.close();
+      await disconnected;
+      assert.ok(socketState.gameData[code]?.pausedAt);
+      await resume.click();
+      await dialog.waitFor({ state: "hidden" });
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Pause game" }).click();
+      await dialog.waitFor();
+      await resume.click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(socketState.gameData[code]?.pausedAt, null);
+    } finally {
+      await page.close();
+      await lobby.close(code);
+    }
+  },
+);
+
+void test(
   "guests join the lobby, enter the game, and advance through repeated round starts",
   { timeout: 65_000 },
   async () => {
@@ -2342,6 +2418,7 @@ void test(
       }
 
       await expectReadyRound(1);
+      assert.equal(await host.page.getByRole("button", { name: "Pause game" }).count(), 0);
       for (const round of [2, 3]) {
         // Finish the round through the same scoring path as an end-round vote.
         const scores = generateAndEmitScoreboard({
@@ -2398,7 +2475,6 @@ void test(
               Array<number>(5).fill(0),
             ),
             preventOtherPlayersFromSqueaking: false,
-            botIntervals: [],
             scoreboardMetadata: null,
             currentVotes: [],
             voteType: null,
@@ -3171,7 +3247,6 @@ function scoreboardHandlers(
     [roomCode]: {
       boardTimestamps: Array.from({ length: 4 }, () => Array<number>(5).fill(0)),
       preventOtherPlayersFromSqueaking: false,
-      botIntervals: [],
       scoreboardMetadata,
       currentVotes: [],
       voteType: null,

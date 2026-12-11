@@ -27,6 +27,7 @@ export function drawFromDeckHandler(
       if (
         socket.data.playerID !== playerID ||
         !socket.rooms.has(roomCode) ||
+        gameData[roomCode]?.pausedAt != null ||
         miscRoomData[roomCode]?.preventOtherPlayersFromSqueaking
       )
         return;

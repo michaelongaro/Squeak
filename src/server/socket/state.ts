@@ -4,6 +4,7 @@ import type {
   IMiscRoomData,
   IRoomData,
 } from "~/types/socket";
+import { cancelRoundTasks } from "./helpers/scheduleRoundTask";
 
 // Separately bundled API routes and development reloads share the data owned
 // by the already-running Socket.IO server.
@@ -24,9 +25,7 @@ export const socketState = (globalState.squeakSocketState ??= {
 });
 
 export function removeRoomState(code: string) {
-  for (const interval of socketState.miscRoomData[code]?.botIntervals ?? []) {
-    clearInterval(interval);
-  }
+  cancelRoundTasks(socketState.gameData[code], socketState.miscRoomData[code]);
   delete socketState.roomData[code];
   delete socketState.gameData[code];
   delete socketState.miscRoomData[code];

@@ -3,6 +3,7 @@ import { type Server } from "socket.io";
 import { calculateCardsPlayedDuringRound } from "~/utils/calculateCardsPlayedDuringRound";
 import { updatePlayerStatsAfterRound } from "../helpers/updatePlayerStatsAfterRound";
 import { recordAnalytics } from "~/server/analytics";
+import { cancelRoundTasks } from "../helpers/scheduleRoundTask";
 import type {
   IGameData,
   IMiscRoomData,
@@ -73,6 +74,7 @@ export function generateAndEmitScoreboard({
   if (
     !room ||
     !game ||
+    game.pausedAt != null ||
     !playerCards ||
     !pointsToWin ||
     !players ||
@@ -90,12 +92,7 @@ export function generateAndEmitScoreboard({
 
   miscRoomDataObj.preventOtherPlayersFromSqueaking = true;
 
-  // clearing out intervals + housekeeping
-  for (const botInterval of miscRoomDataObj.botIntervals) {
-    clearInterval(botInterval);
-  }
-
-  miscRoomDataObj.botIntervals = [];
+  cancelRoundTasks(game, miscRoomDataObj);
 
   const playerRoundDetails = {} as IPlayerRoundDetailsMetadata;
   const playerScoresForThisRound: [string, number][] = [];

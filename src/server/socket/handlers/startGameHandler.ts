@@ -66,6 +66,7 @@ export function startGameHandler(
         board,
         players: playerCards,
         currentRound: 1,
+        pausedAt: null,
         playerIDsThatLeftMidgame: [],
       };
 
@@ -101,51 +102,31 @@ export function startGameHandler(
       }
     });
 
-    const miscRoomDataObj = miscRoomData[roomCode];
-
-    if (!miscRoomDataObj) return;
-
-    scheduleRoundTask(
-      gameData,
-      roomCode,
-      () => {
-        for (const [index, playerID] of Object.keys(
-          currentRoomPlayers,
-        ).entries()) {
-          const player = currentRoomPlayers[playerID || ""];
-          const botDifficulty = player?.botDifficulty;
-
-          if (!player || !playerID || botDifficulty === undefined) continue;
-
-          let botInterval: NodeJS.Timeout | null = null;
-          scheduleRoundTask(
-            gameData,
-            roomCode,
-            () => {
-              if (miscRoomDataObj.preventOtherPlayersFromSqueaking) return;
-              botInterval = setInterval(
-                () =>
-                  botMoveHandler(
-                    io,
-                    roomCode,
-                    gameData,
-                    roomData,
-                    miscRoomData,
-                    playerID,
-                  ),
-                botDifficultyDelay[botDifficulty] +
-                  (Math.floor(Math.random() * 1000) - 500), // random offset by +- 500ms to make bot moves less predictable
-              );
-
-              if (botInterval) miscRoomDataObj.botIntervals.push(botInterval);
-            },
-            1500 * index,
-          ); // TODO: still test out better variations with delay..
+    playerIDs.forEach((playerID, seatIndex) => {
+      const difficulty = currentRoomPlayers[playerID]?.botDifficulty;
+      if (!difficulty) return;
+      const delay =
+        botDifficultyDelay[difficulty] + Math.floor(Math.random() * 1000) - 500;
+      const takeTurn = () => {
+        botMoveHandler(
+          io,
+          roomCode,
+          gameData,
+          roomData,
+          miscRoomData,
+          playerID,
+        );
+        if (!misc.preventOtherPlayersFromSqueaking) {
+          scheduleRoundTask(gameData, roomCode, takeTurn, delay);
         }
-      },
-      3500,
-    ); // roughly the time it takes for the cards to be dealt to the players on client side, including
-    // the extra delay from inner setTimeout above
+      };
+      scheduleRoundTask(
+        gameData,
+        roomCode,
+        takeTurn,
+        3500 + 1500 * seatIndex + delay,
+      );
+    });
 
     if (firstRound && prisma) {
       io.in(roomCode).emit("navigateToPlayScreen", {

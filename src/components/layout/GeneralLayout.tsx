@@ -6,6 +6,7 @@ import TopRightControls from "../TopRightControls/TopRightControls";
 import { IoSadSharp } from "react-icons/io5";
 import usePlayerLeftRoom from "~/hooks/usePlayerLeftRoom";
 import useRejoinRoom from "~/hooks/useRejoinRoom";
+import { useRoundPauseSync } from "~/hooks/useRoundPause";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import useResetPlayerStateUponPageLoad from "~/hooks/useResetPlayerStateUponPageLoad";
@@ -138,6 +139,7 @@ function GeneralLayout({ children }: GeneralLayout) {
   useGracefullyReconnectToSocket();
   usePlayerLeftRoom();
   useRejoinRoom();
+  useRoundPauseSync();
   useResetPlayerStateUponPageLoad();
   useInitializeAudioContext();
   useReceiveFriendData();

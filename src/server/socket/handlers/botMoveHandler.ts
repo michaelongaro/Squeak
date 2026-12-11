@@ -31,6 +31,7 @@ export function botMoveHandler(
   const misc = miscRoomData[roomCode];
   if (
     !game ||
+    game.pausedAt != null ||
     !bot ||
     !difficulty ||
     !misc ||

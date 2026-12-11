@@ -46,7 +46,6 @@ export function createRoomHandler(
       miscRoomData[roomConfig.code] = {
         boardTimestamps,
         preventOtherPlayersFromSqueaking: false,
-        botIntervals: [],
         scoreboardMetadata: null,
         currentVotes: [],
         voteType: null,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { motion } from "framer-motion";
@@ -18,7 +18,7 @@ const deck = Array.from({ length: 15 }, (_, index) => {
   } as CSSProperties;
 });
 
-function ShufflingCountdownDialog() {
+function ShufflingCountdownDialog({ paused }: { paused: boolean }) {
   const userID = useUserIDContext();
 
   const {
@@ -36,28 +36,38 @@ function ShufflingCountdownDialog() {
   }));
 
   const [countdownTimerValue, setCountdownTimerValue] = useState(5);
+  const elapsed = useRef(0);
 
   useEffect(() => {
-    if (!showShufflingCountdown || !currentRound) return;
+    if (!showShufflingCountdown || !currentRound || paused) return;
 
+    const startedAt = performance.now();
+    const remaining = (deadline: number) =>
+      Math.max(0, deadline - elapsed.current);
     const ticks = [4, 3, 2, 1].map((value, index) =>
-      setTimeout(() => setCountdownTimerValue(value), 1500 + index * 1000),
+      setTimeout(
+        () => setCountdownTimerValue(value),
+        remaining(1500 + index * 1000),
+      ),
     );
     const closeTimer = setTimeout(() => {
       setShowShufflingCountdown(false);
-    }, 5500);
+    }, remaining(5500));
 
     return () => {
+      elapsed.current += performance.now() - startedAt;
       ticks.forEach(clearTimeout);
       clearTimeout(closeTimer);
     };
   }, [
+    paused,
     currentRound,
     roomCode,
     showShufflingCountdown,
     setShowShufflingCountdown,
   ]);
 
+  if (paused) return null;
   return (
     <motion.div
       key={"shufflingCountdownDialog"}

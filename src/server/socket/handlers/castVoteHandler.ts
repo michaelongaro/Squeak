@@ -7,6 +7,7 @@ import {
   type IDecksRotated,
 } from "~/types/socket";
 import { generateAndEmitScoreboard } from "./roundOverHandler";
+import { scheduleRoundTask } from "../helpers/scheduleRoundTask";
 import { type ICard } from "~/utils/generateDeckAndSqueakCards";
 
 interface IVoteReceived {
@@ -69,6 +70,7 @@ function voteReceived({
   if (
     !roomData[roomCode]?.roomConfig.playerIDsInRoom.includes(voterID) ||
     players[voterID]?.botDifficulty ||
+    game.pausedAt != null ||
     miscRoomDataObj.preventOtherPlayersFromSqueaking ||
     (voteType !== "rotateDecks" && voteType !== "endRound") ||
     (voteDirection !== "for" && voteDirection !== "against")
@@ -105,19 +107,24 @@ function voteReceived({
 
     // start countdown to reset voting metadata if timer runs out
     const votes = miscRoomDataObj.currentVotes;
-    setTimeout(() => {
-      // technically all the players could have left, and room's objects would be deleted,
-      // so trying to set undefined fields would result in a runtime error.
-      if (
-        miscRoomData[roomCode] !== miscRoomDataObj ||
-        miscRoomDataObj.currentVotes !== votes
-      )
-        return;
+    scheduleRoundTask(
+      gameData,
+      roomCode,
+      () => {
+        // technically all the players could have left, and room's objects would be deleted,
+        // so trying to set undefined fields would result in a runtime error.
+        if (
+          miscRoomData[roomCode] !== miscRoomDataObj ||
+          miscRoomDataObj.currentVotes !== votes
+        )
+          return;
 
-      miscRoomDataObj.voteType = null;
-      miscRoomDataObj.currentVotes = [];
-      miscRoomDataObj.voterIDs = [];
-    }, 30000);
+        miscRoomDataObj.voteType = null;
+        miscRoomDataObj.currentVotes = [];
+        miscRoomDataObj.voterIDs = [];
+      },
+      30000,
+    );
   }
 
   // if not the first vote, then this is a subsequent vote from a player

@@ -32,8 +32,8 @@ export interface IMiscRoomData {
 
 interface IMiscRoomMetadata {
   boardTimestamps: number[][];
+  botIntervals?: NodeJS.Timeout[];
   preventOtherPlayersFromSqueaking: boolean;
-  botIntervals: NodeJS.Timeout[];
   scoreboardMetadata: IScoreboardMetadata | null;
   currentVotes: ("agree" | "disagree")[];
   voterIDs?: string[];
@@ -46,6 +46,16 @@ export interface IScoreboardAction {
   roomCode: string;
   round: number;
 }
+
+export interface IRoundPauseRequest {
+  roomCode: string;
+  round: number;
+  paused: boolean;
+}
+
+export type IRoundPauseChanged = Omit<IRoundPauseRequest, "paused"> & {
+  pausedAt: number | null;
+};
 
 export interface ILobbyStartAction {
   code: string;
@@ -67,6 +77,8 @@ export interface IGameMetadata {
   board: (ICard | null)[][];
   players: IPlayerCardsMetadata;
   currentRound: number;
+  // Snapshots from older socket handlers omit this field.
+  pausedAt?: number | null;
   playerIDsThatLeftMidgame: string[];
 }
 

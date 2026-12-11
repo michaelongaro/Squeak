@@ -7,6 +7,7 @@ import { socketState } from "~/server/socket/state";
 import { drawFromDeckHandler } from "~/server/socket/handlers/drawFromDeckHandler";
 import { proposedCardDropHandler } from "~/server/socket/handlers/proposedCardDropHandler";
 import { roundOverHandler } from "~/server/socket/handlers/roundOverHandler";
+import { roundPauseHandler } from "~/server/socket/handlers/roundPauseHandler";
 import { resetGameHandler } from "~/server/socket/handlers/resetGameHandler";
 import { leaveRoomHandler } from "~/server/socket/handlers/leaveRoomHandler";
 import { initializePlayerInFriendsObjectHandler } from "~/server/socket/handlers/initializePlayerInFriendsObjectHandler";
@@ -23,6 +24,12 @@ import { gracefulReconnectHandler } from "~/server/socket/handlers/gracefulRecon
 import { goOfflineHandler } from "~/server/socket/handlers/goOfflineHandler";
 
 const { roomData, gameData, friendsData, miscRoomData } = socketState;
+const configuredServers = new WeakSet<Server>();
+
+type SocketHTTPServer = HTTPServer & {
+  io?: Server;
+  squeakConnectionHandler?: (socket: Socket) => void;
+};
 
 // unsure of if this is necessary
 export const config = {
@@ -36,22 +43,17 @@ export default function SocketHandler(
   res: NextApiResponse,
 ) {
   const server = (
-    res.socket as (NetSocket & { server: HTTPServer & { io?: Server } }) | null
+    res.socket as (NetSocket & { server: SocketHTTPServer }) | null
   )?.server;
   if (!server) {
     res.status(503).end();
     return;
   }
-  // means that socket server was already initialized
-  if (server.io) {
+  const io = (server.io ??= new Server(server, { path: "/api/socket" }));
+  if (configuredServers.has(io)) {
     res.end();
     return;
   }
-
-  const io = new Server(server, {
-    path: "/api/socket",
-  });
-  server.io = io;
 
   const onConnection = (socket: Socket) => {
     // pregame/room handlers
@@ -74,6 +76,8 @@ export default function SocketHandler(
     );
 
     // game/room handlers
+    roundPauseHandler(io, socket, gameData, roomData, miscRoomData);
+
     drawFromDeckHandler(io, socket, gameData, miscRoomData);
 
     proposedCardDropHandler(io, socket, gameData, miscRoomData);
@@ -122,7 +126,17 @@ export default function SocketHandler(
     goOfflineHandler(io, socket, friendsData);
   };
 
+  // Next.js can reload this route while the HTTP server still owns the
+  // original Socket.IO instance. Rebind app handlers for new connections.
+  const previous =
+    server.squeakConnectionHandler ??
+    io.sockets
+      .listeners("connection")
+      .find((listener) => listener.name === "onConnection");
+  if (previous) io.off("connection", previous);
   io.on("connection", onConnection);
+  server.squeakConnectionHandler = onConnection;
+  configuredServers.add(io);
 
   res.end();
 }

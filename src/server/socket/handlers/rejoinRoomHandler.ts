@@ -9,6 +9,7 @@ import {
   type IMiscRoomData,
 } from "~/types/socket";
 import { prisma } from "~/server/db";
+import { resumeIfPauseUnavailable } from "./roundPauseHandler";
 
 interface IJoinRoomConfig {
   code: string;
@@ -46,6 +47,7 @@ export function rejoinRoomHandler(
 
         room.roomConfig.playersInRoom++;
         room.roomConfig.playerIDsInRoom.push(userID);
+        resumeIfPauseUnavailable(io, code, game, room, miscRoomDataObj);
 
         io.in(code).emit("playerHasRejoinedRoom", {
           roomConfig: room.roomConfig,
