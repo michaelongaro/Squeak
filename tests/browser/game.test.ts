@@ -231,8 +231,8 @@ before(async () => {
       const file = resolve("public", "." + decodeURIComponent(path));
       const localPath = relative("public", file);
       if (localPath.startsWith("..")) return response.writeHead(404).end();
-      const type = path.endsWith(".mp3")
-        ? "audio/mpeg"
+      const type = path.startsWith("/sounds/")
+        ? (path.endsWith(".wav") ? "audio/wav" : "audio/mpeg")
         : path.endsWith(".webp")
           ? "image/webp"
           : path.endsWith(".png")
@@ -1302,7 +1302,7 @@ void test("game sounds resume and recover from a stalled audio clock after retur
 
     let moveSoundRequests = 0;
     page.on("request", (request) => {
-      if (request.url().endsWith("/sounds/otherPlayerCardMove.mp3")) {
+      if (request.url().endsWith("/sounds/card-slide.wav")) {
         moveSoundRequests++;
       }
     });
@@ -3038,6 +3038,9 @@ void test(
         AudioBufferSourceNode.prototype.start = function (...args) {
           start.apply(this, args);
           dataset.moveSounds = String(Number(dataset.moveSounds ?? 0) + 1);
+          dataset.slideOffsets = `${dataset.slideOffsets ?? ""}${args[1]},`;
+          dataset.slideDuration = String(args[2]);
+          dataset.fullSlideDuration = String(this.buffer?.duration);
         };
       });
 
@@ -3088,6 +3091,13 @@ void test(
       );
       assert.equal(observed.animationcancel, undefined);
       assert.equal(Number(observed.moveSounds), moves.length);
+      const duration = Number(observed.fullSlideDuration) / 4;
+      assert.equal(Number(observed.slideDuration), duration);
+      const offsets = observed.slideOffsets!.split(",").filter(Boolean).map(Number);
+      for (const [index, offset] of offsets.entries()) {
+        assert.ok([0, duration, 2 * duration, 3 * duration].includes(offset));
+        assert.notEqual(offset, offsets[index - 1]);
+      }
       await expectPile(page, "cell00", ["9H card"]);
       await expectPile(page, "guest2hand", []);
     } finally {

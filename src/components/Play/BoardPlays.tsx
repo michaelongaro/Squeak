@@ -30,6 +30,9 @@ import classes from "./Play.module.css";
 import StaticCard from "./StaticCard";
 
 const repeatPlayIntervalMs = 65;
+// card-slide.wav contains four equal-length recordings.
+const cardSlideTakeCount = 4;
+const lastCardSlideTake = new WeakMap<AudioBuffer, number>();
 
 function getPlayOrigin({
   playerID,
@@ -229,11 +232,23 @@ function BoardPlayLayer({
       !buffer
     ) return;
 
+    if (!isLocal && masterVolumeGainNode.gain.value === 0) return;
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
-    if (!isLocal) source.detune.value = Math.random() * 400 - 200;
     source.connect(masterVolumeGainNode);
-    source.start();
+    if (isLocal) {
+      source.start();
+      return;
+    }
+
+    const previous = lastCardSlideTake.get(buffer);
+    const choices =
+      previous === undefined ? cardSlideTakeCount : cardSlideTakeCount - 1;
+    let take = Math.floor(Math.random() * choices);
+    if (previous !== undefined && take >= previous) take++;
+    const duration = buffer.duration / cardSlideTakeCount;
+    source.start(0, take * duration, duration);
+    lastCardSlideTake.set(buffer, take);
   }
 
   const handlePlay = useEffectEvent((packet: ICardDropAccepted) => {

@@ -131,7 +131,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setNotAllowedMoveBuffer,
     );
     loadSound(
-      "/sounds/otherPlayerCardMove.mp3",
+      "/sounds/card-slide.wav",
       sounds.otherPlayerCardMoveBuffer,
       setOtherPlayerCardMoveBuffer,
     );

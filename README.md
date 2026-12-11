@@ -15,6 +15,8 @@ Squeak is a recreation of the card game popularly known as ["Nerts"](https://en.
 
 Games can be played with 2–8 players and last roughly 20-40 minutes, depending on how many rounds there are. Sometime in the future I plan on creating native iOS and Android apps utilizing React Native with Expo.
 
+Opponents’ card slides use four edited recordings from Kenney’s CC0 [Casino Audio](https://kenney.nl/assets/casino-audio).
+
 ## Development checks
 
 - `npm test` runs regression tests for card moves, round timers, voting, room membership, scoring, and API guards. Database calls are mocked; tests do not use the project database.
