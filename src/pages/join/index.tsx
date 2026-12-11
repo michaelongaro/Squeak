@@ -245,13 +245,14 @@ function JoinRoom() {
             </div>
 
             <div className="baseFlex !justify-between gap-3">
-              <label>Room code</label>
+              <label htmlFor="join-room-code">Room code</label>
               <Input
+                id="join-room-code"
+                name="roomCode"
                 type="tel"
+                autoComplete="off"
                 placeholder="optional"
-                className={`${
-                  roomCode.length === 0 ? "text-gray-300 italic" : ""
-                } w-[120px]`}
+                className="w-[120px] placeholder:italic"
                 maxLength={6}
                 onChange={(e) => setRoomCode(e.target.value)}
                 value={roomCode}

@@ -68,7 +68,7 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
         <Button
           variant={viewState === "friends" ? "default" : "secondary"}
           onClick={() => setViewState("friends")}
-          className="baseFlex w-[200px] gap-2 rounded-none rounded-tl-sm border-r-2 !border-none border-white font-medium"
+          className="baseFlex w-[200px] gap-2 rounded-none rounded-tl-sm border-r-2 !border-none border-white font-medium active:scale-none"
         >
           <FaUserFriends size={"1.25rem"} />
           Friends
@@ -78,7 +78,7 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
         <Button
           variant={viewState === "pending" ? "default" : "secondary"}
           onClick={() => setViewState("pending")}
-          className="baseFlex w-[200px] gap-2 rounded-none rounded-tr-sm !border-none font-medium"
+          className="baseFlex w-[200px] gap-2 rounded-none rounded-tr-sm !border-none font-medium active:scale-none"
         >
           <FiMail size={"1.25rem"} />
           Pending
@@ -86,7 +86,7 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
         </Button>
       </div>
 
-      <div className="baseVertFlex h-72 w-full !items-start !justify-start gap-2 overflow-hidden text-lightGreen">
+      <div className="relative h-72 w-full overflow-hidden text-lightGreen">
         <AnimatePresence mode={"popLayout"} initial={false}>
           {!data ? (
             <FriendsListFeedback
@@ -102,11 +102,11 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "-15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex max-h-72 w-full !items-start !justify-start gap-4 overflow-auto p-2"
+                  className="baseVertFlex h-full w-full !items-start !justify-start gap-4 overflow-auto p-2"
                 >
                   <>
                     {data.friends.length === 0 ? (
-                      <div className="baseVertFlex h-72 w-full gap-4 text-lightGreen">
+                      <div className="baseVertFlex my-auto w-full gap-4 py-4">
                         <FaMagnifyingGlass className="size-6" />
                         <p className="text-center">
                           <span>You don&apos;t have any friends yet.</span>
@@ -193,7 +193,6 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
                                           joining ||
                                           friend.currentRoomIsFull === true
                                         }
-                                        includeMouseEvents
                                         className="size-9 rounded-full !p-0"
                                         onClick={() => {
                                           if (friend.roomCode)
@@ -295,7 +294,7 @@ function FriendsList({ containerRef, setShowFriendsListDialog }: IFriendsList) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex max-h-72 w-full !items-start !justify-start gap-4 overflow-auto p-2"
+                  className="baseVertFlex h-full w-full !items-start !justify-start gap-4 overflow-auto p-2"
                 >
                   <FriendsListPending controls={controls} />
                 </motion.div>

@@ -31,7 +31,7 @@ function PlayerCustomizationPopover({
     <Popover>
       <PopoverTrigger
         aria-label={label}
-        className={`transition-[filter] hover:brightness-75 ${type === "avatar" ? "pb-1" : ""}`}
+        className={`transition-[filter,scale] hover:brightness-75 active:scale-97 motion-reduce:transition-none ${type === "avatar" ? "pb-1" : ""}`}
       >
         <PlayerCustomizationPreview
           renderedView={type}

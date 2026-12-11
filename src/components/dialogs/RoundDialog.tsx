@@ -1,4 +1,5 @@
 import { AnimatePresence } from "framer-motion";
+import { IoPlay } from "react-icons/io5";
 import {
   Dialog,
   DialogContent,
@@ -57,8 +58,9 @@ function RoundDialog({
             <Button
               disabled={offline}
               onClick={() => setPaused(false)}
-              className="w-full"
+              className="w-full gap-2"
             >
+              {!offline && <IoPlay aria-hidden="true" className="size-5" />}
               {offline ? "Reconnecting…" : "Resume"}
             </Button>
           </div>

@@ -47,7 +47,7 @@ export function FriendsListPending({ controls }: { controls: Controls }) {
 
   if (!data.friendInvites.length && !data.roomInvites.length) {
     return (
-      <div className="baseVertFlex w-full gap-4 py-6">
+      <div className="baseVertFlex my-auto w-full gap-4 py-4">
         <FaMagnifyingGlass className="size-6" />
         No pending invites.
       </div>

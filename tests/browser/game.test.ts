@@ -621,6 +621,29 @@ for (const [title, path] of [
   });
 }
 
+async function clickWithPressScale(
+  page: Page,
+  locator: Locator,
+  expectedScale: string,
+) {
+  await locator.hover();
+  const button = await locator.elementHandle();
+  await page.mouse.down();
+  try {
+    await page.waitForFunction(
+      ({ button, expectedScale }) =>
+        button.matches(":active") &&
+        getComputedStyle(button).scale === expectedScale &&
+        !button
+          .getAnimations()
+          .some((animation) => animation.playState === "running"),
+      { button, expectedScale },
+    );
+  } finally {
+    await page.mouse.up();
+  }
+}
+
 void test("all room settings rows use the full panel width on mobile", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
@@ -631,6 +654,8 @@ void test("all room settings rows use the full panel width on mobile", async () 
       settings.getByRole("button", { name, exact: true });
     const visibility = button("Public").locator("..");
     const roomCode = button("Copy").locator("..");
+    await clickWithPressScale(page, button("Private"), "none");
+    await clickWithPressScale(page, button("Public"), "none");
     const rows = [
       ["Points to win:", button("-25"), button("+25"), 16],
       [
@@ -719,7 +744,7 @@ void test("mobile asset buttons open their own drawers and regain focus on close
       ["Customize card back", "Waves"],
     ]) {
       const trigger = page.getByRole("button", { name, exact: true });
-      await trigger.press("Enter");
+      await clickWithPressScale(page, trigger, "0.97");
       const drawer = page.getByRole("dialog", { name, exact: true });
       const choice = drawer.getByRole("button", { name: option, exact: true });
       await choice.click();
@@ -810,7 +835,40 @@ void test("mobile settings customize assets in the same drawer and retain draft 
   }
 });
 
-void test("the mobile Friends list keeps a minimum height across empty tabs", async () => {
+const emptyFriendsTabs = [
+  [/^Friends\s*\(/, "You don't have any friends yet."],
+  [/^Pending/, "No pending invites."],
+] as const;
+
+async function verifyCenteredFriendsMessage(
+  page: Page,
+  list: Locator | Page,
+  tab: RegExp,
+  emptyText: string,
+) {
+  const button = list.getByRole("button", { name: tab });
+  const message = list.getByText(emptyText, { exact: true });
+  await clickWithPressScale(page, button, "none");
+  await message.waitFor();
+  await page.waitForFunction(
+    ({ tab, message }) => {
+      const panel = tab.parentElement?.nextElementSibling;
+      if (!panel) return false;
+      const emptyState = message.closest("p")?.parentElement ?? message;
+      const panelBounds = panel.getBoundingClientRect();
+      const emptyBounds = emptyState.getBoundingClientRect();
+      const topInset = emptyBounds.top - panelBounds.top;
+      const bottomInset = panelBounds.bottom - emptyBounds.bottom;
+      return Math.abs(topInset - bottomInset) < 2;
+    },
+    {
+      tab: await button.elementHandle(),
+      message: await message.elementHandle(),
+    },
+  );
+}
+
+void test("the mobile Friends list centers its empty tabs at its minimum height", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
   try {
@@ -827,12 +885,8 @@ void test("the mobile Friends list keeps a minimum height across empty tabs", as
       [480, 240],
     ] as const) {
       await page.setViewportSize({ width: 390, height });
-      for (const [tab, emptyText] of [
-        [/^Friends\s*\(/, "You don't have any friends yet."],
-        [/^Pending/, "No pending invites."],
-      ] as const) {
-        await drawer.getByRole("button", { name: tab }).click();
-        await drawer.getByText(emptyText, { exact: true }).waitFor();
+      for (const [tab, emptyText] of emptyFriendsTabs) {
+        await verifyCenteredFriendsMessage(page, drawer, tab, emptyText);
         await page.waitForFunction(
           ({ element, expected }) => element.clientHeight === expected,
           { element: await content.elementHandle(), expected },
@@ -842,6 +896,20 @@ void test("the mobile Friends list keeps a minimum height across empty tabs", as
           expected,
         );
       }
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+void test("the desktop Friends list centers both empty tabs", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${address}/?volume&account-customization`);
+    await page.getByRole("button", { name: "Friends list", exact: true }).click();
+    for (const [tab, emptyText] of emptyFriendsTabs) {
+      await verifyCenteredFriendsMessage(page, page, tab, emptyText);
     }
   } finally {
     await page.close();
@@ -1128,7 +1196,7 @@ void test("desktop customization opens as an anchored popover", async () => {
   try {
     await page.goto(`${address}/?volume&customization-popover`);
     const trigger = page.getByRole("button", { name: "Customize card front" });
-    await trigger.press("Enter");
+    await clickWithPressScale(page, trigger, "0.97");
     const popover = page.getByRole("dialog", { name: "Customize card front" });
     const option = popover.getByRole("button", { name: "Antique*" });
     await option.click();
@@ -1800,6 +1868,21 @@ void test("kick confirmation uses the same button for mouse and touch", async ()
       const kickButton = page.getByRole("button", { name: "Kick player" });
       const confirmButton = page.getByRole("button", { name: "Confirm kick" });
       const tooltip = page.locator('[data-slot="tooltip-content"]');
+      await kickButton.waitFor();
+      await page.waitForFunction(
+        (trigger) => {
+          const avatar =
+            trigger.parentElement?.parentElement?.querySelector("img");
+          if (!avatar) return false;
+          const anchor = trigger.getBoundingClientRect();
+          const bounds = avatar.getBoundingClientRect();
+          return (
+            Math.abs(anchor.left + anchor.width / 2 - bounds.right) < 2 &&
+            Math.abs(anchor.top - bounds.top + 12) < 2
+          );
+        },
+        await kickButton.elementHandle(),
+      );
 
       if (hasTouch) {
         await kickButton.tap();
@@ -1807,22 +1890,27 @@ void test("kick confirmation uses the same button for mouse and touch", async ()
         await kickButton.hover();
         await tooltip.getByText("Kick player").waitFor({ timeout: 350 });
         const trigger = await kickButton.elementHandle();
-        const expectTriggerStyle = (filter: string) =>
+        const hoverBackground = "oklch(0.505 0.213 27.518)";
+        const pressedBackground = "oklch(0.444 0.177 26.899)";
+        const expectTriggerStyle = (backgroundColor: string) =>
           page.waitForFunction(
-            ({ trigger, filter }) => {
+            ({ trigger, backgroundColor }) => {
               const style = getComputedStyle(trigger);
               return (
-                style.backgroundColor === "rgb(220, 38, 38)" &&
+                style.backgroundColor === backgroundColor &&
                 style.color === "rgb(255, 255, 255)" &&
-                style.filter === filter
+                style.borderTopColor === "rgba(0, 0, 0, 0)" &&
+                style.scale === "none"
               );
             },
-            { trigger, filter },
+            { trigger, backgroundColor },
           );
 
-        await expectTriggerStyle("none");
+        await expectTriggerStyle(hoverBackground);
+        const anchor = await kickButton.boundingBox();
         await page.mouse.down();
-        await expectTriggerStyle("brightness(0.75)");
+        await expectTriggerStyle(pressedBackground);
+        assert.deepEqual(await kickButton.boundingBox(), anchor);
         const hintWidth = await tooltip.evaluate(
           (popup: HTMLElement) => popup.offsetWidth,
         );
@@ -1852,7 +1940,7 @@ void test("kick confirmation uses the same button for mouse and touch", async ()
           );
         });
         await Promise.all([crossfade, page.mouse.up()]);
-        await expectTriggerStyle("none");
+        await expectTriggerStyle(hoverBackground);
         await tooltip.getByText("Kick player").waitFor({ state: "detached" });
         const confirmWidth = await tooltip.evaluate(
           (popup: HTMLElement) => popup.offsetWidth,
@@ -2122,6 +2210,17 @@ void test(
       await host.getByRole("button", { name: "Create", exact: true }).click();
       const addBot = host.getByRole("button", { name: "Add Bot" });
       await addBot.waitFor({ timeout: 5000 });
+      const lobby = host
+        .locator("header")
+        .filter({ hasText: "Host" })
+        .locator("..");
+      await host.waitForFunction(
+        (lobby) => {
+          const { top, height } = lobby.getBoundingClientRect();
+          return Math.abs(top + height / 2 - window.innerHeight / 2) < 1;
+        },
+        await lobby.elementHandle(),
+      );
       [roomCode] = Object.keys(socketState.roomData);
       assert.ok(roomCode);
 
@@ -2195,6 +2294,15 @@ void test(
           page.locator("[data-lobby-roster][data-expanded][data-collapsed]").waitFor(),
         ),
       );
+
+      await host.setViewportSize({ width: 390, height: 480 });
+      await host.evaluate(() => window.scrollTo(0, 0));
+      const lobbyBounds = await lobby.boundingBox();
+      assert.ok(lobbyBounds && lobbyBounds.y >= 0);
+      const start = host.getByRole("button", { name: "Start game", exact: true });
+      await start.scrollIntoViewIfNeeded();
+      const startBounds = await start.boundingBox();
+      assert.ok(startBounds && startBounds.y + startBounds.height <= 480);
     } finally {
       await Promise.all([host.close(), guest.close()]);
       await close(roomCode);
@@ -2317,7 +2425,7 @@ void test(
         .waitFor();
 
       const dialog = page.getByRole("dialog", { name: "Game paused" });
-      const resume = dialog.getByRole("button", { name: "Resume" });
+      const resume = dialog.getByRole("button", { name: "Resume", exact: true });
       const visibility = (state: "visible" | "hidden") =>
         page.evaluate((value) => {
           Object.defineProperty(document, "visibilityState", {
@@ -2337,7 +2445,43 @@ void test(
         .waitFor({ state: "hidden", timeout: 8500 });
       assert.equal(socketState.gameData[code]?.pausedAt, null);
 
-      await page.getByRole("button", { name: "Pause game" }).click();
+      const pause = page.getByRole("button", { name: "Pause game" });
+      const vote = page.getByRole("button", { name: "Voting" });
+      const [pauseBounds, voteBounds] = await Promise.all([
+        pause.boundingBox(),
+        vote.boundingBox(),
+      ]);
+      assert.ok(pauseBounds && voteBounds);
+      assert.equal(pauseBounds.x, voteBounds.x);
+      assert.ok(pauseBounds.y > voteBounds.y + voteBounds.height);
+      const pauseIcon = await pause.locator("svg").innerHTML();
+      await pause.click();
+      await dialog.waitFor();
+      const pausedControl = page.getByRole("button", {
+        name: "Game paused",
+        exact: true,
+        includeHidden: true,
+      });
+      assert.deepEqual(await pausedControl.boundingBox(), pauseBounds);
+      assert.ok(await pausedControl.isDisabled());
+      const playIcon = await pausedControl.locator("svg").innerHTML();
+      assert.notEqual(playIcon, pauseIcon);
+      const resumeIcon = resume.locator("svg");
+      assert.equal(await resumeIcon.innerHTML(), playIcon);
+      assert.equal(
+        await resumeIcon.evaluate((icon) => icon.nextSibling?.textContent),
+        "Resume",
+      );
+      await page.mouse.click(
+        pauseBounds.x + pauseBounds.width / 2,
+        pauseBounds.y + pauseBounds.height / 2,
+      );
+      assert.ok(socketState.gameData[code]?.pausedAt);
+      await resume.click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(socketState.gameData[code]?.pausedAt, null);
+
+      await pause.click();
       await dialog.waitFor();
       await page.reload();
       await resume.click();
@@ -2356,6 +2500,23 @@ void test(
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: "Settings", exact: true }).click();
+      const playersAccordion = page.getByRole("button", {
+        name: "Players",
+        exact: true,
+      });
+      await playersAccordion.click();
+      const borders = await playersAccordion
+        .locator("..")
+        .locator("..")
+        .evaluate((item) => {
+          const style = getComputedStyle(item);
+          return {
+            top: [style.borderTopWidth, style.borderTopColor],
+            bottom: [style.borderBottomWidth, style.borderBottomColor],
+          };
+        });
+      assert.equal(borders.top[0], "1px");
+      assert.deepEqual(borders.bottom, borders.top);
       await page.getByRole("button", { name: "Pause game" }).click();
       await dialog.waitFor();
       await resume.click();

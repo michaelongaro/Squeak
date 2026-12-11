@@ -13,7 +13,7 @@ import UserSettingsAndStatsDialog, {
   type ILocalPlayerSettings,
 } from "../dialogs/SettingsAndStats/UserSettingsAndStatisticsDialog";
 import { StatisticsRows } from "../dialogs/SettingsAndStats/Statistics";
-import { IoPause, IoSettingsSharp } from "react-icons/io5";
+import { IoSettingsSharp } from "react-icons/io5";
 import { TbDoorExit } from "react-icons/tb";
 import { FaUserFriends } from "react-icons/fa";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -30,6 +30,7 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
 import AudioLevelSlider from "./AudioLevelSlider";
+import PauseGameButton from "./PauseGameButton";
 import useLeaveRoom from "../../hooks/useLeaveRoom";
 import { MdHowToVote, MdQuestionMark } from "react-icons/md";
 import { FaArrowsRotate } from "react-icons/fa6";
@@ -51,7 +52,6 @@ import { IoStatsChart } from "react-icons/io5";
 import PlayerCustomizationPreview from "../playerIcons/PlayerCustomizationPreview";
 import PlayerCustomizationPicker from "../playerIcons/PlayerCustomizationPicker";
 import { useUserIDContext } from "~/context/UserIDContext";
-import { useRoundPauseControls } from "~/hooks/useRoundPause";
 import {
   RegExpMatcher,
   englishDataset,
@@ -342,7 +342,6 @@ function Controls({
                     <Button
                       variant="secondary"
                       disabled={!user}
-                      includeMouseEvents
                       aria-label="Settings"
                       className="size-10 md:size-11"
                     >
@@ -358,7 +357,6 @@ function Controls({
           </div>
         )}
 
-        {asPath.includes("/game") && <PauseGameButton />}
         <AudioLevelSlider />
 
         {asPath.includes("/game") && (
@@ -406,34 +404,38 @@ function Controls({
               </AlertDialogContent>
             </AlertDialog>
 
-            <div className="absolute top-[60px] right-0">
-              <Button
-                variant={"secondary"}
-                disabled={!connectedToRoom}
-                onClick={() => setShowVotingDialog(true)}
-                className="absolute top-0 right-0 size-11"
-              >
-                <MdHowToVote size={"1.5rem"} />
-              </Button>
+            <div className="absolute top-15 right-0 flex flex-col gap-4">
+              <div className="relative size-11">
+                <Button
+                  variant="secondary"
+                  disabled={!connectedToRoom}
+                  aria-label="Voting"
+                  onClick={() => setShowVotingDialog(true)}
+                  className="size-11"
+                >
+                  <MdHowToVote aria-hidden="true" size="1.5rem" />
+                </Button>
 
-              {votingIsLockedOut && (
-                <motion.div
-                  key={"desktopVotingCooldownTimer"}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.15 }}
-                  className="cooldownVoteTimer absolute top-0 right-0"
-                ></motion.div>
-              )}
-
-              <AnimatePresence mode="wait">
-                {showVotingDialog && (
-                  <VotingDialog
-                    showVotingOptionButtons={showVotingOptionButtons}
-                    setShowVotingOptionButtons={setShowVotingOptionButtons}
+                {votingIsLockedOut && (
+                  <motion.div
+                    key={"desktopVotingCooldownTimer"}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.15 }}
+                    className="cooldownVoteTimer absolute top-0 right-0"
                   />
                 )}
-              </AnimatePresence>
+
+                <AnimatePresence mode="wait">
+                  {showVotingDialog && (
+                    <VotingDialog
+                      showVotingOptionButtons={showVotingOptionButtons}
+                      setShowVotingOptionButtons={setShowVotingOptionButtons}
+                    />
+                  )}
+                </AnimatePresence>
+              </div>
+              <PauseGameButton />
             </div>
           </>
         )}
@@ -454,7 +456,6 @@ function Controls({
               <Button
                 variant="secondary"
                 disabled={!isSignedIn}
-                includeMouseEvents
                 aria-label="Friends list"
                 aria-expanded={showFriendsList}
                 className="absolute top-0 right-0 size-11"
@@ -1225,7 +1226,6 @@ function SheetSettings({
                 type="text"
                 autoComplete="off"
                 placeholder="Your name here..."
-                className="!ring-offset-white focus-visible:ring-2"
                 maxLength={16}
                 onFocus={() => setFocusedInInput(true)}
                 onBlur={() => setFocusedInInput(false)}
@@ -1292,7 +1292,7 @@ function SheetSettings({
                 borderBottomWidth: option.type === "back" ? "1px" : "0px",
               }}
               showArrow
-              className="baseFlex h-24 w-full !justify-start border-t active:brightness-75 data-pressed:brightness-75"
+              className="baseFlex h-24 w-full !justify-start border-t active:brightness-75 data-pressed:scale-97 data-pressed:brightness-75"
               data-pressed={
                 pressedCustomization === option.type ? "" : undefined
               }
@@ -1626,27 +1626,6 @@ interface IWhilePlayingSheet {
   setShowVotingOptionButtons: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-function PauseGameButton({ closeDrawer }: { closeDrawer?: () => void }) {
-  const { canPause, offline, setPaused } = useRoundPauseControls();
-  if (!canPause) return null;
-  return (
-    <Button
-      variant={closeDrawer ? "drawer" : "secondary"}
-      disabled={offline}
-      aria-label="Pause game"
-      title="Pause game"
-      className={closeDrawer ? "gap-2" : "size-10 md:size-11"}
-      onClick={() => {
-        setPaused(true);
-        closeDrawer?.();
-      }}
-    >
-      <IoPause aria-hidden="true" className="size-5" />
-      {closeDrawer && "Pause game"}
-    </Button>
-  );
-}
-
 function WhilePlayingSheet({
   setShowSettingsSheet,
   leaveRoom,
@@ -1703,8 +1682,11 @@ function WhilePlayingSheet({
       </div>
 
       <Accordion className="w-full">
-        <AccordionItem value="item-1" className="text-darkGreen">
-          <AccordionTrigger className="border-t border-darkGreen/20">
+        <AccordionItem
+          value="item-1"
+          className="border-y border-darkGreen/20 text-darkGreen"
+        >
+          <AccordionTrigger>
             <span className="flex items-center gap-2">
               <FaUsers aria-hidden="true" className="size-5" />
               Players
@@ -1759,7 +1741,7 @@ function WhilePlayingSheet({
         </AccordionItem>
       </Accordion>
 
-      <div className="baseFlex w-full gap-8 border-t-[1px] border-darkGreen px-2 py-4">
+      <div className="baseFlex w-full gap-8 px-2 py-4">
         <Dialog
           open={showTutorialDialog}
           onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}

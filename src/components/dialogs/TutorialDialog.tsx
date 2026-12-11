@@ -80,7 +80,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         discolored/invisible... so this is the workaround */}
         <div className="absolute bottom-0 left-0 h-[1px] w-full bg-white"></div>
 
-        <div className="baseFlex gap-2 text-lg font-medium text-lightGreen lg:text-xl">
+        <div className="baseFlex selectable-content gap-2 text-lg font-medium text-lightGreen lg:text-xl">
           <AiOutlineInfoCircle size={"1.5rem"} />
           How to play
         </div>
@@ -95,7 +95,7 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         </Button>
       </div>
 
-      <div className="baseVertFlex w-full !justify-start gap-16 px-6 py-8 md:px-10 tablet:max-w-3xl">
+      <div className="baseVertFlex selectable-content w-full !justify-start gap-16 px-6 py-8 md:px-10 tablet:max-w-3xl">
         <TutorialContent heading="h3" />
       </div>
     </DialogContent>

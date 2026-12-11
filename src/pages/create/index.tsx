@@ -323,7 +323,7 @@ function CreateRoom() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className={`baseVertFlex relative min-h-[100dvh] !justify-start pb-16 tablet:pt-16 ${connectedToRoom ? "" : "tablet:!justify-center"}`}
+      className={`baseVertFlex relative min-h-[100dvh] ${connectedToRoom ? "py-4" : "!justify-start pb-16 tablet:!justify-center tablet:pt-16"}`}
     >
       <div className="baseVertFlex relative gap-8">
         <RoomHeader>

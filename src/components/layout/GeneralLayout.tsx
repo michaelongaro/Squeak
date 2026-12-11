@@ -78,7 +78,7 @@ interface GeneralLayout {
 }
 
 function GeneralLayout({ children }: GeneralLayout) {
-  const { asPath, pathname } = useRouter();
+  const { pathname } = useRouter();
   const pageMetadata = publicPageMetadata[pathname];
   const title = pageMetadata?.title ?? roomPageTitles[pathname] ?? "Squeak";
   const description = pageMetadata?.description ?? homeDescription;
@@ -90,16 +90,6 @@ function GeneralLayout({ children }: GeneralLayout) {
       setShowUserWasKickedDialog: state.setShowUserWasKickedDialog,
       deckVariant: state.deckVariant,
     }));
-
-  // there was a semi-niche sequence on mobile where user could accidentally end up
-  // selecting the entire page while playing a game, so this prevents that
-  useEffect(() => {
-    if (asPath.includes("/game")) {
-      document.documentElement.classList.add("noUserSelect");
-    } else {
-      document.documentElement.classList.remove("noUserSelect");
-    }
-  }, [asPath]);
 
   useEffect(() => {
     // Prefetch only the selected deck to avoid fetching every card variant.

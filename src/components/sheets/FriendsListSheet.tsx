@@ -79,7 +79,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         <Button
           variant={viewState === "friends" ? "default" : "secondary"}
           onClick={() => setViewState("friends")}
-          className="baseFlex w-1/2 gap-2 rounded-none border-r-2 !border-none border-white font-medium"
+          className="baseFlex w-1/2 gap-2 rounded-none border-r-2 !border-none border-white font-medium active:scale-none"
         >
           <FaUserFriends size={"1.25rem"} />
           Friends
@@ -89,7 +89,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         <Button
           variant={viewState === "pending" ? "default" : "secondary"}
           onClick={() => setViewState("pending")}
-          className="baseFlex w-1/2 gap-2 rounded-none !border-none font-medium"
+          className="baseFlex w-1/2 gap-2 rounded-none !border-none font-medium active:scale-none"
         >
           <FiMail size={"1.25rem"} />
           Pending
@@ -97,7 +97,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
         </Button>
       </div>
 
-      <div className="baseVertFlex relative w-full !items-start gap-2 text-darkGreen">
+      <div className="baseVertFlex relative w-full grow !items-start !justify-start gap-2 text-darkGreen">
         <AnimatePresence mode={"popLayout"} initial={false}>
           {!data ? (
             <FriendsListFeedback
@@ -113,11 +113,11 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "-15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex w-full !items-start gap-4 p-2"
+                  className="baseVertFlex w-full grow !items-start !justify-start gap-4 p-2"
                 >
                   <>
                     {data.friends.length === 0 ? (
-                      <div className="baseVertFlex w-full gap-4 py-4 text-darkGreen">
+                      <div className="baseVertFlex my-auto w-full gap-4 py-4">
                         <FaMagnifyingGlass className="size-6" />
                         <p className="text-center">
                           <span>You don&apos;t have any friends yet.</span>
@@ -270,7 +270,7 @@ function FriendsListSheet({ setRenderedView }: IFriendsListSheet) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: "15%" }}
                   transition={{ duration: 0.35, ease: "easeInOut" }}
-                  className="baseVertFlex w-full !items-start gap-4 p-2"
+                  className="baseVertFlex w-full grow !items-start !justify-start gap-4 p-2"
                 >
                   <FriendsListPending controls={controls} />
                 </motion.div>

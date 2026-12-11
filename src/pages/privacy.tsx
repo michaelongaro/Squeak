@@ -15,10 +15,10 @@ function Privacy() {
       transition={{ duration: 0.5 }}
       className="baseVertFlex min-h-[100dvh] !justify-start px-2 pb-6 tablet:pt-6"
     >
-      <div className="baseVertFlex relative mx-auto my-16 max-w-80 !items-start rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6 text-white transition-all md:max-w-2xl">
+      <div className="baseVertFlex selectable-content relative mx-auto my-16 max-w-80 !items-start rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6 text-white transition-all md:max-w-2xl">
         <Button
           variant={"secondary"}
-          className="baseFlex absolute left-0 top-0 size-10"
+          className="baseFlex absolute left-0 top-0 size-10 select-none"
         >
           <Link href="/">
             <IoHome size={"1.25rem"} />

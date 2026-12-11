@@ -143,7 +143,7 @@ function PlayerIcon({
 
               {showRemovePlayerFromRoomButton && playerID ? (
                 <div
-                  className={`absolute top-[-0.75rem] h-0 w-0 ${isMobile ? "left-8" : "right-4"}`}
+                  className="absolute -top-3 -right-4"
                   onBlur={closeKickTooltip}
                   onPointerLeave={(event) => {
                     if (event.pointerType === "mouse") closeKickTooltip();
@@ -176,7 +176,7 @@ function PlayerIcon({
                               ? "Confirm kick"
                               : "Kick player"
                           }
-                          className="absolute right-0 top-0 h-[30px] w-[30px] rounded-[50%] p-0"
+                          className="size-[30px] rounded-full p-0 active:scale-none"
                           onClick={() => {
                             if (!confirmingKick) {
                               setKickTooltip({ open: true, confirm: true });

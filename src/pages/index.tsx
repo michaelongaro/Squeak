@@ -107,11 +107,11 @@ function MainOptions() {
         </p>
 
         <nav aria-label="Play Squeak" className="baseVertFlex mt-8 gap-4">
-          <HomeMenuLink href="/create" className="gap-[1.3rem]">
+          <HomeMenuLink href="/create" className="gap-[1.05rem]">
             <AiOutlinePlusCircle aria-hidden size="1.5rem" />
             Create room
           </HomeMenuLink>
-          <HomeMenuLink href="/join" className="gap-[1.35rem]">
+          <HomeMenuLink href="/join" className="gap-[1.1rem]">
             <TbDoorEnter aria-hidden size="1.5rem" />
             Join room
           </HomeMenuLink>
@@ -130,7 +130,7 @@ function MainOptions() {
                   variant={"secondary"}
                   showCardSuitAccents
                   onClick={() => setShowLeaderboardDialog(true)}
-                  className="baseFlex h-16 w-full !justify-start gap-5"
+                  className="baseFlex h-16 w-full !justify-start gap-4"
                 >
                   <IoStatsChart size={"1.5rem"} />
                   Leaderboard
@@ -221,7 +221,7 @@ function HomeMenuLink({
       href={href}
       className={cn(
         buttonVariants({ variant: "secondary" }),
-        "group relative h-16 w-full justify-start gap-5 border-lightGreen bg-darkGreen px-6 text-lightGreen hover:border-darkGreen hover:bg-lightGreen hover:text-darkGreen focus-visible:border-darkGreen focus-visible:bg-lightGreen focus-visible:text-darkGreen active:brightness-75",
+        "group relative h-16 w-full justify-start gap-4 px-6 focus-visible:border-transparent focus-visible:bg-lightGreen focus-visible:text-darkGreen",
         className,
       )}
     >

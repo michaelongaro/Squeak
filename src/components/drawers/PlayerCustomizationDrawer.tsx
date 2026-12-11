@@ -26,7 +26,7 @@ export default function PlayerCustomizationDrawer({
     <Drawer>
       <DrawerTrigger
         aria-label={label}
-        className={touchPressed ? "brightness-75" : "active:brightness-75"}
+        className={`transition-[filter,scale] active:scale-97 active:brightness-75 motion-reduce:transition-none ${touchPressed ? "scale-97 brightness-75" : ""}`}
         onPointerDown={(event) => {
           if (event.pointerType === "touch") setTouchPressed(true);
         }}
@@ -37,7 +37,7 @@ export default function PlayerCustomizationDrawer({
           trigger ?? (
             <button
               type="button"
-              className={`transition-[filter] hover:brightness-75 ${type === "avatar" ? "pb-1" : ""}`}
+              className={`hover:brightness-75 ${type === "avatar" ? "pb-1" : ""}`}
             >
               <PlayerCustomizationPreview
                 renderedView={type}

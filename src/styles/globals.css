@@ -13,6 +13,12 @@
   @apply flex flex-col items-center justify-center;
 }
 
+@utility selectable-content {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 :root {
   --card-width: 50px;
   --card-height: 65px;
@@ -50,11 +56,6 @@
   initial-value: 0%;
   inherits: false;
   syntax: "<percentage>";
-}
-
-/* mobile workaround to prevent user accidentally selecting something while in game */
-.noUserSelect * {
-  user-select: none;
 }
 
 .countdownTimerToast {
@@ -204,6 +205,8 @@ body {
   background-repeat: repeat;
   -webkit-touch-callout: none;
   /* non-standard: prevents long touch popover on iOS devices */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 html:has([data-lobby-players]) {

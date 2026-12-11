@@ -73,22 +73,13 @@ function RadioButton({
   index,
 }: IRadioButton) {
   const [hoveredOptionIndex, setHoveredOptionIndex] = useState<number>(-1);
-  const [brightness, setBrightness] = useState<number>(1);
 
   return (
     <Button
       key={value}
       disabled={disabledIndicies?.includes(index)}
-      onPointerDown={() => setBrightness(0.75)}
-      onPointerUp={() => setBrightness(1)}
       onPointerEnter={() => setHoveredOptionIndex(index)}
-      onPointerLeave={() => {
-        setBrightness(1);
-        setHoveredOptionIndex(-1);
-      }}
-      onTouchStart={() => setBrightness(0.75)}
-      onTouchEnd={() => setBrightness(1)}
-      onTouchCancel={() => setBrightness(1)}
+      onPointerLeave={() => setHoveredOptionIndex(-1)}
       style={{
         borderColor: "hsl(120deg 100% 86%)",
         borderLeft: index !== 0 ? "1px solid hsl(120deg 100% 86%)" : "none",
@@ -108,9 +99,8 @@ function RadioButton({
         height: minHeight ?? "100%",
         width: "100%",
         minWidth: forMobileLeaderboard ? "150px" : "auto",
-        filter: `brightness(${brightness})`,
       }}
-      className={`relative h-full snap-center text-wrap rounded-none border-x text-sm transition-all first:border-l-0 last:border-r-0 tablet:min-w-fit`}
+      className="relative h-full snap-center rounded-none border-x text-sm text-wrap transition-all first:border-l-0 last:border-r-0 active:scale-none tablet:min-w-fit"
       onClick={() => onClickFunction()}
     >
       {value}
