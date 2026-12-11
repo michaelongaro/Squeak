@@ -10,7 +10,6 @@ import useCardDropDenied from "../../hooks/useCardDropDenied";
 import { adjustCoordinatesByRotation } from "../../utils/adjustCoordinatesByRotation";
 import useInitialCardDrawForSqueakStack from "~/hooks/useInitialCardDrawForSqueakStack";
 import { getCardAssetPath } from "~/utils/getCardAssetPath";
-import { getCardBackStyle } from "~/utils/getCardBackStyle";
 import useCardDragTilt from "~/hooks/useCardDragTilt";
 import classes from "./Card.module.css";
 
@@ -879,9 +878,7 @@ function Card({
       style={{
         width: width,
         height: height,
-        ...(showsBack
-          ? getCardBackStyle(cardBackVariant, hueRotation)
-          : { filter: "none" }),
+        filter: showsBack ? `hue-rotate(${hueRotation}deg)` : "none",
         transform:
           userID === ownerID &&
           origin !== "deck" &&

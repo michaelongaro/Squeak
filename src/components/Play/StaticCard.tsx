@@ -1,5 +1,4 @@
 import { getCardAssetPath } from "~/utils/getCardAssetPath";
-import { getCardBackStyle } from "~/utils/getCardBackStyle";
 
 interface IStaticCard {
   suit: string;
@@ -31,10 +30,7 @@ function StaticCard({
             width: `${width}px`,
             height: `${height}px`,
           }),
-        ...getCardBackStyle(
-          showCardBack ? cardBackVariant : undefined,
-          hueRotation,
-        ),
+        filter: `hue-rotate(${hueRotation}deg)`,
       }}
       className="cardDimensions rounded-[0.2rem]"
       src={
