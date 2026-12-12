@@ -12,12 +12,12 @@ export default function PauseGameButton({
   const { canPause, paused, offline, setPaused } = useRoundPauseControls();
   if (!canPause) return null;
 
-  const label = paused ? "Game paused" : "Pause game";
+  const label = paused ? "Paused" : "Pause";
   const Icon = paused ? IoPlay : IoPause;
 
   return (
     <Button
-      variant={closeDrawer ? "drawer" : "secondary"}
+      variant={closeDrawer ? "outline" : "secondary"}
       disabled={offline || paused}
       aria-label={label}
       title={label}

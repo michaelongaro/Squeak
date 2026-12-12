@@ -1658,7 +1658,6 @@ function WhilePlayingSheet({
         <p>{playerPing === null ? "Offline" : `${playerPing} ms`}</p>
       </div>
 
-      <PauseGameButton closeDrawer={() => setShowSettingsSheet(false)} />
       <div className="baseVertFlex w-full !items-start gap-2 px-2 py-4">
         <Label className="baseFlex gap-2 pl-1 text-base">
           <MdHowToVote className="size-5" />
@@ -1733,7 +1732,7 @@ function WhilePlayingSheet({
         </AccordionItem>
       </Accordion>
 
-      <div className="baseFlex w-full gap-8 px-2 py-4">
+      <div className="baseFlex w-full gap-2 px-2 py-4">
         <Dialog
           open={showTutorialDialog}
           onOpenChange={(isOpen) => setShowTutorialDialog(isOpen)}
@@ -1754,12 +1753,14 @@ function WhilePlayingSheet({
           <TutorialDialog setShowDialog={setShowTutorialDialog} />
         </Dialog>
 
+        <PauseGameButton closeDrawer={() => setShowSettingsSheet(false)} />
+
         <AlertDialog>
           <AlertDialogTrigger
             render={
               <Button variant="destructive" className="gap-2">
                 <TbDoorExit size={"1.5rem"} />
-                Leave game
+                Leave
               </Button>
             }
           />
