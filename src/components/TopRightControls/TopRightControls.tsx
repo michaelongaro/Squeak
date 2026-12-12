@@ -1,9 +1,4 @@
-import React, {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useRoomStoreFields } from "../../context/RoomContext";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { socket } from "~/lib/socket";
@@ -88,10 +83,7 @@ const obscenityMatcher = new RegExpMatcher({
 });
 
 export type AllViewLabels =
-  | "Settings"
-  | "Statistics"
-  | "Friends list"
-  | "Friend actions";
+  "Settings" | "Statistics" | "Friends list" | "Friend actions";
 const mainViewLabels = ["Settings", "Statistics", "Friends list"] as const;
 const settingsCustomizationOptions = [
   { type: "avatar", label: "Avatar" },
@@ -326,10 +318,7 @@ function Controls({
         {!asPath.includes("/game") && (
           <div className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]">
             {isSignedIn === false ? (
-              <AccountAccessPopover
-                label="Settings"
-                onSignIn={openSignIn}
-              >
+              <AccountAccessPopover label="Settings" onSignIn={openSignIn}>
                 <IoSettingsSharp size="1.5rem" />
               </AccountAccessPopover>
             ) : (
@@ -446,10 +435,7 @@ function Controls({
             className="relative h-[40px] w-[40px] md:h-[44px] md:w-[44px]"
           >
             {isSignedIn === false ? (
-              <AccountAccessPopover
-                label="Friends list"
-                onSignIn={openSignIn}
-              >
+              <AccountAccessPopover label="Friends list" onSignIn={openSignIn}>
                 <FaUserFriends size="1.5rem" />
               </AccountAccessPopover>
             ) : (
@@ -891,8 +877,12 @@ function MainSheet({
                     onClick={() => setRenderedView(label)}
                   >
                     <div className="baseFlex gap-4 text-lg font-semibold">
-                      {label === "Settings" && <IoSettingsSharp size={"1.5rem"} />}
-                      {label === "Statistics" && <IoStatsChart size={"1.5rem"} />}
+                      {label === "Settings" && (
+                        <IoSettingsSharp size={"1.5rem"} />
+                      )}
+                      {label === "Statistics" && (
+                        <IoStatsChart size={"1.5rem"} />
+                      )}
                       {label === "Friends list" && (
                         <FaUserFriends size={"1.5rem"} />
                       )}
@@ -1362,7 +1352,7 @@ function SheetSettings({
                   if (result === "granted") {
                     setLocalPlayerSettings((prevSettings) => ({
                       ...prevSettings,
-                    desktopNotifications: checked,
+                      desktopNotifications: checked,
                     }));
                   }
                 });

@@ -5,7 +5,7 @@ import { buttonVariants } from "~/components/ui/button";
 export default function HowToPlay() {
   return (
     <div className="w-full px-4 pt-16 pb-8">
-      <article className="selectable-content mx-auto flex w-full max-w-3xl flex-col gap-8 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-5 text-lightGreen shadow-lg sm:p-8">
+      <article className="mx-auto flex w-full max-w-3xl flex-col gap-8 rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-5 text-lightGreen shadow-lg selectable-content sm:p-8">
         <header className="space-y-3">
           <Link
             href="/"
@@ -26,7 +26,7 @@ export default function HowToPlay() {
         <Link
           href="/create"
           className={buttonVariants({
-            className: "self-center select-none hover:brightness-90",
+            className: "self-center px-8 select-none",
           })}
         >
           Create room
