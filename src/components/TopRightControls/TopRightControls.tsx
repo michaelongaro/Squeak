@@ -200,6 +200,8 @@ function Controls({
 
   const isLobbyRoute =
     route === "/create" || route === "/join" || route === "/join/[...roomCode]";
+  const controlsPosition =
+    route === "/how-to-play" ? "absolute min-[900px]:fixed" : "fixed";
 
   if (viewportLabel.includes("mobile")) {
     const isGameRoute = asPath.includes("/game");
@@ -219,7 +221,7 @@ function Controls({
       >
         {(!isGameRoute || !hasPlayerCards) && (
           <div
-            className={`baseFlex fixed right-2 z-[150] ${
+            className={`baseFlex ${controlsPosition} right-2 z-[150] ${
               hasLobbyHeader
                 ? "top-2 gap-1"
                 : isGameRoute
@@ -310,7 +312,7 @@ function Controls({
         }}
         className={`${
           asPath.includes("/game") ? "baseFlex" : "baseVertFlex"
-        } fixed top-1 right-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:top-4 lg:right-4`}
+        } ${controlsPosition} top-1 right-1 z-[190] !min-w-fit gap-3 sm:gap-4 lg:top-4 lg:right-4`}
       >
         {route === "/join/[...roomCode]" && !connectedToRoom && (
           <TutorialButton />
