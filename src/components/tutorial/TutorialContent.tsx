@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { GiClubs, GiHearts, GiSpades } from "react-icons/gi";
+import { GiClubs, GiDiamonds, GiHearts, GiSpades } from "react-icons/gi";
 import boardPlacementExample from "public/tutorial/boardPlacementExample.jpg";
 import labeledPlayerContainer from "public/tutorial/labeledPlayerContainer.png";
 import mobileLabeledPlayerContainer from "public/tutorial/mobileLabeledPlayerContainer.png";
@@ -67,15 +67,15 @@ export default function TutorialContent({
                 </span>{" "}
                 than the previous card (ex. A
                 <span className="inline-flex font-semibold underline underline-offset-2">
-                  <GiClubs size="0.7rem" className="ml-0.5" />
+                  <GiSpades size="0.7rem" className="ml-0.5" />
                 </span>{" "}
                 , 2
                 <span className="inline-flex font-semibold underline underline-offset-2">
-                  <GiClubs size="0.7rem" className="ml-0.5" />
+                  <GiSpades size="0.7rem" className="ml-0.5" />
                 </span>{" "}
                 , 3
                 <span className="inline-flex font-semibold underline underline-offset-2">
-                  <GiClubs size="0.7rem" className="mx-0.5" />
+                  <GiSpades size="0.7rem" className="mx-0.5" />
                 </span>
                 ). Each card placed is worth one point.
               </p>
@@ -102,17 +102,17 @@ export default function TutorialContent({
                 <span className="font-semibold underline underline-offset-2">
                   one rank lower
                 </span>{" "}
-                than the previous card, similar to Solitaire (ex. J
-                <span className="inline-flex font-semibold underline underline-offset-2">
-                  <GiSpades size="0.7rem" className="ml-0.5" />
-                </span>{" "}
-                , 10
+                than the previous card, similar to Solitaire (ex. 9
                 <span className="inline-flex font-semibold underline underline-offset-2">
                   <GiHearts size="0.7rem" className="ml-0.5" />
                 </span>{" "}
-                , 9
+                , 8
                 <span className="inline-flex font-semibold underline underline-offset-2">
-                  <GiClubs size="0.7rem" className="mx-0.5" />
+                  <GiClubs size="0.7rem" className="ml-0.5" />
+                </span>{" "}
+                , 7
+                <span className="inline-flex font-semibold underline underline-offset-2">
+                  <GiDiamonds size="0.7rem" className="mx-0.5" />
                 </span>
                 ). Only the last card in your squeak pile is able to be played
                 on the board, however you can move a group of cards between
@@ -156,19 +156,20 @@ export default function TutorialContent({
       </TutorialSection>
 
       <TutorialSection title="Voting" heading={heading}>
+        <p>
+          If no one can make a move, any player can start a vote. A vote passes
+          only if everyone agrees.
+        </p>
         <ul className="list-disc space-y-4 pl-4">
           <li>
-            If a player feels that no one has a valid move to make, they may
-            start a vote to rotate everyone&apos;s deck by one card. This should
-            increase the chance for more valid moves to be made.
+            <strong>Rotate decks</strong> puts each player’s hand back into
+            their draw deck and moves the bottom card to the top. This changes
+            which cards you’ll see as you draw.
           </li>
           <li>
-            If the decks have been rotated multiple times and it feels like the
-            game is at a standstill, players may vote to end the round where it
-            is. Note that nobody will receive the Squeak bonus if this vote
-            passes.
+            <strong>End the round</strong> stops play. Scoring works as usual,
+            but no one gets the Squeak bonus.
           </li>
-          <li>Votes require every player to agree in order to pass.</li>
         </ul>
       </TutorialSection>
     </>

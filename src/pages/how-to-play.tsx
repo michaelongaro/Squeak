@@ -15,9 +15,8 @@ export default function HowToPlay() {
           </Link>
           <h1 className="text-2xl font-bold sm:text-3xl">How to Play Nerts</h1>
           <p className="text-sm leading-relaxed lg:text-base">
-            Nerts, also spelled Nertz, is multiplayer solitaire. In Squeak, 2–8
-            players race to play cards on a shared board and empty their own
-            Squeak deck.
+            Squeak is an online version of Nerts (also spelled Nertz), a
+            fast-paced solitaire game for 2–8 players.
           </p>
         </header>
 
