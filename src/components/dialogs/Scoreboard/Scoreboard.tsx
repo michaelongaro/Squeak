@@ -837,7 +837,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                             scoreboardMetadata.roundWinnerID
                         ]?.textColor ?? "black",
                     }}
-                    className="text-center text-sm"
+                    className="text-center text-sm font-medium"
                   >
                     <PlayerName
                       player={
@@ -1084,7 +1084,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             ]?.textColor ?? "black",
         }}
         className={
-          useSplitScoreboard ? "min-w-0 text-sm break-words" : "text-lg"
+          useSplitScoreboard
+            ? "min-w-0 text-sm font-medium break-words"
+            : "text-lg font-medium"
         }
       >
         <PlayerName
