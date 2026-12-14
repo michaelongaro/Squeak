@@ -538,6 +538,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           <span>
                             <PlayerName
                               player={playerMetadata[player.playerID]}
+                              iconAlignment="center"
                             />
                           </span>
                         </div>
@@ -840,6 +841,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                     className="text-center text-sm font-medium"
                   >
                     <PlayerName
+                      iconAlignment="center"
                       player={
                         playerMetadata[
                           scoreboardMetadata.gameWinnerID ??
@@ -1090,6 +1092,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
         }
       >
         <PlayerName
+          iconAlignment="center"
           player={
             playerMetadata[
               scoreboardMetadata.gameWinnerID ??
@@ -1204,6 +1207,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                         <span className="truncate">
                           <PlayerName
                             player={playerMetadata[player.playerID]}
+                            iconAlignment="center"
                           />
                         </span>
                         <span className="text-right tabular-nums">
@@ -1261,7 +1265,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           "black",
                       }}
                     >
-                      <PlayerName player={playerMetadata[player.playerID]} />
+                      <PlayerName
+                        player={playerMetadata[player.playerID]}
+                        iconAlignment="center"
+                      />
                     </div>
                   </div>
 
