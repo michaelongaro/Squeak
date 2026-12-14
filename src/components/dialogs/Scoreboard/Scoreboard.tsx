@@ -40,7 +40,7 @@ const ranking: IRanking = {
 
 const confettiAngles = {
   mobile: { left: 45, right: 135 },
-  desktop: { left: 65, right: 115 },
+  desktop: { left: 45, right: 135 },
 };
 
 function formatPlace(rank: number) {
@@ -98,13 +98,15 @@ interface PendingHostAction {
 
 function sendHostAction(action: PendingHostAction) {
   if (!socket.connected || action.acknowledged) return;
-  socket.timeout(5000).emit(
-    "broadcastRoomActionCountdown",
-    action.request,
-    (error: Error | null, accepted: boolean) => {
-      if (!error && accepted) action.acknowledged = true;
-    },
-  );
+  socket
+    .timeout(5000)
+    .emit(
+      "broadcastRoomActionCountdown",
+      action.request,
+      (error: Error | null, accepted: boolean) => {
+        if (!error && accepted) action.acknowledged = true;
+      },
+    );
 }
 
 // FYI: Highly dislike how this component is structured. It's a mess.
@@ -288,12 +290,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
       setShowConfettiPoppers(false);
       setShowHostActionButton(true);
     }, 8500);
-  }, [
-    initalizedTimers,
-    getRoomState,
-    scoreboardMetadata,
-    userID,
-  ]);
+  }, [initalizedTimers, getRoomState, scoreboardMetadata, userID]);
 
   useEffect(() => {
     let cancelCountdown: (() => void) | undefined;
@@ -306,7 +303,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
           setCountdownValue(value);
           if (value === 1 && type === "startRound") onStartNextRound();
         },
-        type === "returnToRoom" ? () => setPlayerIDWhoSqueaked(null) : undefined,
+        type === "returnToRoom"
+          ? () => setPlayerIDWhoSqueaked(null)
+          : undefined,
       );
     }
 
@@ -513,13 +512,15 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           gridTemplateColumns: "50px auto 50px",
                           backgroundColor:
                             playerColorVariants[player.playerID]?.baseColor,
-                          color: playerColorVariants[player.playerID]?.textColor,
+                          color:
+                            playerColorVariants[player.playerID]?.textColor,
                           boxShadow:
                             selectedPlayerID === player.playerID
                               ? // white box shadow
                                 "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
                               : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
-                          zIndex: player.oldRanking !== player.newRanking ? 1 : 0,
+                          zIndex:
+                            player.oldRanking !== player.newRanking ? 1 : 0,
                         }}
                         className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md"
                       >
@@ -535,7 +536,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
 
                         <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
                           <span>
-                            <PlayerName player={playerMetadata[player.playerID]} />
+                            <PlayerName
+                              player={playerMetadata[player.playerID]}
+                            />
                           </span>
                         </div>
 
@@ -613,7 +616,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                             ]!.playerID
                           ]?.pointsBackgroundColor ?? "white",
                       }}
-                      className="baseVertFlex z-[3] w-full gap-2 bg-black bg-opacity-30 p-2"
+                      className="baseVertFlex bg-opacity-30 z-[3] w-full gap-2 bg-black p-2"
                     >
                       <div className="flex w-full items-center justify-between gap-4 px-3 text-sm leading-5 whitespace-nowrap">
                         Cards played
@@ -643,8 +646,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       <div className="flex w-full items-center justify-between gap-4 px-3 text-sm leading-5 whitespace-nowrap">
                         <SqueakModifierLabel
                           modifier={
-                            scoreboardMetadata.playerRoundDetails[selectedPlayerID]!
-                              .squeakModifier
+                            scoreboardMetadata.playerRoundDetails[
+                              selectedPlayerID
+                            ]!.squeakModifier
                           }
                         />
                         <div className="baseFlex w-10 !justify-end">
@@ -781,7 +785,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                         scoreboardMetadata.roundWinnerID
                     ]?.baseColor ?? "black",
                 }}
-                className="baseFlex relative w-full max-w-sm gap-4 rounded-md px-10 py-2 transition-all duration-300"
+                className="baseFlex relative w-full max-w-sm gap-4 rounded-md px-10 py-3 transition-all duration-300"
               >
                 <AnimatePresence>
                   {showConfettiPoppers && (
@@ -790,7 +794,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       animate={{ opacity: 1, width: "auto", scale: 1 }}
                       exit={{ opacity: 0, width: 0, scale: 0 }}
                       transition={{ duration: 0.2, ease: "easeInOut" }}
-                      className="baseFlex absolute left-2 top-4 z-[500]"
+                      className="baseFlex absolute top-4 left-2 z-[500]"
                     >
                       {/* left confetti cannon */}
                       <Image
@@ -822,8 +826,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           scoreboardMetadata.roundWinnerID
                       ]?.color ?? "oklch(64.02% 0.171 15.38)"
                     }
-                    size={"2rem"}
-                    avatarPadding="0.25rem"
+                    size={"2.25rem"}
+                    avatarPadding="0.35rem"
                   />
                   <div
                     style={{
@@ -857,7 +861,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       animate={{ opacity: 1, width: "auto", scale: 1 }}
                       exit={{ opacity: 0, width: 0, scale: 0 }}
                       transition={{ duration: 0.2, ease: "easeInOut" }}
-                      className="baseFlex absolute right-2 top-4 z-[500]"
+                      className="baseFlex absolute top-4 right-2 z-[500]"
                     >
                       <Image
                         ref={rightConfettiCannonRef}
@@ -1031,7 +1035,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
           ]?.baseColor ?? "black",
       }}
-      className={`baseFlex relative gap-3 rounded-md py-2 transition-all duration-300 ${useSplitScoreboard ? "mt-auto w-full px-8 text-center" : "px-16"}`}
+      className={`baseFlex relative gap-3 rounded-md py-3 transition-all duration-300 ${useSplitScoreboard ? "mt-auto w-full px-8 text-center" : "px-16"}`}
     >
       {/* left confetti cannon */}
       <AnimatePresence>
@@ -1041,7 +1045,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             animate={{ opacity: 1, width: "auto", scale: 1 }}
             exit={{ opacity: 0, width: 0, scale: 0 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="baseFlex pointer-events-none absolute inset-y-0 left-2 z-[500]"
+            className="baseFlex pointer-events-none absolute inset-y-0 top-1 left-3 z-[500]"
           >
             <Image
               ref={leftConfettiCannonRef}
@@ -1068,8 +1072,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
           ]?.color ?? "oklch(64.02% 0.171 15.38)"
         }
-        size={"2rem"}
-        avatarPadding="0.25rem"
+        size={"2.25rem"}
+        avatarPadding="0.35rem"
       />
       <div
         style={{
@@ -1080,13 +1084,14 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             ]?.textColor ?? "black",
         }}
         className={
-          useSplitScoreboard ? "min-w-0 break-words text-sm" : "text-lg"
+          useSplitScoreboard ? "min-w-0 text-sm break-words" : "text-lg"
         }
       >
         <PlayerName
           player={
             playerMetadata[
-              scoreboardMetadata.gameWinnerID ?? scoreboardMetadata.roundWinnerID
+              scoreboardMetadata.gameWinnerID ??
+                scoreboardMetadata.roundWinnerID
             ]
           }
         />
@@ -1101,7 +1106,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
             animate={{ opacity: 1, width: "auto", scale: 1 }}
             exit={{ opacity: 0, width: 0, scale: 0 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="baseFlex pointer-events-none absolute inset-y-0 right-2 z-[500]"
+            className="baseFlex pointer-events-none absolute inset-y-0 top-1 right-3 z-[500]"
           >
             <Image
               ref={rightConfettiCannonRef}
@@ -1138,7 +1143,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
               <div className="text-2xl font-semibold">Scoreboard</div>
               <div className="flex items-center gap-2 whitespace-nowrap opacity-80">
                 <span>Round {gameData.currentRound}</span>
-                <span aria-hidden="true" className="h-4 w-px bg-lightGreen" />
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-px bg-lightGreen/50"
+                />
                 <span>Goal: {roomConfig.pointsToWin}</span>
               </div>
             </header>
@@ -1182,7 +1190,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           color:
                             playerColorVariants[player.playerID]?.textColor,
                         }}
-                        className="grid min-h-8 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:brightness-110 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-white"
+                        className="grid min-h-8 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-md px-2 text-left text-sm font-semibold hover:brightness-110 aria-pressed:ring-1 aria-pressed:ring-white aria-pressed:ring-inset"
                       >
                         <span className="text-center">
                           {ranking[
@@ -1192,7 +1200,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           ] ?? "-"}
                         </span>
                         <span className="truncate">
-                          <PlayerName player={playerMetadata[player.playerID]} />
+                          <PlayerName
+                            player={playerMetadata[player.playerID]}
+                          />
                         </span>
                         <span className="text-right tabular-nums">
                           {animateTotalValue
@@ -1227,10 +1237,10 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       playerColorVariants[player.playerID]?.baseColor ??
                       "white",
                   }}
-                  className="baseVertFlex h-full w-full min-w-0 max-w-md rounded-md shadow-md"
+                  className="baseVertFlex h-full w-full max-w-md min-w-0 rounded-md shadow-md"
                 >
                   {/* avatar + username */}
-                  <div className="baseVertFlex w-full gap-2 pb-1 pt-3 font-semibold">
+                  <div className="baseVertFlex w-full gap-2 pt-3 pb-1 font-semibold">
                     <PlayerIcon
                       avatarPath={
                         playerMetadata[player.playerID]?.avatarPath ??
@@ -1271,7 +1281,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           playerColorVariants[player.playerID]
                             ?.pointsBackgroundColor ?? "white",
                       }}
-                      className="baseVertFlex z-[3] w-full bg-black bg-opacity-30 p-2 xl:px-3 2xl:px-5"
+                      className="baseVertFlex bg-opacity-30 z-[3] w-full bg-black p-2 xl:px-3 2xl:px-5"
                     >
                       <div className="flex w-full items-center justify-between gap-1 text-lg leading-6 whitespace-nowrap">
                         Cards played
