@@ -69,18 +69,18 @@ interface ITutorialDialog {
 
 function TutorialDialog({ setShowDialog }: ITutorialDialog) {
   return (
-    <DialogContent className="baseVertFlex h-[95%] w-[95%] !justify-start overflow-y-scroll rounded-md rounded-t-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 shadow-lg tablet:max-h-[90dvh] tablet:max-w-4xl">
+    <DialogContent className="baseVertFlex h-[95%] w-[95%] !justify-start overflow-hidden rounded-md rounded-t-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 shadow-lg tablet:max-h-[90dvh] tablet:max-w-4xl">
       <div className="sr-only">
         <DialogTitle>How to play</DialogTitle>
         <DialogDescription>Learn how to play Squeak</DialogDescription>
       </div>
 
-      <div className="baseFlex sticky top-0 left-0 z-10 w-full rounded-t-md bg-gradient-to-br from-green-800 to-green-850 py-3 shadow-lg sm:py-4 tablet:max-w-4xl">
+      <div className="baseFlex relative z-10 w-full shrink-0 rounded-t-md bg-gradient-to-br from-green-800 to-green-850 py-3 shadow-lg sm:py-4">
         {/* FYI: had a regular bottom border implementation, however a Safari 18.2 caused the border to be
         discolored/invisible... so this is the workaround */}
         <div className="absolute bottom-0 left-0 h-[1px] w-full bg-white"></div>
 
-        <div className="baseFlex selectable-content gap-2 text-lg font-medium text-lightGreen lg:text-xl">
+        <div className="baseFlex gap-2 text-lg font-medium text-lightGreen selectable-content lg:text-xl">
           <AiOutlineInfoCircle size={"1.5rem"} />
           How to play
         </div>
@@ -95,8 +95,10 @@ function TutorialDialog({ setShowDialog }: ITutorialDialog) {
         </Button>
       </div>
 
-      <div className="baseVertFlex selectable-content w-full !justify-start gap-16 px-6 py-8 md:px-10 tablet:max-w-3xl">
-        <TutorialContent heading="h3" />
+      <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
+        <div className="baseVertFlex mx-auto w-full !justify-start gap-16 px-6 py-8 selectable-content md:px-10 tablet:max-w-3xl">
+          <TutorialContent heading="h3" />
+        </div>
       </div>
     </DialogContent>
   );
