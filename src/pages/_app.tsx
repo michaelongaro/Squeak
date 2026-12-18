@@ -93,6 +93,21 @@ function App({ Component, pageProps }: ComponentWithPageLayout) {
       }}
       appearance={{
         options: { showOptionalFields: true },
+        elements: {
+          modalBackdrop: {
+            "@media (max-width: 640px)": {
+              inset: 0,
+              height: "auto",
+              paddingBlock: "1rem",
+            },
+          },
+          modalContent: {
+            "@media (max-width: 640px)": {
+              // Auto margins center short forms and let tall forms scroll from the top.
+              marginBlock: "auto",
+            },
+          },
+        },
         variables: {
           colorPrimary: "rgb(0, 92, 0)",
           colorInput: "#f5f5f4",
