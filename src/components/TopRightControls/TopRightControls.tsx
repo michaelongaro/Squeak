@@ -61,7 +61,7 @@ import {
   AccordionTrigger,
 } from "~/components/ui/accordion";
 import DisconnectIcon from "~/components/ui/DisconnectIcon";
-import { Drawer, DrawerContent, DrawerTrigger } from "~/components/ui/drawer";
+import { Drawer, DrawerContent } from "~/components/ui/drawer";
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { SettingsDrawerContext } from "~/components/drawers/SettingsDrawerContext";
 import {
@@ -75,7 +75,8 @@ import TutorialDialog, {
   TutorialButton,
 } from "~/components/dialogs/TutorialDialog";
 import FriendsListSheet from "~/components/sheets/FriendsListSheet";
-import { AccountAccessPopover, SignInPrompt } from "./AccountAccess";
+import { AccountAccessPopover } from "./AccountAccess";
+import MobileSettingsTrigger from "./MobileSettingsTrigger";
 
 const obscenityMatcher = new RegExpMatcher({
   ...englishDataset.build(),
@@ -158,7 +159,6 @@ function Controls({
   const [showFriendsList, setShowFriendsList] = useState<boolean>(false);
   const friendsListRef = useRef<HTMLDivElement>(null);
   const [voteWasStarted, setVoteWasStarted] = useState(false);
-  const [showTutorialDialog, setShowTutorialDialog] = useState(false);
   const pendingSignIn = useRef(false);
 
   useEffect(() => {
@@ -219,65 +219,14 @@ function Controls({
           openSignIn();
         }}
       >
-        {(!isGameRoute || !hasPlayerCards) && (
+        {!hasLobbyHeader && (!isGameRoute || !hasPlayerCards) && (
           <div
-            className={`baseFlex ${controlsPosition} right-2 z-[150] ${
-              hasLobbyHeader
-                ? "top-2 gap-1"
-                : isGameRoute
-                  ? "top-1.5 size-8"
-                  : "top-3 size-8"
-            }`}
+            className={`baseFlex ${controlsPosition} right-2 z-[150] size-8 ${isGameRoute ? "top-1.5" : "top-3"}`}
           >
-            {hasLobbyHeader && (
-              <Dialog
-                open={showTutorialDialog}
-                onOpenChange={setShowTutorialDialog}
-              >
-                <DialogTrigger
-                  render={
-                    <Button
-                      variant="text"
-                      aria-label="How to play"
-                      className="size-9 !p-0"
-                    >
-                      <MdQuestionMark className="size-5" />
-                    </Button>
-                  }
-                />
-                <TutorialDialog setShowDialog={setShowTutorialDialog} />
-              </Dialog>
-            )}
-            <DrawerTrigger
-              aria-label="Settings"
-              className={`group ${hasLobbyHeader ? "baseFlex size-9" : ""}`}
+            <MobileSettingsTrigger
               disabled={isGameRoute && !connectedToRoom}
-            >
-              <div className="baseFlex relative">
-                <IoSettingsSharp className="size-5 text-lightGreen transition-all duration-200 group-data-popup-open:rotate-[25deg] active:brightness-50" />
-
-                <AnimatePresence mode={"wait"}>
-                  {!isGameRoute && newInviteNotification && (
-                    <motion.div
-                      key={"friendsListInviteNotificationMobile"}
-                      initial={{ opacity: 0, scale: 0.5 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.5 }}
-                      transition={{ duration: 0.25 }}
-                      className="baseFlex absolute top-[-5px] right-[-5px] size-3"
-                    >
-                      <div
-                        style={{
-                          animationDuration: "2s",
-                        }}
-                        className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"
-                      ></div>
-                      <div className="relative size-3 rounded-[50%] bg-red-600"></div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </DrawerTrigger>
+              showInviteNotification={!isGameRoute}
+            />
           </div>
         )}
         <DrawerContent title="Settings">
@@ -917,7 +866,9 @@ function MainSheet({
               </div>
               {isSignedIn === false && (
                 <div className="baseFlex absolute inset-0 z-10 bg-white/40 backdrop-blur-xs">
-                  <SignInPrompt onSignIn={onSignIn} />
+                  <Button variant="outline" onClick={onSignIn}>
+                    Sign in to access
+                  </Button>
                 </div>
               )}
             </div>

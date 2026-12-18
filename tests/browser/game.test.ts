@@ -415,18 +415,22 @@ void test("the mobile settings drawer blurs guest options and opens Clerk", asyn
     await page.goto(`${address}/?volume`);
     const drawer = page.getByRole("dialog", { name: "Settings", exact: true });
     const settings = page.getByRole("button", { name: "Settings", exact: true });
-    const signIn = drawer.getByRole("button", { name: "Sign in", exact: true });
+    const signIn = drawer.getByRole("button", {
+      name: "Sign in to access",
+      exact: true,
+    });
 
     await settings.tap();
     await signIn.waitFor();
+    assert.equal(await signIn.innerText(), "Sign in to access");
     assert.equal(
-      await drawer.getByText("Sign in to access", { exact: true }).count(),
-      1,
+      await signIn.evaluate((button) => getComputedStyle(button).backgroundColor),
+      "rgb(184, 255, 184)",
     );
     assert.match(
       await signIn.evaluate(
         (button) =>
-          getComputedStyle(button.parentElement!.parentElement!).backdropFilter,
+          getComputedStyle(button.parentElement!).backdropFilter,
       ),
       /blur\(/,
     );
@@ -557,9 +561,14 @@ for (const [title, path] of [
           const visibleHelp = Array.from(
             document.querySelectorAll('button[aria-label="How to play"]'),
           ).filter((button) => button.getClientRects().length > 0);
+          const visibleSettings = Array.from(
+            document.querySelectorAll('button[aria-label="Settings"]'),
+          ).filter((button) => button.getClientRects().length > 0);
           return (
             visibleHelp.length === 1 &&
-            (visibleHelp[0]!.closest("header") === null) === mobile
+            visibleHelp[0]!.closest("header") !== null &&
+            visibleSettings.length === 1 &&
+            (visibleSettings[0]!.closest("header") !== null) === mobile
           );
         }, mobile);
 
@@ -572,6 +581,12 @@ for (const [title, path] of [
           const settingsBox = await settings.boundingBox();
           assert.ok(settingsBox && helpBox.x + helpBox.width < settingsBox.x);
           assert.ok(width - settingsBox.x - settingsBox.width <= 16);
+          const home = await header
+            .getByRole("button", { name: "Home" })
+            .boundingBox();
+          assert.ok(home);
+          assert.equal(helpBox.y, home.y);
+          assert.equal(settingsBox.y, home.y);
         } else {
           const headerBox = await header.boundingBox();
           const home = await header
@@ -614,6 +629,16 @@ for (const [title, path] of [
         }
         await page.keyboard.press("Escape");
         await tutorial.waitFor({ state: "detached" });
+        if (mobile) {
+          await settings.click();
+          const drawer = page.getByRole("dialog", {
+            name: "Settings",
+            exact: true,
+          });
+          await drawer.waitFor();
+          await page.keyboard.press("Escape");
+          await drawer.waitFor({ state: "detached" });
+        }
       }
     } finally {
       await page.close();

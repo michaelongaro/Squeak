@@ -16,8 +16,7 @@ const buttonVariants = cva(
           "bg-lightGreen text-darkGreen disabled:cursor-not-allowed disabled:select-none",
         destructive:
           "relative border-2 border-red-700 bg-white text-red-700 hover:border-transparent hover:bg-red-700 hover:text-white active:border-transparent active:bg-red-800 active:text-white",
-        outline:
-          "border-2 border-darkGreen bg-white text-darkGreen hover:border-transparent hover:bg-green-200 active:border-transparent active:bg-green-300",
+        outline: "border-2 border-darkGreen bg-white text-darkGreen ",
         secondary:
           "select-none border-2 border-lightGreen bg-darkGreen text-lightGreen hover:border-transparent hover:bg-lightGreen hover:text-darkGreen data-active:border-transparent data-active:bg-lightGreen data-active:text-darkGreen",
         ghost:
