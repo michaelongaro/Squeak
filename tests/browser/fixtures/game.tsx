@@ -297,7 +297,7 @@ function GameFixture() {
             data-remote-sound-ready={Boolean(otherPlayerCardMoveBuffer)}
             data-success-sound-ready={Boolean(successfulMoveBuffer)}
             data-round-card-phase={roundCardPhase}
-            className={`${classes.roundCards} ${classes.fullBoardGrid} ${boardLayout} relative`}
+            className={`${classes.roundCards} ${classes.fullBoardGrid} ${boardLayout} relative z-[150]`}
           >
             {viewportLabel === "desktop" ? (
               <>
@@ -313,12 +313,12 @@ function GameFixture() {
             <PlayerCardContainer
               cardContainerClass={classes.currentPlayerCards}
             />
+            <BoardPlays
+              offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
+              clearingRoundCards={roundCardPhase === "clearing"}
+            />
             <SqueakPulse visiblePlayerIDs={visiblePlayerIDs} />
           </main>
-          <BoardPlays
-            offscreenPlayerIDs={opponentIDs.slice(VISIBLE_OPPONENT_SEATS)}
-            clearingRoundCards={roundCardPhase === "clearing"}
-          />
           <MobileVotingPreview />
         </>
       )}

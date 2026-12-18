@@ -259,6 +259,19 @@ function BoardPlayLayer({
     const { currentRound, piles, squeakStacks } = data;
     if (currentRound !== gameData.currentRound || showScoreboard) return;
 
+    // Acceptance replaces this pile's feedback, even if the old card is still flying.
+    setPlays((current) =>
+      current.flatMap((play) => {
+        if (
+          play.boardEndLocation.row !== boardEndLocation.row ||
+          play.boardEndLocation.col !== boardEndLocation.col
+        ) {
+          return [play];
+        }
+        return play.hasLanded ? [] : [{ ...play, scoreFinished: true }];
+      }),
+    );
+
     const isLocal = playerID === userID;
     const entry = offscreenEntries[offscreenPlayerIDs.indexOf(playerID)];
     if (viewportLabel === "desktop" && entry) {
@@ -380,7 +393,7 @@ function BoardPlayLayer({
       ref={layerRef}
       data-round-card-phase={clearingRoundCards ? "clearing" : undefined}
       style={{ "--board-card-flight": `${boardCardFlightMs}ms` } as CSSProperties}
-      className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[175] overflow-hidden tablet:z-[300]`}
+      className={`${classes.roundCards} pointer-events-none fixed inset-0 z-[125] overflow-hidden`}
     >
       {plays.map(
         ({
@@ -410,7 +423,7 @@ function BoardPlayLayer({
               data-board-target={endID}
               data-offscreen-entry={offscreenEntry}
               className={`${classes.remoteBoardPlay} cardDimensions absolute`}
-              style={style}
+              style={{ ...style, zIndex: sequence }}
               onAnimationEnd={(event) => {
                 if (
                   event.currentTarget !== event.target ||

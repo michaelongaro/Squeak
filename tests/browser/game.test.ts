@@ -3152,6 +3152,186 @@ void test(
   },
 );
 
+for (const viewport of [
+  { width: 1600, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  void test(`incoming cards cover and reset active scores at ${viewport.width}px`, async () => {
+    const table = await openTable(2, viewport);
+    try {
+      const { page, roomCode } = table;
+      const player = gameData[roomCode]!.players.host!;
+      const clubAce = { value: "A", suit: "C" };
+      player.hand = [{ value: "2", suit: "H" }];
+      player.squeakHand = [
+        [openingAce],
+        [clubAce],
+        [{ value: "3", suit: "H" }],
+        [],
+      ];
+      player.squeakDeck = [];
+      gameData[roomCode]!.players.guest1!.hand = [{ value: "4", suit: "H" }];
+      sendSnapshot(roomCode);
+      await table.mount();
+      await page.addStyleTag({
+        content:
+          "[data-board-play], [data-board-target] > div { animation-play-state: paused !important; }",
+      });
+
+      const pileScore = (cell: string) =>
+        page
+          .locator(`[data-board-target="cell${cell}"]`)
+          .getByText("+1", { exact: true });
+      async function finishFlight(face: string) {
+        const flight = page.locator("[data-board-play]").filter({
+          has: page.locator(`img[alt="${face}"]`),
+        });
+        await flight.waitFor({ state: "attached" });
+        await flight.evaluate((node) => node.getAnimations()[0]!.finish());
+      }
+
+      for (const [stack, card] of [
+        [0, openingAce],
+        [1, clubAce],
+      ] as const) {
+        assert.equal(
+          squeakToBoard({
+            io,
+            gameData,
+            miscRoomData: {},
+            roomCode,
+            playerID: "host",
+            card,
+            squeakStackStartIndex: stack,
+            boardEndLocation: { row: 0, col: stack },
+          }),
+          true,
+        );
+        await finishFlight(`${card.value}${card.suit} card`);
+        await expectPile(page, `cell0${stack}`, [
+          `${card.value}${card.suit} card`,
+        ]);
+      }
+      const unrelatedScore = await pileScore("01").elementHandle();
+      assert.ok(unrelatedScore);
+
+      for (const [source, face] of [
+        ["hosthand", "2H card"],
+        ["hostsqueakHand2", "3H card"],
+      ] as const) {
+        const score = await pileScore("00").elementHandle();
+        assert.ok(score);
+        await score.evaluate((node) => {
+          node.getAnimations()[0]!.currentTime = 460;
+        });
+        const image = page.locator(`#${source} img`).first();
+        const start = await image.boundingBox();
+        const target = await page.locator("#cell00").boundingBox();
+        assert.ok(start && target);
+        await page.mouse.move(
+          start.x + start.width / 2,
+          start.y + start.height / 2,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+          target.x + target.width / 2,
+          target.y + target.height / 2,
+          { steps: 8 },
+        );
+        await page.waitForFunction(
+          () =>
+            document.getElementById("parentCell00")?.style.opacity === "0.35",
+        );
+
+        const dragged = await image.elementHandle();
+        assert.ok(dragged);
+        assert.equal(
+          await page.evaluate(
+            ({ dragged, score }) => {
+              // Include both painted layers in hit testing despite their normal pointer rules.
+              dragged.style.pointerEvents = "auto";
+              score.style.pointerEvents = "auto";
+              try {
+                const box = score.getBoundingClientRect();
+                const layers = document.elementsFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                );
+                return (
+                  layers.includes(dragged) &&
+                  layers.indexOf(dragged) < layers.indexOf(score)
+                );
+              } finally {
+                dragged.style.removeProperty("pointer-events");
+                score.style.removeProperty("pointer-events");
+              }
+            },
+            { dragged, score },
+          ),
+          true,
+          "The dragged card must paint above the green score",
+        );
+
+        await page.mouse.up();
+        const flight = page.locator("[data-board-play]").filter({
+          has: page.locator(`img[alt="${face}"]`),
+        });
+        await flight.waitFor({ state: "attached" });
+        assert.equal(await score.evaluate((node) => node.isConnected), false);
+        assert.equal(await pileScore("00").count(), 1);
+        assert.equal(
+          await pileScore("00").evaluate((node) =>
+            Number(getComputedStyle(node).opacity),
+          ),
+          0,
+        );
+        assert.equal(
+          await unrelatedScore.evaluate((node) => node.isConnected),
+          true,
+        );
+        if (face === "2H card") {
+          await finishFlight(face);
+          await expectPile(page, "cell00", [face]);
+        }
+      }
+
+      // A remote acceptance must also cancel a score whose card has not landed yet.
+      const inFlightScore = await pileScore("00").elementHandle();
+      assert.ok(inFlightScore);
+      assert.equal(
+        handToBoard({
+          io,
+          gameData,
+          miscRoomData: {},
+          roomCode,
+          playerID: "guest1",
+          card: { value: "4", suit: "H" },
+          boardEndLocation: { row: 0, col: 0 },
+        }),
+        true,
+      );
+      await page
+        .locator("[data-remote-board-play]")
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await inFlightScore.evaluate((node) => node.isConnected),
+        false,
+      );
+      await finishFlight("3H card");
+      await expectPile(page, "cell00", ["3H card"]);
+      assert.equal(await pileScore("00").count(), 0);
+      await finishFlight("4H card");
+      await expectPile(page, "cell00", ["4H card"]);
+      assert.equal(
+        await unrelatedScore.evaluate((node) => node.isConnected),
+        true,
+      );
+    } finally {
+      await table.close();
+    }
+  });
+}
+
 void test(
   "simultaneous offscreen plays show desktop side toasts and settle on the board",
   { timeout: 15_000 },

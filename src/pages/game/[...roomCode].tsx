@@ -270,15 +270,14 @@ function Play() {
         )}
 
         <PlayerCardContainer cardContainerClass={classes.currentPlayerCards} />
+        <BoardPlays
+          offscreenPlayerIDs={offscreenPlayerIDs}
+          clearingRoundCards={roundCardPhase === "clearing"}
+        />
         <SqueakPulse visiblePlayerIDs={visiblePlayerIDs} />
       </div>
 
       <GameConnectionStatus roomCode={roomCode} />
-
-      <BoardPlays
-        offscreenPlayerIDs={offscreenPlayerIDs}
-        clearingRoundCards={roundCardPhase === "clearing"}
-      />
 
       <MobileVotingPreview />
 
