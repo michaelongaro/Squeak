@@ -21,6 +21,7 @@ Opponents’ card slides use four edited recordings from Kenney’s CC0 [Casino 
 
 - `npm test` runs regression tests for card moves, round timers, voting, room membership, scoring, and API guards. Database calls are mocked; tests do not use the project database.
 - `npm run test:browser` runs Chromium against the game components and a local Socket.IO test room. Run `npx playwright install chromium` once to install the browser.
+- With `npm run dev` running, set `SQUEAK_HYDRATION_TEST_URL=http://localhost:3000` and run `npx tsx --test tests/browser/hydration.test.ts` to check full-page hydration on desktop and mobile with new and returning player settings. API requests are blocked so these checks do not change the project database. This test is skipped when the URL is unset.
 - `npm run typecheck` generates Next.js route types and checks TypeScript.
 - `npm run lint` runs ESLint directly (Next.js 16 removed `next lint`).
 - `npm run build` generates the Prisma client and creates a production build with type checking enabled.

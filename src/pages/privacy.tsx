@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import logo from "public/logo/squeakLogo.svg";
 import { IoHome } from "react-icons/io5";
 
@@ -16,14 +16,16 @@ function Privacy() {
       className="baseVertFlex min-h-[100dvh] !justify-start px-2 pb-6 tablet:pt-6"
     >
       <div className="baseVertFlex selectable-content relative mx-auto my-16 max-w-80 !items-start rounded-md border-2 border-white bg-gradient-to-br from-green-800 to-green-850 p-6 text-white transition-all md:max-w-2xl">
-        <Button
-          variant={"secondary"}
-          className="baseFlex absolute left-0 top-0 size-10 select-none"
+        <Link
+          href="/"
+          aria-label="Home"
+          className={buttonVariants({
+            variant: "secondary",
+            className: "baseFlex absolute top-0 left-0 size-10 select-none p-0",
+          })}
         >
-          <Link href="/">
-            <IoHome size={"1.25rem"} />
-          </Link>
-        </Button>
+          <IoHome aria-hidden="true" size={"1.25rem"} />
+        </Link>
 
         <Image
           src={logo}

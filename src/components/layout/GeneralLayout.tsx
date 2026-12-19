@@ -24,6 +24,7 @@ import { useFriendUpdates } from "~/hooks/useFriends";
 import useInitializeUserStats from "~/hooks/useInitializeUserStats";
 import usePostSignUpRegistration from "~/hooks/usePostSignUpRegistration";
 import { cardAssets } from "~/utils/cardAssetPaths";
+import backgroundTexture from "public/backgroundTexture/backgroundTexture.webp";
 
 const montserrat = Montserrat({
   weight: "variable",
@@ -138,15 +139,22 @@ function GeneralLayout({ children }: GeneralLayout) {
 
   return (
     <>
-      <style jsx global>{`
-        html {
-          font-family: ${montserrat.style.fontFamily};
-        }
-      `}</style>
       <main
         className={`${montserrat.className} baseVertFlex relative min-h-[100dvh] !justify-between`}
       >
         <Head>
+          <style>{`
+            html {
+              font-family: ${montserrat.style.fontFamily};
+            }
+          `}</style>
+          <link
+            rel="preload"
+            href={backgroundTexture.src}
+            as="image"
+            type="image/webp"
+            fetchPriority="high"
+          />
           <title>{title}</title>
           <meta name="description" content={description} />
 
@@ -199,7 +207,10 @@ function GeneralLayout({ children }: GeneralLayout) {
               You were kicked
             </AlertDialogTitle>
 
-            <AlertDialogDescription className="baseVertFlex mb-4 text-center">
+            <AlertDialogDescription
+              render={<div />}
+              className="baseVertFlex mb-4 text-center"
+            >
               <p className="w-48 xs:w-auto">
                 The room owner has kicked you from the room.
               </p>

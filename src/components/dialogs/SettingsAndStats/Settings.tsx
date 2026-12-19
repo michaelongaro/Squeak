@@ -274,7 +274,10 @@ function Settings({
             Delete account
           </AlertDialogTitle>
 
-          <AlertDialogDescription className="baseVertFlex mb-8 gap-4">
+          <AlertDialogDescription
+            render={<div />}
+            className="baseVertFlex mb-8 gap-4"
+          >
             <p>
               Are you sure you want to delete your account? This action is
               <span className="font-semibold italic"> irreversible</span> and

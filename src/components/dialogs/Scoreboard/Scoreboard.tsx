@@ -978,7 +978,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                         transition={{ duration: 0.5 }}
                         className="!inline-block max-w-64 !items-baseline gap-1"
                       >
-                        <p className="inline-block items-baseline text-center">
+                        <div className="inline-block items-baseline text-center">
                           <span>
                             waiting for{" "}
                             <span className="font-semibold">
@@ -994,7 +994,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                             <div></div>
                             <div></div>
                           </div>
-                        </p>
+                        </div>
                       </motion.div>
                     ) : (
                       <motion.div
@@ -1503,7 +1503,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       transition={{ duration: 0.5 }}
                       className="!inline-block !items-baseline gap-1"
                     >
-                      <p className="inline-block items-baseline text-center">
+                      <div className="inline-block items-baseline text-center">
                         <span>
                           waiting for{" "}
                           <span className="font-semibold">
@@ -1519,7 +1519,7 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           <div></div>
                           <div></div>
                         </div>
-                      </p>
+                      </div>
                     </motion.div>
                   ) : (
                     <motion.div

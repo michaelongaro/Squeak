@@ -690,7 +690,7 @@ function JoinRoom() {
                       transition={{ duration: 0.5 }}
                       className="!inline-block max-w-[300px] !items-baseline gap-1 xs:max-w-none"
                     >
-                      <p className="inline-block items-baseline text-center">
+                      <div className="inline-block items-baseline text-center">
                         <span>
                           waiting for{" "}
                           <span className="font-semibold">
@@ -703,7 +703,7 @@ function JoinRoom() {
                           <div></div>
                           <div></div>
                         </div>
-                      </p>
+                      </div>
                     </motion.div>
                   ) : (
                     <motion.div
