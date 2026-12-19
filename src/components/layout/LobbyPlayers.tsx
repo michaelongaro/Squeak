@@ -42,7 +42,7 @@ export default function LobbyPlayers({
         >
           <FaUsers size="1.25rem" aria-hidden="true" />
           Players
-          <span className="tracking-tighter">
+          <span className="tracking-tighter tabular-nums">
             {`( ${playerCount} / ${playerLimit} )`}
           </span>
         </h2>

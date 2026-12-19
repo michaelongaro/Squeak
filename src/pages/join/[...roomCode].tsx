@@ -573,7 +573,7 @@ function JoinRoom() {
 
                       <div>Players:</div>
                       <div className="tabular-nums">
-                        {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
+                        {roomConfig.maxPlayers} / {MAX_ROOM_PLAYERS}
                       </div>
 
                       <div>Room visibility:</div>
@@ -590,7 +590,7 @@ function JoinRoom() {
                       disabled={copyRoomCodeButtonText !== "Copy invite link"}
                       onClick={() => {
                         setCopyRoomCodeButtonText("Invite link copied");
-                        navigator.clipboard.writeText(
+                        void navigator.clipboard.writeText(
                           `${process.env.NEXT_PUBLIC_DOMAIN_URL}/join/${roomConfig.code}`,
                         );
                         setTimeout(
@@ -665,10 +665,16 @@ function JoinRoom() {
                         userID !== playerID &&
                         Boolean(
                           friendsList &&
-                            !friendsList.friends.some(({ userId }) => userId === playerID) &&
-                            !friendsList.friendInvites.some(({ userId }) => userId === playerID) &&
-                            !friendsList.outgoingIds.includes(playerID) &&
-                            authenticatedUsers?.some(({ userId }) => userId === playerID),
+                          !friendsList.friends.some(
+                            ({ userId }) => userId === playerID,
+                          ) &&
+                          !friendsList.friendInvites.some(
+                            ({ userId }) => userId === playerID,
+                          ) &&
+                          !friendsList.outgoingIds.includes(playerID) &&
+                          authenticatedUsers?.some(
+                            ({ userId }) => userId === playerID,
+                          ),
                         )
                       }
                       size={"3rem"}

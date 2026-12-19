@@ -80,7 +80,7 @@ const botNames = [
 
 const roomStepperClassName =
   "baseFlex w-full !justify-between gap-4 sm:gap-2 px-4";
-const roomStepperValueClassName = "w-8 shrink-0 text-center tabular-nums";
+const roomStepperValueClassName = "w-10 shrink-0 text-center tabular-nums";
 
 function CreateRoom() {
   const { isSignedIn } = useAuth();
@@ -544,7 +544,7 @@ function CreateRoom() {
                 id="lobby-player-limit"
                 className={roomStepperValueClassName}
               >
-                {roomConfig.maxPlayers}/{MAX_ROOM_PLAYERS}
+                {roomConfig.maxPlayers} / {MAX_ROOM_PLAYERS}
               </output>
               <Button
                 type="button"
@@ -685,10 +685,16 @@ function CreateRoom() {
                     userID !== playerID &&
                     Boolean(
                       friendsList &&
-                        !friendsList.friends.some(({ userId }) => userId === playerID) &&
-                        !friendsList.friendInvites.some(({ userId }) => userId === playerID) &&
-                        !friendsList.outgoingIds.includes(playerID) &&
-                        authenticatedUsers?.some(({ userId }) => userId === playerID),
+                      !friendsList.friends.some(
+                        ({ userId }) => userId === playerID,
+                      ) &&
+                      !friendsList.friendInvites.some(
+                        ({ userId }) => userId === playerID,
+                      ) &&
+                      !friendsList.outgoingIds.includes(playerID) &&
+                      authenticatedUsers?.some(
+                        ({ userId }) => userId === playerID,
+                      ),
                     )
                   }
                   showRemovePlayerFromRoomButton={userID !== playerID}
