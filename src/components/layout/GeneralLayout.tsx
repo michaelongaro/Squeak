@@ -173,6 +173,8 @@ function GeneralLayout({ children }: GeneralLayout) {
             sizes="16x16 32x32 48x48 96x96"
           />
           {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta property="og:site_name" content="Squeak" />
           <meta property="og:title" content={title} />
           {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
           <meta property="og:description" content={description} />
