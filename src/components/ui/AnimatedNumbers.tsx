@@ -25,7 +25,7 @@ function AnimatedNumbers({
   return (
     <div
       style={{ fontSize, height }}
-      className="flex space-x-0 overflow-hidden rounded"
+      className="flex shrink-0 overflow-hidden rounded tabular-nums"
     >
       <span className="sr-only">{value}</span>
       {isNegative && (
@@ -36,7 +36,7 @@ function AnimatedNumbers({
           animate={{ opacity: 1, width: "1ch" }}
           exit={{ opacity: 0, width: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex w-[1ch] items-center justify-center"
+          className="flex w-[1ch] shrink-0 items-center justify-center"
         >
           -
         </motion.div>
@@ -91,7 +91,7 @@ function Digit({
       animate={{ opacity: 1, width: "1ch" }}
       exit={{ opacity: 0, width: 0 }}
       transition={{ duration: 0.2 }}
-      className="relative w-[1ch]"
+      className="relative w-[1ch] shrink-0"
     >
       {[...Array(10).keys()].map((i) => (
         <Number key={i} mv={animatedValue} number={i} height={height} />

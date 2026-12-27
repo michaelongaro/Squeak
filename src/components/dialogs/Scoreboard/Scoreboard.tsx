@@ -477,12 +477,9 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
               {/* player totals */}
               <div className="baseVertFlex w-full gap-1">
                 <div
-                  style={{
-                    gridTemplateColumns: "50px auto 50px",
-                  }}
                   // order is -2 since player's "rankInRoom" value initializes at -1
                   // when the game starts
-                  className="order-[-2] grid w-full max-w-md place-items-center"
+                  className="order-[-2] grid w-full max-w-md grid-cols-[50px_minmax(0,1fr)_4.5rem] place-items-center"
                 >
                   <FaTrophy className="mr-2 size-4 text-lightGreen" />
                   <div className="font-semibold">Player</div>
@@ -509,20 +506,14 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                         layout="position"
                         transition={{ layout: rankTransition }}
                         style={{
-                          gridTemplateColumns: "50px auto 50px",
                           backgroundColor:
                             playerColorVariants[player.playerID]?.baseColor,
                           color:
                             playerColorVariants[player.playerID]?.textColor,
-                          boxShadow:
-                            selectedPlayerID === player.playerID
-                              ? // white box shadow
-                                "inset 0px 0px 1px 1px rgba(255, 255, 255, 1)"
-                              : "inset 0px 0px 0px 0px rgba(0,0,0,1)",
                           zIndex:
                             player.oldRanking !== player.newRanking ? 1 : 0,
                         }}
-                        className="relative grid w-full max-w-md shrink-0 cursor-pointer rounded-md"
+                        className="relative grid w-full max-w-md shrink-0 cursor-pointer grid-cols-[50px_minmax(0,1fr)_4.5rem] rounded-md focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none focus-visible:ring-inset aria-pressed:ring-2 aria-pressed:ring-white aria-pressed:ring-inset"
                       >
                         <div className="baseFlex h-8 w-[50px]">
                           <div className="baseFlex h-8 w-[25px] !justify-start">
@@ -534,8 +525,8 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           </div>
                         </div>
 
-                        <div className="baseVertFlex h-8 w-full gap-2 p-2 font-semibold">
-                          <span>
+                        <div className="baseVertFlex h-8 w-full min-w-0 p-2 font-semibold">
+                          <span className="max-w-full truncate">
                             <PlayerName
                               player={playerMetadata[player.playerID]}
                               iconAlignment="center"
@@ -543,18 +534,16 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                           </span>
                         </div>
 
-                        <div className="baseFlex h-8 w-[50px]">
-                          <div className="baseFlex h-8 w-[25px] !justify-end">
-                            <AnimatedNumbers
-                              value={
-                                animateTotalValue
-                                  ? player.newScore
-                                  : player.oldScore
-                              }
-                              padding={10}
-                              fontSize={16}
-                            />
-                          </div>
+                        <div className="flex h-8 items-center justify-end pr-3">
+                          <AnimatedNumbers
+                            value={
+                              animateTotalValue
+                                ? player.newScore
+                                : player.oldScore
+                            }
+                            padding={10}
+                            fontSize={16}
+                          />
                         </div>
                       </motion.button>
                     ))}
@@ -680,17 +669,18 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       </div>
 
                       <div className="align-center mt-1 flex w-full justify-between gap-4 px-3 font-medium">
-                        Total
-                        <div className="baseFlex w-12 !justify-end">
+                        Round total
+                        <div className="baseFlex shrink-0 !justify-end">
                           <AnimatedNumbers
                             value={
                               animateTotalValue
                                 ? scoreboardMetadata.playerRoundDetails[
                                     selectedPlayerID
-                                  ]!.newScore
-                                : scoreboardMetadata.playerRoundDetails[
+                                  ]!.cardsPlayed.length +
+                                  scoreboardMetadata.playerRoundDetails[
                                     selectedPlayerID
-                                  ]!.oldScore
+                                  ]!.squeakModifier
+                                : 0
                             }
                             padding={8}
                             fontSize={16}
@@ -1339,12 +1329,13 @@ function Scoreboard({ onStartNextRound }: { onStartNextRound: () => number }) {
                       </div>
 
                       <div className="mt-1 flex w-full items-center justify-between text-xl font-medium">
-                        Total
+                        Round total
                         <AnimatedNumbers
                           value={
                             animateTotalValue
-                              ? player.newScore
-                              : player.oldScore
+                              ? player.cardsPlayed.length +
+                                player.squeakModifier
+                              : 0
                           }
                           padding={4}
                           fontSize={22}

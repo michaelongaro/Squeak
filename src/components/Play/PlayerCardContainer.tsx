@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import { socket } from "~/lib/socket";
 import { useUserIDContext } from "../../context/UserIDContext";
 import { useRoomStoreFields } from "../../context/RoomContext";
@@ -86,8 +86,15 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
 
   const [hoveringOverDeck, setHoveringOverDeck] = useState(false);
   const [pointerDownOnDeck, setPointerDownOnDeck] = useState(false);
+  const deckPress = useRef({ held: false, animating: false });
 
   const allowDeckHoverEffect = !viewportLabel.includes("mobile");
+
+  function releaseDeckPress() {
+    deckPress.current.held = false;
+    // A quick tap must reach the pressed scale before it can animate back out.
+    if (!deckPress.current.animating) setPointerDownOnDeck(false);
+  }
 
   useEffect(() => {
     if (!holdingADeckCard && !holdingASqueakCard) {
@@ -189,7 +196,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
             mirrorPlayerContainer
               ? classes.reversedGridContainer
               : classes.gridContainer
-          } select-none bg-gradient-to-br from-green-800 to-green-850`}
+          } bg-gradient-to-br from-green-800 to-green-850 select-none`}
         >
           {gameData?.players[userID]?.squeakHand.map(
             (cards, squeakStackIdx) => {
@@ -310,7 +317,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                             ? 150 // rendered after squeak hand cards so auto is enough here
                             : 90, // otherwise default to 90 so regular cards fly above this whole deck
                       }}
-                      className="absolute left-0 h-full w-full select-none transition-[bottom]"
+                      className="absolute left-0 h-full w-full transition-[bottom] select-none"
                     >
                       <Card
                         value={card.value}
@@ -351,7 +358,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
               zIndex: holdingADeckCard ? 150 : 100,
               opacity: decksAreBeingRotated ? 0 : 1,
             }}
-            className={`${classes.playerHand} cardDimensions relative select-none transition-opacity`}
+            className={`${classes.playerHand} cardDimensions relative transition-opacity select-none`}
           >
             {gameData.players[userID]?.hand.map(
               (card, handIdx) =>
@@ -362,7 +369,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                     style={{
                       bottom: `${handIdx * (viewportLabel.includes("mobile") ? 0.15 : 0.3)}px`,
                     }}
-                    className="absolute left-0 select-none transition-[bottom]"
+                    className="absolute left-0 transition-[bottom] select-none"
                     onPointerEnter={() => {
                       setHoveringOverDeck(false);
                     }}
@@ -410,7 +417,7 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.5, ease: "easeInOut" }}
                     // fyi: wouldn't render drop-shadow unless a background color was set. seems to never actually be visible though thankfully
-                    className="initDeckPulse absolute left-0 top-0 z-0 size-full select-none rounded-none bg-darkGreen"
+                    className="initDeckPulse absolute top-0 left-0 z-0 size-full rounded-none bg-darkGreen select-none"
                   ></motion.div>
                 )}
             </AnimatePresence>
@@ -438,23 +445,25 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                     : 0
                   : 0, // otherwise default to 0 so regular cards fly above this whole deck
               }}
-              className="relative h-full w-full select-none rounded-[0.1rem]"
+              className="relative h-full w-full rounded-[0.1rem] select-none"
               onPointerEnter={() => {
                 if (currentPlayerIsDrawingFromDeck) return;
                 if (!allowDeckHoverEffect) return;
                 setHoveringOverDeck(true);
               }}
               onPointerLeave={() => {
-                if (!allowDeckHoverEffect) return;
                 setHoveringOverDeck(false);
-                setPointerDownOnDeck(false);
+                releaseDeckPress();
               }}
               onPointerDown={() => {
-                setPointerDownOnDeck(true);
+                deckPress.current.held = true;
+                if (!pointerDownOnDeck) {
+                  deckPress.current.animating = true;
+                  setPointerDownOnDeck(true);
+                }
               }}
-              onPointerUp={() => {
-                setPointerDownOnDeck(false);
-              }}
+              onPointerUp={releaseDeckPress}
+              onPointerCancel={releaseDeckPress}
               onClick={() => {
                 if (currentPlayerIsDrawingFromDeck) return;
 
@@ -474,151 +483,151 @@ function PlayerCardContainer({ cardContainerClass }: IPlayerCardContainer) {
                 });
               }}
             >
-              <AnimatePresence mode={"popLayout"} initial={false}>
-                {gameData?.players[userID]?.deck?.length ? (
-                  <motion.div
-                    key={`animated${userID}Deck`}
-                    initial={{ opacity: 0, scale: 0.75 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.15, ease: "easeInOut" }}
-                    className="relative h-full w-full select-none"
-                  >
-                    <div
-                      style={{
-                        transform: pointerDownOnDeck ? "scale(0.95)" : "none",
-                        transition: "transform 150ms ease-in-out",
-                      }}
-                      className="baseFlex h-full"
+              <motion.div
+                animate={{ scale: pointerDownOnDeck ? 0.95 : 1 }}
+                transition={{ duration: 0.15, ease: "easeInOut" }}
+                onAnimationComplete={() => {
+                  if (!pointerDownOnDeck) return;
+                  deckPress.current.animating = false;
+                  if (!deckPress.current.held) setPointerDownOnDeck(false);
+                }}
+                className="relative h-full w-full"
+              >
+                <AnimatePresence mode={"popLayout"} initial={false}>
+                  {gameData?.players[userID]?.deck?.length ? (
+                    <motion.div
+                      key={`animated${userID}Deck`}
+                      initial={{ opacity: 0, scale: 0.75 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.15, ease: "easeInOut" }}
+                      className="relative h-full w-full select-none"
                     >
-                      <div className="absolute left-0 top-0 h-full w-full select-none">
-                        <>
-                          <div
-                            onAnimationEnd={() =>
-                              setDecksAreBeingRotated(false)
-                            }
-                            className={`${
-                              decksAreBeingRotated
-                                ? "rotateDeckByACardAnimation"
-                                : ""
-                            } absolute left-0 top-0 h-full w-full select-none`}
-                          >
-                            <Card
-                              value={"2"} // placeholder
-                              suit={"S"} // placeholder
-                              showCardBack={true}
-                              cardBackVariant={
-                                playerMetadata[userID]?.cardBackVariant ||
-                                "Standard"
+                      <div className="baseFlex h-full">
+                        <div className="absolute top-0 left-0 h-full w-full select-none">
+                          <>
+                            <div
+                              onAnimationEnd={() =>
+                                setDecksAreBeingRotated(false)
                               }
-                              draggable={false}
-                              ownerID={""} // placeholder
-                              hueRotation={
-                                playerMetadata[userID]?.deckHueRotation || 0
-                              }
-                              origin={"deck"}
-                              startID={`${userID}deck`}
-                              rotation={0}
-                            />
-                          </div>
+                              className={`${
+                                decksAreBeingRotated
+                                  ? "rotateDeckByACardAnimation"
+                                  : ""
+                              } absolute top-0 left-0 h-full w-full select-none`}
+                            >
+                              <Card
+                                value={"2"} // placeholder
+                                suit={"S"} // placeholder
+                                showCardBack={true}
+                                cardBackVariant={
+                                  playerMetadata[userID]?.cardBackVariant ||
+                                  "Standard"
+                                }
+                                draggable={false}
+                                ownerID={""} // placeholder
+                                hueRotation={
+                                  playerMetadata[userID]?.deckHueRotation || 0
+                                }
+                                origin={"deck"}
+                                startID={`${userID}deck`}
+                                rotation={0}
+                              />
+                            </div>
 
-                          {gameData?.players[userID]?.deck?.map(
-                            (card, deckIdx) => (
-                              <div
-                                key={`${userID}deckCard${card.suit}${card.value}`}
-                                style={{
-                                  bottom: `${deckIdx * (viewportLabel.includes("mobile") ? 0.15 : 0.3)}px`,
-                                }}
-                                className="absolute left-0 h-full w-full select-none transition-[bottom]"
-                              >
-                                <Card
-                                  value={card.value}
-                                  suit={card.suit}
-                                  showCardBack={true} // separate state inside overrides this halfway through flip
-                                  cardBackVariant={
-                                    playerMetadata[userID]?.cardBackVariant ||
-                                    "Standard"
-                                  }
-                                  draggable={false}
-                                  ownerID={userID}
-                                  hueRotation={
-                                    playerMetadata[userID]?.deckHueRotation || 0
-                                  }
-                                  origin={"deck"}
-                                  startID={`${userID}deck`}
-                                  rotation={0}
-                                  zIndexOffset={
-                                    gameData.players[userID]?.deck?.length // special case for drawing initial squeak stack cards
-                                      ? gameData.players[userID]?.deck?.length >
-                                        35
-                                        ? -1 * deckIdx
+                            {gameData?.players[userID]?.deck?.map(
+                              (card, deckIdx) => (
+                                <div
+                                  key={`${userID}deckCard${card.suit}${card.value}`}
+                                  style={{
+                                    bottom: `${deckIdx * (viewportLabel.includes("mobile") ? 0.15 : 0.3)}px`,
+                                  }}
+                                  className="absolute left-0 h-full w-full transition-[bottom] select-none"
+                                >
+                                  <Card
+                                    value={card.value}
+                                    suit={card.suit}
+                                    showCardBack={true} // separate state inside overrides this halfway through flip
+                                    cardBackVariant={
+                                      playerMetadata[userID]?.cardBackVariant ||
+                                      "Standard"
+                                    }
+                                    draggable={false}
+                                    ownerID={userID}
+                                    hueRotation={
+                                      playerMetadata[userID]?.deckHueRotation ||
+                                      0
+                                    }
+                                    origin={"deck"}
+                                    startID={`${userID}deck`}
+                                    rotation={0}
+                                    zIndexOffset={
+                                      gameData.players[userID]?.deck?.length // special case for drawing initial squeak stack cards
+                                        ? gameData.players[userID]?.deck
+                                            ?.length > 35
+                                          ? -1 * deckIdx
+                                          : 0
                                         : 0
-                                      : 0
-                                  }
-                                />
-                              </div>
-                            ),
-                          )}
-                        </>
-                      </div>
+                                    }
+                                  />
+                                </div>
+                              ),
+                            )}
+                          </>
+                        </div>
 
-                      {/* dummy card for when deck is drawing last 1/2/3 cards so that the last cards that
+                        {/* dummy card for when deck is drawing last 1/2/3 cards so that the last cards that
                           are supposed to be moving with the top card that is animating don't get revealed
                           to be actually static during the animation.*/}
-                      <div className="absolute left-0 top-0 z-[1] h-full w-full select-none">
-                        <StaticCard
-                          showCardBack={true}
-                          cardBackVariant={
-                            playerMetadata[userID]?.cardBackVariant ||
-                            "Standard"
-                          }
-                          hueRotation={
-                            playerMetadata[userID]?.deckHueRotation || 0
-                          }
-                          suit={"S"} // placeholder
-                          value={"2"} // placeholder
-                          deckVariant={"Simple"} // placeholder
-                        />
+                        <div className="absolute top-0 left-0 z-[1] h-full w-full select-none">
+                          <StaticCard
+                            showCardBack={true}
+                            cardBackVariant={
+                              playerMetadata[userID]?.cardBackVariant ||
+                              "Standard"
+                            }
+                            hueRotation={
+                              playerMetadata[userID]?.deckHueRotation || 0
+                            }
+                            suit={"S"} // placeholder
+                            value={"2"} // placeholder
+                            deckVariant={"Simple"} // placeholder
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={`animated${userID}DeckReset`}
-                    initial={{ opacity: 0, scale: 0.75 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.75 }}
-                    transition={{ duration: 0.15, ease: "easeInOut" }}
-                    className="baseFlex cursor-pointer select-none"
-                  >
-                    <div
-                      style={{
-                        transform: pointerDownOnDeck ? "scale(0.95)" : "none",
-                        transition: "transform 150ms ease-in-out",
-                      }}
-                      className="grid grid-cols-1 items-center justify-items-center"
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={`animated${userID}DeckReset`}
+                      initial={{ opacity: 0, scale: 0.75 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.75 }}
+                      transition={{ duration: 0.15, ease: "easeInOut" }}
+                      className="baseFlex cursor-pointer select-none"
                     >
-                      <div className="col-start-1 row-start-1 select-none">
-                        <FaRedoAlt className="size-[18px] scale-x-flip tablet:size-5 desktop:size-6" />
+                      <div className="grid grid-cols-1 items-center justify-items-center">
+                        <div className="col-start-1 row-start-1 select-none">
+                          <FaRedoAlt className="size-[18px] scale-x-flip tablet:size-5 desktop:size-6" />
+                        </div>
+                        <div className="col-start-1 row-start-1 opacity-25 select-none">
+                          <StaticCard
+                            showCardBack={true}
+                            cardBackVariant={
+                              playerMetadata[userID]?.cardBackVariant ||
+                              "Standard"
+                            }
+                            hueRotation={
+                              playerMetadata[userID]?.deckHueRotation || 0
+                            }
+                            suit={"S"} // placeholder
+                            value={"2"} // placeholder
+                            deckVariant={"Simple"} // placeholder
+                          />
+                        </div>
                       </div>
-                      <div className="col-start-1 row-start-1 select-none opacity-25">
-                        <StaticCard
-                          showCardBack={true}
-                          cardBackVariant={
-                            playerMetadata[userID]?.cardBackVariant ||
-                            "Standard"
-                          }
-                          hueRotation={
-                            playerMetadata[userID]?.deckHueRotation || 0
-                          }
-                          suit={"S"} // placeholder
-                          value={"2"} // placeholder
-                          deckVariant={"Simple"} // placeholder
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
             </div>
           </div>
 

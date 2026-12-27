@@ -4268,9 +4268,9 @@ void test("scoreboard panes align on mobile and card counts fit in the horizonta
         {
           playerID,
           cardsPlayed,
-          oldScore: index === 0 ? -12 : 30 - index,
-          newScore: index === 0 ? -5 : 42 - index,
-          squeakModifier: 0,
+          oldScore: index === 0 ? 100 : 30 - index,
+          newScore: index === 0 ? 99 : 42 - index,
+          squeakModifier: index === 0 ? -13 : 0,
           oldRanking: index + 1,
           newRanking: index + 1,
         },
@@ -4315,7 +4315,8 @@ void test("scoreboard panes align on mobile and card counts fit in the horizonta
         (element) => getComputedStyle(element).opacity === "1",
         await plus.elementHandle(),
       );
-      const total = hostBreakdown.getByText(/^-(12|5)$/);
+      const total = hostBreakdown.getByText("-1", { exact: true });
+      await total.waitFor({ state: "attached" });
       assert.equal(
         await total.evaluate((label) => {
           const wheel = label.parentElement!;
@@ -4352,6 +4353,200 @@ void test("scoreboard panes align on mobile and card counts fit in the horizonta
     await table.close();
   }
 });
+
+void test(
+  "mobile scoreboard borders and digit spacing fit long names and large scores",
+  { timeout: 15_000 },
+  async () => {
+    const table = await openTable(8, { width: 320, height: 760 });
+    try {
+      const { page, roomCode } = table;
+      const snapshot = sendSnapshot(roomCode);
+      snapshot.players.host!.username = "averylongplayernamewithoutspaces";
+      tableClients.get(roomCode)!.emit("fixtureSnapshot", snapshot);
+      const oldScores = [99, 100, -99, -100, 999, 9999, -9999, 0];
+      tableClients.get(roomCode)!.emit("fixtureScoreboard", {
+        gameWinnerID: null,
+        roundWinnerID: "host",
+        playerRoundDetails: Object.fromEntries(
+          Object.keys(snapshot.players).map((playerID, index) => [
+            playerID,
+            {
+              playerID,
+              cardsPlayed: createDeck().slice(0, 12),
+              oldScore: oldScores[index]!,
+              newScore: oldScores[index]! + 22,
+              squeakModifier: 10,
+              oldRanking: index + 1,
+              newRanking: index + 1,
+            },
+          ]),
+        ),
+      } satisfies IScoreboardMetadata);
+
+      const scores = page.getByRole("group", { name: "Player scores" });
+      await scores.waitFor();
+      const selected = scores.locator('button[aria-pressed="true"]');
+      await page.waitForFunction(
+        (button) => {
+          for (
+            let element: Element | null = button;
+            element;
+            element = element.parentElement
+          ) {
+            if (getComputedStyle(element).opacity !== "1") return false;
+          }
+          return true;
+        },
+        await selected.elementHandle(),
+      );
+      for (const width of [320, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 760 });
+        await page.waitForFunction(
+          (list) =>
+            [...list.querySelectorAll("button")].every((row) => {
+              const wheel = row.lastElementChild!.firstElementChild!;
+              return [
+                ...wheel.querySelectorAll(':scope > div[aria-hidden="true"]'),
+              ].every((digit) => digit.getBoundingClientRect().width >= 7);
+            }),
+          await scores.elementHandle(),
+        );
+        const layouts = await scores.evaluate((list) =>
+          [...list.querySelectorAll("button")].map((row) => {
+            const bounds = row.getBoundingClientRect();
+            const wheel = row.lastElementChild!.firstElementChild!;
+            const digits = [
+              ...wheel.querySelectorAll(':scope > div[aria-hidden="true"]'),
+            ];
+            return {
+              rowFits:
+                row.scrollWidth <= row.clientWidth &&
+                bounds.right <= list.getBoundingClientRect().right + 0.1,
+              wheelFits:
+                digits.reduce(
+                  (total, digit) => total + digit.getBoundingClientRect().width,
+                  0,
+                ) <=
+                wheel.getBoundingClientRect().width + 0.1,
+              tabular: getComputedStyle(wheel).fontVariantNumeric,
+            };
+          }),
+        );
+        for (const layout of layouts) {
+          assert.ok(layout.rowFits, `The row should fit at ${width}px`);
+          assert.ok(
+            layout.wheelFits,
+            `The digits should keep their full width at ${width}px`,
+          );
+          assert.equal(layout.tabular, "tabular-nums");
+        }
+
+        const { data, info } = await sharp(await selected.screenshot())
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        for (const edge of [0, info.width - 3]) {
+          const pixels = [edge, edge + 1, edge + 2].map((x) => {
+            const start =
+              (Math.floor(info.height / 2) * info.width + x) * info.channels;
+            return [...data.subarray(start, start + 3)];
+          });
+          assert.ok(
+            pixels.some((pixel) => pixel.every((channel) => channel > 220)),
+            `The selection border should be visible at x=${edge} on a ${width}px screen: ${JSON.stringify(pixels)}`,
+          );
+        }
+      }
+      const roundTotal = page.getByText("Round total");
+      await roundTotal
+        .getByText("22", { exact: true })
+        .waitFor({ state: "attached" });
+      await selected
+        .getByText("121", { exact: true })
+        .waitFor({ state: "attached" });
+      await scores.getByRole("button", { name: /guest1/ }).click();
+      await roundTotal
+        .getByText("22", { exact: true })
+        .waitFor({ state: "attached" });
+    } finally {
+      await table.close();
+    }
+  },
+);
+
+for (const hasTouch of [false, true]) {
+  void test(
+    `${hasTouch ? "touch" : "mouse"} deck presses finish scaling down after a quick release`,
+    { timeout: 15_000 },
+    async () => {
+      const table = await openTable(
+        2,
+        { width: 390, height: 760 },
+        { hasTouch },
+      );
+      try {
+        const { page, roomCode } = table;
+        await table.mount();
+        deal(roomCode);
+        await expectOpeningPiles(page, gameData[roomCode]!, "host");
+        const deck = page.locator("#hostdeck");
+        for (const resetDeck of [false, true]) {
+          if (resetDeck) {
+            const player = gameData[roomCode]!.players.host!;
+            player.hand.push(...player.deck);
+            player.deck = [];
+            sendSnapshot(roomCode);
+            await expectPile(page, "hostdeck", [], 1);
+          }
+          await deck.evaluate((element) =>
+            element.setAttribute("data-min-press-scale", "1"),
+          );
+          const drawn = once(tableClients.get(roomCode)!, "playerDrawFromDeck");
+          if (hasTouch) await deck.tap();
+          else await deck.click();
+          await drawn;
+          await page.waitForFunction(
+            (element) => {
+              const scale = new DOMMatrixReadOnly(
+                getComputedStyle(element.firstElementChild!).transform,
+              ).a;
+              const minimum = Math.min(
+                Number(element.getAttribute("data-min-press-scale")),
+                scale,
+              );
+              element.setAttribute("data-min-press-scale", String(minimum));
+              return minimum <= 0.951 && Math.abs(scale - 1) < 0.001;
+            },
+            await deck.elementHandle(),
+          );
+        }
+
+        await deck.hover();
+        await page.mouse.down();
+        await page.waitForFunction(
+          (element) =>
+            Math.abs(
+              new DOMMatrixReadOnly(
+                getComputedStyle(element.firstElementChild!).transform,
+              ).a - 0.95,
+            ) < 0.001,
+          await deck.elementHandle(),
+        );
+        await deck.dispatchEvent("pointercancel");
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
+        await page.waitForFunction(
+          (element) =>
+            getComputedStyle(element.firstElementChild!).transform === "none",
+          await deck.elementHandle(),
+        );
+      } finally {
+        await table.close();
+      }
+    },
+  );
+}
 
 for (const [device, viewport] of [
   ["mobile", { width: 390, height: 760 }],
